@@ -84,8 +84,8 @@ public class Loader {
 		m_daI = 0;
 		m_distanceI = 0;
 		for (int j = 0; j < 3; j++) {
-			m_haI[j] = (int) ((long) (Physics.m_foraI[j] + 19660 >> 1) * (long) (Physics.m_foraI[j] + 19660 >> 1) >> 16);
-			m_vaI[j] = (int) ((long) (Physics.m_foraI[j] - 19660 >> 1) * (long) (Physics.m_foraI[j] - 19660 >> 1) >> 16);
+			m_haI[j] = (int) ((long) (Physics.bodyRadius(j) + 19660 >> 1) * (long) (Physics.bodyRadius(j) + 19660 >> 1) >> 16);
+			m_vaI[j] = (int) ((long) (Physics.bodyRadius(j) - 19660 >> 1) * (long) (Physics.bodyRadius(j) - 19660 >> 1) >> 16);
 		}
 
 		// try {

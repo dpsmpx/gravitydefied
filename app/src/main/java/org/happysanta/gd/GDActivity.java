@@ -304,7 +304,7 @@ public class GDActivity extends Activity implements Runnable {
 				int group=levelLoader.m_nullI;
 				statisticsTrackKey=PlayerStatistics.geometryKey(packId,group,track.getSourceGeometry());
 				statisticsDifficultTrack=group>=2;
-				activeReplayIdentity=preparedReplayIdentity(track,packId,group,levelLoader.m_fI,Physics.m_hI);
+				activeReplayIdentity=preparedReplayIdentity(track,packId,group,levelLoader.m_fI,physEngine.getLeague());
 			}
 			raceTelemetry = new RaceTelemetry();
 			notifyAchievements(playerStatistics.startAttempt(statisticsTrackKey));
@@ -1365,7 +1365,7 @@ public class GDActivity extends Activity implements Runnable {
         if(levelLoader==null||levelsManager==null)return null;
         long packId=levelsManager.getCurrentId();
         synchronized(levelLoader){
-            return preparedReplayIdentity(levelLoader.levels,packId,levelLoader.m_nullI,levelLoader.m_fI,Physics.m_hI);
+            return preparedReplayIdentity(levelLoader.levels,packId,levelLoader.m_nullI,levelLoader.m_fI,physEngine.getLeague());
         }
     }
 
