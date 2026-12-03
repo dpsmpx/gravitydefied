@@ -31,6 +31,12 @@ public class InputKeyMixerTest {
         m.touch(1,false);expect(events,"-1");
         m.axes(1,1<<5);expect(events,"+5");
         m.clearHardware();expect(events,"-5");
+        m.tilt(1<<3);m.touch(3,true);m.axes(5,1<<3);expect(events,"+3");
+        m.tilt(0);m.releaseDevice(5);expect(events);
+        m.touch(3,false);expect(events,"-3");
+        m.tilt(1<<4);m.hardware(5,21,4,true);expect(events,"+4");
+        m.clearHardware();expect(events);m.tilt(0);expect(events,"-4");
+        m.tilt(1<<1);expect(events); // Never emit throttle from sensor.
         System.out.println("InputKeyMixerTest PASS");
     }
 }

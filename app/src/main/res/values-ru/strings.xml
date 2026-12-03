@@ -561,4 +561,7 @@
     <string name="replay_next_frame">Следующий кадр</string>
     <string name="replay_sprites">Оригинальные спрайты (приближённая поза)</string>
     <string name="analog_stick">Аналоговый стик геймпада</string>
+    <string name="tilt_steering">Управление наклоном</string>
+    <string name="tilt_hint">При начале или продолжении заезда удерживайте устройство неподвижно в удобном вертикальном положении. Наклоняйте его влево и вправо для баланса; газ и тормоз — обычными кнопками. Сенсорное управление и геймпад остаются доступны.</string>
+    <string name="tilt_unavailable">Датчик гравитации или акселерометр недоступен.</string>
 </resources>

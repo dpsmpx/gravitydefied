@@ -101,6 +101,12 @@ public class GDActivity extends Activity implements Runnable {
 	private FrameLayout frame;
 	private MenuLinearLayout menuLayout;
 	private KeyboardController keyboardController;
+	private TiltInput tiltInput;
+	private boolean tiltForeground;
+	public boolean hasTiltSensor(){if(tiltInput==null)tiltInput=new TiltInput(this);return tiltInput.available();}
+	boolean canUseTilt(){return tiltForeground&&alive&&inited&&!menuShown&&!m_cZ&&hasWindowFocus()&&keyboardController!=null&&Settings.isTiltEnabled();}
+	void publishTilt(int mask){if(keyboardController!=null)keyboardController.tilt(mask);}
+	private void syncTilt(){if(canUseTilt()){if(hasTiltSensor())tiltInput.start();}else if(tiltInput!=null)tiltInput.stop();}
 	private android.hardware.input.InputManager hardwareInputManager;
 	private final android.hardware.input.InputManager.InputDeviceListener hardwareDevices = new android.hardware.input.InputManager.InputDeviceListener() {
 		@Override public void onInputDeviceAdded(int id) {}
@@ -1021,6 +1027,7 @@ public class GDActivity extends Activity implements Runnable {
 	protected void onResume() {
 		Helpers.logDebug("@@@ [GDActivity \"+hashCode()+\"] onResume()");
 		super.onResume();
+		tiltForeground=true;
 		hardwareInputManager = (android.hardware.input.InputManager) getSystemService(Context.INPUT_SERVICE);
 		if (hardwareInputManager != null) hardwareInputManager.registerInputDeviceListener(hardwareDevices, new android.os.Handler(getMainLooper()));
 		Helpers.logDebug("[GDActivity \"+hashCode()+\"] onResume(), inited = " + inited);
@@ -1032,6 +1039,7 @@ public class GDActivity extends Activity implements Runnable {
 
 			// Menu.HelmetRotation.start();
 		}
+		syncTilt();
 	}
 
 	@Override
@@ -1083,10 +1091,13 @@ public class GDActivity extends Activity implements Runnable {
 	public void onWindowFocusChanged(boolean hasFocus) {
 		super.onWindowFocusChanged(hasFocus);
 		if (!hasFocus && keyboardController != null) keyboardController.releaseAll();
+		syncTilt();
 	}
 
 	@Override
 	protected void onPause() {
+		tiltForeground=false;
+		if(tiltInput!=null)tiltInput.stop();
 		super.onPause();
 		if (hardwareInputManager != null) {
 			hardwareInputManager.unregisterInputDeviceListener(hardwareDevices);
@@ -1111,6 +1122,8 @@ public class GDActivity extends Activity implements Runnable {
 
 	@Override
 	protected void onDestroy() {
+		tiltForeground=false;
+		if(tiltInput!=null)tiltInput.stop();
 		super.onDestroy();
 		Helpers.logDebug("@@@ [GDActivity " + hashCode() + "] onDestroy()");
 		destroyApp(false);
@@ -1298,6 +1311,7 @@ public class GDActivity extends Activity implements Runnable {
 			@Override
 			public void run() {
 				Helpers.logDebug("[GDActivity " + self.hashCode() + "] destroyApp()");
+				if(tiltInput!=null)tiltInput.stop();
 				inited = false;
 				m_caseZ = true;
 
@@ -1703,6 +1717,7 @@ public class GDActivity extends Activity implements Runnable {
 		runOnUiThread(new Runnable() {
 			@Override
 			public void run() {
+				if(tiltInput!=null)tiltInput.stop();
 				if (keyboardController != null) keyboardLayout.post(keyboardController::releaseAll);
 				menuBtn.setVisibility(android.view.View.GONE);
 				menuTitleTextView.setVisibility(android.view.View.VISIBLE);
@@ -1740,7 +1755,7 @@ public class GDActivity extends Activity implements Runnable {
 		runOnUiThread(new Runnable() {
 			@Override
 			public void run() {
-				if (keyboardController != null) keyboardLayout.post(keyboardController::releaseAll);
+				if (keyboardController != null) keyboardLayout.post(()->{keyboardController.releaseAll();if(tiltInput!=null)tiltInput.stop();syncTilt();});
 				menuBtn.setVisibility(android.view.View.VISIBLE);
 				menuTitleTextView.setVisibility(android.view.View.GONE);
 				scrollView.setVisibility(android.view.View.GONE);

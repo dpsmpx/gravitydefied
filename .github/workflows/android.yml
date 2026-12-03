@@ -199,6 +199,12 @@ jobs:
           javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/StickDirections.java tests/StickDirectionsTest.java
           java -cp /tmp/gd-tests StickDirectionsTest
 
+      - name: Test tilt steering calibration and hysteresis
+        run: |
+          mkdir -p /tmp/gd-tests
+          javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/TiltSteering.java tests/TiltSteeringTest.java
+          java -cp /tmp/gd-tests TiltSteeringTest
+
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
 
