@@ -118,6 +118,7 @@ public class TrackLoadTest {
             Loader.Selection temporary=l.prepareTemporary(generated);
             yes(l.levels==original&&l.m_nullI==0&&l.m_fI==0);
             yes(generated.getReplayGeometry()==null);
+            yes(l.commitTemporary(l.prepareSelection(0,0))==null&&l.levels==original);
             Loader.RestorePoint restore=l.commitTemporary(temporary);
             yes(restore!=null&&l.levels==generated&&l.m_nullI==0&&l.m_fI==0);
             yes(!l.commitSelection(temporary));

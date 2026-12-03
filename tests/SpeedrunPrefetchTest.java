@@ -14,6 +14,38 @@ public final class SpeedrunPrefetchTest{
             return super.getLevelsInputStream(name);
         }
     }
+    static final class BlockedLoader extends Loader{
+        volatile boolean armed;
+        final CountDownLatch reading=new CountDownLatch(1),release=new CountDownLatch(1);
+        BlockedLoader(File file)throws IOException{super(file);}
+        @Override public InputStream getLevelsInputStream(String name)throws IOException{
+            if(armed){
+                reading.countDown();
+                boolean interrupted=false;
+                try{
+                    for(;;)try{release.await();break;}catch(InterruptedException e){interrupted=true;}
+                }finally{if(interrupted)Thread.currentThread().interrupt();}
+            }
+            return super.getLevelsInputStream(name);
+        }
+    }
+    static void cancelBlocked(Path file)throws Exception{
+        BlockedLoader l=new BlockedLoader(file.toFile());l.armed=true;
+        SpeedrunSession.Route route=SpeedrunSession.Route.create(new int[]{1,1,1},0,true,2);
+        SpeedrunSession session=new SpeedrunSession(route,0,false,"cancel",0,null);
+        ExecutorService waiter=Executors.newSingleThreadExecutor();
+        SpeedrunPrefetch prefetch=new SpeedrunPrefetch();
+        try{
+            prefetch.schedule(l,session);
+            yes(l.reading.await(5,TimeUnit.SECONDS));
+            Future<SpeedrunPrefetch.Result> result=waiter.submit(()->prefetch.take(l,session,1));
+            prefetch.close();
+            yes(result.get(5,TimeUnit.SECONDS)==null);
+        }finally{
+            l.release.countDown();prefetch.close();waiter.shutdownNow();
+            yes(waiter.awaitTermination(5,TimeUnit.SECONDS));
+        }
+    }
     public static void main(String[] args)throws Exception{
         Path file=Files.createTempFile("gd-prefetch",".mrg");
         try{
@@ -21,6 +53,7 @@ public final class SpeedrunPrefetchTest{
                 for(int i=0;i<3;i++){d.writeInt(1);d.writeInt(30);d.writeByte('A'+i);d.writeByte(0);}
                 TrackLoadTest.record(d,false);
             }
+            cancelBlocked(file);
             CountingLoader loader=new CountingLoader(file.toFile());
             SpeedrunSession.Route route=SpeedrunSession.Route.create(new int[]{1,1,1},0,true,2);
             SpeedrunSession session=new SpeedrunSession(route,0,false,"test",0,null);

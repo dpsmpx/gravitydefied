@@ -994,6 +994,7 @@ public class GDActivity extends Activity implements Runnable {
 								lastPhysicsNanos=System.nanoTime();
 								break;
 							} catch (Exception e) {
+								if(!alive||speedrun!=session){physicsAccumulatorNanos=0L;lastPhysicsNanos=System.nanoTime();break;}
 								session.abort(speedrunNow());
 								logDebug("Speedrun track load failed: " + e);
 							}

@@ -161,9 +161,10 @@ public class Loader {
 		private final Loader owner;
 		private final long revision;
 		private final int group,track;
+		private final boolean temporary;
 		private final PreparedTrack prepared;
-		private Selection(Loader owner,long revision,int group,int track,PreparedTrack prepared){
-			this.owner=owner;this.revision=revision;this.group=group;this.track=track;this.prepared=prepared;
+		private Selection(Loader owner,long revision,int group,int track,PreparedTrack prepared,boolean temporary){
+			this.owner=owner;this.revision=revision;this.group=group;this.track=track;this.prepared=prepared;this.temporary=temporary;
 		}
 	}
 
@@ -179,7 +180,7 @@ public class Loader {
 				if(candidate==null)throw new IOException("Missing track");
 				if(group==IMPOSSIBLE_GROUP&&track==IMPOSSIBLE_TRACK&&
 					"Impossible".equals(getLevelName(group,track)))addImpossibleBoundaryPlatforms(candidate);
-				return new Selection(this,revision,group,track,prepare(candidate));
+				return new Selection(this,revision,group,track,prepare(candidate),false);
 			}catch(IOException e){throw new InvalidTrackException(e);}
 		}
 	}
@@ -190,7 +191,7 @@ public class Loader {
 			long revision;
 			int group,track;
 			synchronized(this){revision=selectionRevision;group=m_nullI;track=m_fI;}
-			return new Selection(this,revision,group,track,prepare(candidate));
+			return new Selection(this,revision,group,track,prepare(candidate),true);
 		}
 	}
 
@@ -217,7 +218,7 @@ public class Loader {
 	}
 
 	public synchronized RestorePoint commitTemporary(Selection selection){
-		if(currentPrepared==null||currentPrepared.level!=levels||selection==null||
+		if(currentPrepared==null||currentPrepared.level!=levels||selection==null||!selection.temporary||
 			selection.group!=m_nullI||selection.track!=m_fI)return null;
 		PreparedTrack original=currentPrepared;
 		int group=m_nullI,track=m_fI;

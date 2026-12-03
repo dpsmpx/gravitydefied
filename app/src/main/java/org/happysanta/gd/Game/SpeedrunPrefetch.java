@@ -21,7 +21,7 @@ public final class SpeedrunPrefetch implements AutoCloseable {
             return loader==l&&session==s&&index==i&&revision==r;
         }
     }
-    private Pending pending;
+    private Pending pending,consuming;
     private boolean closed;
     public synchronized void schedule(Loader loader,SpeedrunSession session){
         if(closed)return;
@@ -47,7 +47,7 @@ public final class SpeedrunPrefetch implements AutoCloseable {
         Pending p;
         synchronized(this){
             if(pending==null||!pending.matches(loader,session,index,loader.getSelectionRevision())){cancel();return null;}
-            p=pending;pending=null;
+            p=pending;pending=null;consuming=p;
         }
         boolean ready=p.task.isDone();
         try{return new Result(p.task.get(),ready);}
@@ -58,10 +58,13 @@ public final class SpeedrunPrefetch implements AutoCloseable {
             if(cause instanceof Exception)throw (Exception)cause;
             if(cause instanceof Error)throw (Error)cause;
             throw new IllegalStateException(cause);
+        }finally{
+            synchronized(this){if(consuming==p)consuming=null;}
         }
     }
     public synchronized void cancel(){
         if(pending!=null){pending.task.cancel(true);worker.remove(pending.task);pending=null;}
+        if(consuming!=null){consuming.task.cancel(true);consuming=null;}
     }
     @Override public synchronized void close(){closed=true;cancel();worker.shutdownNow();}
 }
