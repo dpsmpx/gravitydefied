@@ -103,7 +103,7 @@ public class Menu
 	private OptionsMenuElement shadowsOptionItem;
 	private OptionsMenuElement driverSpriteOptionItem;
 	private OptionsMenuElement bikeSpriteOptionItem;
-	private OptionsMenuElement inputOptionItem;
+	private OptionsMenuElement inputOptionItem,analogStickOptionItem;
 	private OptionsMenuElement lookAheadOptionItem, cameraViewportOptionItem;
 	private ActionMenuElement visualPresetAction;
 	private OptionsMenuElement keyboardInMenuOptionItem;
@@ -464,6 +464,8 @@ public class Menu
 				optionsMenu.addItem(driverSpriteOptionItem);
 				optionsMenu.addItem(bikeSpriteOptionItem);
 				optionsMenu.addItem(inputOptionItem);
+				analogStickOptionItem=new OptionsMenuElement(getString(R.string.analog_stick),Settings.isAnalogStickEnabled()?0:1,this,onOffStrings,true,optionsMenu);
+				optionsMenu.addItem(analogStickOptionItem);
 				touchLayoutAction = new ActionMenuElement(getString(R.string.touch_layout) + ">", this);
 				optionsMenu.addItem(touchLayoutAction);
 				optionsMenu.addItem(cameraViewportOptionItem);
@@ -1609,6 +1611,10 @@ public class Menu
 					inputOptionItem.setSelectedOption(inputOptionItem.getSelectedOption() + 1);
 				getGDView().setInputOption(inputOptionItem.getSelectedOption());
 				Settings.setInputOption(inputOptionItem.getSelectedOption());
+				return;
+			}
+			if(item==analogStickOptionItem){
+				Settings.setAnalogStickEnabled(analogStickOptionItem.getSelectedOption()==0);
 				return;
 			}
 			if (item == cameraViewportOptionItem) {

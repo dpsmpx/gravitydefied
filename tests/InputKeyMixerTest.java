@@ -24,6 +24,13 @@ public class InputKeyMixerTest {
         m.releaseDevice(0); expect(events, "-3");
         m.hardware(1, 0, -1, true); m.hardware(1, 0, -1, false);
         m.clearHardware(); expect(events);
+        m.axes(1,(1<<1)|(1<<3));expect(events,"+1","+3");
+        m.touch(1,true);m.hardware(1,19,1,true);m.axes(2,1<<3);expect(events);
+        m.releaseDevice(1);expect(events);
+        m.releaseDevice(2);expect(events,"-3");
+        m.touch(1,false);expect(events,"-1");
+        m.axes(1,1<<5);expect(events,"+5");
+        m.clearHardware();expect(events,"-5");
         System.out.println("InputKeyMixerTest PASS");
     }
 }

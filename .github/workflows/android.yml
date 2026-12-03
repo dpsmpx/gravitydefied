@@ -193,6 +193,12 @@ jobs:
           javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Storage/Replay.java app/src/main/java/org/happysanta/gd/Game/{GhostProgress,GhostSet}.java tests/GhostProgressTest.java
           java -cp /tmp/gd-tests GhostProgressTest
 
+      - name: Test analog stick hysteresis and neutral re-arm
+        run: |
+          mkdir -p /tmp/gd-tests
+          javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/StickDirections.java tests/StickDirectionsTest.java
+          java -cp /tmp/gd-tests StickDirectionsTest
+
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
 

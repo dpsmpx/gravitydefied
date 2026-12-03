@@ -554,4 +554,5 @@
     <string name="replay_previous_frame">Предыдущий кадр</string>
     <string name="replay_next_frame">Следующий кадр</string>
     <string name="replay_sprites">Оригинальные спрайты (приближённая поза)</string>
+    <string name="analog_stick">Аналоговый стик геймпада</string>
 </resources>

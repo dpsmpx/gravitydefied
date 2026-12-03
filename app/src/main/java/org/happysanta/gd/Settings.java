@@ -67,6 +67,7 @@ public class Settings {
 		setVibrateOnTouchEnabled(VIBRATE_ENABLED_DEFAULT);
 		setKeyboardInMenuEnabled(KEYBOARD_IN_MENU_ENABLED_DEFAULT);
 		setInputOption(INPUT_OPTION_DEFAULT);
+		setAnalogStickEnabled(false);
 		setTouchLayout(TouchLayoutProfile.CLASSIC);
 		setGhostMode(1);
 		setLevelsSort(LEVELS_SORT_DEFAULT);
@@ -170,6 +171,9 @@ public class Settings {
 	public static void setTouchLayout(TouchLayoutProfile profile) {
 		setString("touch_layout_v1", profile.encode());
 	}
+
+	public static boolean isAnalogStickEnabled(){return preferences.getBoolean("analog_stick",false);}
+	public static void setAnalogStickEnabled(boolean enabled){setBoolean("analog_stick",enabled);}
 
 	public static int getInputOption() {
 		return preferences.getInt(INPUT_OPTION, INPUT_OPTION_DEFAULT);
