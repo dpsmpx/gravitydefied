@@ -23,5 +23,10 @@ assert "levelLoader.levels==ghostTrack" in a
 assert "view.setGhosts(ghosts,ghostTrack);" in a
 l=(r/"Levels/Loader.java").read_text()
 assert "public volatile Level levels;" in l
-assert "public synchronized void load(Level l1)" in l
+assert "public void load(Level l1)" in l
+assert "synchronized(this){publish(prepared);}" in l
+select=l.split("public int _doIII(",1)[1].split("private void addImpossibleBoundaryPlatforms",1)[0]
+assert select.index("synchronized(selectionLock)")<select.index("readTrackAt(group,track)")<select.index("prepare(candidate)")<select.index("synchronized(this)")<select.index("publish(prepared)")
+assert "private static PreparedTrack prepare(" in l
+assert "private void publish(PreparedTrack prepared)" in l
 print("Track frame consistency contract PASS")

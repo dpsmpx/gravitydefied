@@ -51,6 +51,8 @@ public class Loader {
 	private int m_haI[];
 	private int m_vaI[];
 	private int m_daI;
+	// Serialize selection and pack reads separately from the short physics publication monitor.
+	private final Object selectionLock=new Object();
 
 	public Loader() throws IOException {
 		reset();
@@ -87,8 +89,20 @@ public class Loader {
 
 
 	public void setLevelsFile(File file) throws IOException {
-		levelsFile = file;
-		reset();
+		synchronized(selectionLock){
+			Loader candidate=new Loader(file);
+			if(candidate.levels==null)throw new IOException("Unable to load pack");
+			synchronized(this){
+				levelsFile=candidate.levelsFile;
+				pointers=candidate.pointers;names=candidate.names;
+				m_haI=candidate.m_haI;m_vaI=candidate.m_vaI;
+				m_nullI=candidate.m_nullI;m_fI=candidate.m_fI;
+				m_saaI=candidate.m_saaI;m_daI=candidate.m_daI;
+				m_longI=candidate.m_longI;m_distanceI=0;
+				m_eaI=m_faI=m_aI=m_kI=0;
+				levels=candidate.levels;
+			}
+		}
 	}
 
 	public InputStream getLevelsInputStream(String s) throws IOException {
@@ -119,14 +133,15 @@ public class Loader {
 	}
 
 	public void _ifvV() {
-		try {
-			_doIII(m_nullI, m_fI + 1);
-		} catch (InvalidTrackException e) {
-			e.printStackTrace();
+		synchronized(selectionLock){
+			try{
+				_doIII(m_nullI,m_fI+1);
+			}catch(InvalidTrackException e){e.printStackTrace();}
 		}
 	}
 
-	public synchronized int _doIII(int group,int track) throws InvalidTrackException {
+	public int _doIII(int group,int track) throws InvalidTrackException {
+		synchronized(selectionLock){
 		if(group<0||group>=names.length||names[group]==null||names[group].length==0||track<0)
 			throw new InvalidTrackException(new IOException("Invalid track selection"));
 		if(track>=names[group].length)track=0; // Preserve classic wrap.
@@ -135,11 +150,15 @@ public class Loader {
 			if(candidate==null)throw new IOException("Missing track");
 			if(group==IMPOSSIBLE_GROUP&&track==IMPOSSIBLE_TRACK&&
 				"Impossible".equals(getLevelName(group,track)))addImpossibleBoundaryPlatforms(candidate);
-			load(candidate);
-			m_nullI=group;
-			m_fI=track;
+			PreparedTrack prepared=prepare(candidate);
+			synchronized(this){
+				m_nullI=group;
+				m_fI=track;
+				publish(prepared);
+			}
 			return track;
 		}catch(IOException e){throw new InvalidTrackException(e);}
+		}
 	}
 
 	private void addImpossibleBoundaryPlatforms(Level impossible) throws IOException {
@@ -248,6 +267,7 @@ public class Loader {
 
     /** Read a separate geometry snapshot without touching the live physics or collision state. */
     public Level readReplayTrack(int group, int track) throws IOException {
+        synchronized(selectionLock){
         Level result = readTrackAt(group, track);
         if (result == null || result.pointsCount < 2) throw new IOException("Invalid track");
         if (group == IMPOSSIBLE_GROUP && track == IMPOSSIBLE_TRACK
@@ -268,6 +288,7 @@ public class Loader {
         if (!finish) result.m_forI = n - 1;
         if (result.m_gotoI >= n || result.m_forI >= n) throw new IOException("Invalid track markers");
         return result;
+        }
     }
 
 	private Level readTrackAt(int group, int track) throws IOException {
@@ -349,7 +370,24 @@ public class Loader {
 		return levels._doII(j >> 1);
 	}
 
-	public synchronized void load(Level l1) throws InvalidTrackException {
+	private static final class PreparedTrack {
+		final Level level;
+		final int[][] normals;
+		final int maxX,startMarker,finishMarker;
+		PreparedTrack(Level level,int[][] normals,int maxX,int startMarker,int finishMarker){
+			this.level=level;this.normals=normals;this.maxX=maxX;
+			this.startMarker=startMarker;this.finishMarker=finishMarker;
+		}
+	}
+
+	public void load(Level l1) throws InvalidTrackException {
+		synchronized(selectionLock){
+			PreparedTrack prepared=prepare(l1);
+			synchronized(this){publish(prepared);}
+		}
+	}
+
+	private static PreparedTrack prepare(Level l1) throws InvalidTrackException {
 		try {
 			if(l1==null||l1.points==null||l1.pointsCount<2||l1.pointsCount>l1.points.length)
 				throw new IOException("Invalid track geometry");
@@ -372,12 +410,17 @@ public class Loader {
 			if(startMarker<0)startMarker=1;
 			if(finishMarker<0)finishMarker=j-1;
 			if(startMarker>=j||finishMarker>=j)throw new IOException("Invalid track markers");
-			// No I/O or fallible geometry calculations after this point.
-			l1.m_gotoI=startMarker;l1.m_forI=finishMarker;
-			m_saaI=normals;m_daI=normals.length;m_longI=maxX;m_distanceI=0;
-			m_eaI=m_faI=m_aI=m_kI=0;
-			levels=l1;
+			return new PreparedTrack(l1,normals,maxX,startMarker,finishMarker);
 		}catch(IOException|ArithmeticException e){throw new InvalidTrackException(e);}
+	}
+
+	/** Caller holds this monitor; selection lock is always acquired first. */
+	private void publish(PreparedTrack prepared){
+		Level l1=prepared.level;
+		l1.m_gotoI=prepared.startMarker;l1.m_forI=prepared.finishMarker;
+		m_saaI=prepared.normals;m_daI=m_saaI.length;m_longI=prepared.maxX;m_distanceI=0;
+		m_eaI=m_faI=m_aI=m_kI=0;
+		levels=l1;
 	}
 
 	public void _ifIIV(int j, int k) {
