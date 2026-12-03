@@ -13,9 +13,21 @@ assert confirm.index("finishConfirmAction=null;")<confirm.index("saveCompletedTr
 assert "recordHighScore(" not in confirm and "menuLoop.submit(" not in confirm
 assert "requestFinishScore(gd,(ActionMenuElement)item);" in source
 case=source.split("case 2: // Finished",1)[1].split("case 3: // Training finish",1)[0]
-assert "finishConfirmAction=null;" in case and "finishConfirmAction=createAction(ActionMenuElement.OK);" in case
-assert "else {\n\t\t\t\t\tsaveCompletedTrack();" in case
-assert "saveCompletedTrack(null,leagueSelector.getSelectedOption());" in source
+assert "finishReadInFlight=true;" in case and "finishConfirmAction=null;" in case
+assert "getHighScores(" not in case and "finishedMenu.clear()" not in case
+assert "saveCompletedTrack(" not in case and "recordHighScore(" not in case
+show=source.split("public void showMenu(int k)",1)[1].split("public synchronized void draw(",1)[0]
+assert show.index("gd.gameToMenu();")<show.index("if(k==2)beginClassicFinish(gd);")<show.index("while(true)")
+begin=source.split("private void beginClassicFinish(",1)[1].split("private boolean currentFinishRead(",1)[0]
+assert begin.index("gd.runOnUiThread(")<begin.index("finishedMenu.clear()")<begin.index("setCurrentMenuInternal(finishedMenu,false,true)")<begin.index("requestClassicFinishScores(")
+read=source.split("private void requestClassicFinishScores(",1)[1].split("private void requestFinishScore(",1)[0]
+assert read.index("menuLoop.submit(")<read.index("manager.getHighScoresForPack(packId,group,index)")<read.index("gd.runOnUiThread(")
+assert "expected!=manager.getCurrentLevel()" in read and "scores.getLevelId()!=packId" in read
+assert "scores.getLevel()!=group" in read and "scores.getTrack()!=index" in read
+assert "finish_read_failed" in read and "requestClassicFinishScores(gd,manager,expected,packId,group,index,league,time)" in read
+assert read.index("if(scores==null")<read.index("currentScores=scores;")<read.index("finishConfirmAction=createAction(ActionMenuElement.OK);")
+assert read.index("finishProgressInFlight=true;")<read.rindex("finishReadInFlight=false;")<read.index("saveCompletedTrack(null,league);")
+assert "menuReads.submit(" not in read and "recordHighScore(" not in read
 assert "level.setUnlocked(" in finish and finish.count("captureFinishProgress()")==1
 assert finish.index("finishProgressInFlight=true;")<finish.index("level.setUnlocked(")<finish.index("setCurrentMenuInternal(finishedMenu,false,true);")<finish.index("captureFinishProgress()")<finish.index("gd.runOnUiThread(")
 persist=source.split("private void persistClassicFinish(",1)[1].split("//public void _hvV()",1)[0]
@@ -26,7 +38,7 @@ assert "persistClassicFinish(gd,manager,expected,snapshot,displayed,scoreLeague,
 assert persist.index("if(result==null)")<persist.index("currentScores=result;")<persist.index("finishProgressInFlight=false;")<persist.index("showAlert(")
 assert persist.index("final HighScores result=saved")<persist.index("Settings.setName(playerName)")
 assert "catch(RuntimeException e){logDebug(\"Finish name preference failed\");}" in persist
-assert "finishPublication&&finishProgressInFlight&&newMenu==finishedMenu" in source
+assert "finishPublication&&(finishReadInFlight||finishProgressInFlight)&&newMenu==finishedMenu" in source
 assert "packSwitchInFlight||packRecoveryRequired||finishProgressInFlight||getGDActivity().isEditorTest()" in source
 for label in ("score read","score write","progress write"):
     assert f'"{label}"' in source

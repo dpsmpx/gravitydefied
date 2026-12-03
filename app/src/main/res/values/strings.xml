@@ -566,4 +566,5 @@
     <string name="score_save_failed">Could not save the score. Confirm again to retry.</string>
     <string name="finish_progress_failed">Could not save progress. Confirm to retry, or exit with progress potentially unsaved.</string>
     <string name="finish_transaction_failed">Could not save the finish result. Retry, or exit without saving it.</string>
+    <string name="finish_read_failed">Could not load the finish scores. Retry, or exit without saving this result.</string>
 </resources>
