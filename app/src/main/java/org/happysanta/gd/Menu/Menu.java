@@ -1950,7 +1950,7 @@ public class Menu
 				}
 				previous=splits[i];
 			}
-			if(shown<splits.length)text.append("<br>").append(getString(R.string.speedrun_splits_limited,shown,splits.length));
+			if(shown<splits.length)text.append("<br>").append(getGDActivity().getString(R.string.speedrun_splits_limited,shown,splits.length));
 		}
 		return text.toString();
 	}
