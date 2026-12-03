@@ -1,0 +1,51 @@
+# Development roadmap
+
+Updated: 2026-12-03
+
+This roadmap concerns the independent dpsmpx Android fork. Preserve the classic physics, offline play, existing records, user tracks and upstream attribution. Experimental modes must not contaminate standard records, unlocks or competitive ghosts. Features are planned, not promises of release dates.
+
+## Phase 1 — Local gameplay and progression
+- [x] Persistent local player statistics v1: attempts, crashes, finishes, abandoned attempts, elapsed racing time and best completed time; English/Russian statistics screen.
+- [ ] Statistics v2: per-track/per-mode breakdowns, unique tracks completed, distance, airtime, longest jump, maximum speed, wheelies, flips and landing metrics.
+- [ ] Training mode: capture and restore a complete physics checkpoint; retry difficult sections, clear checkpoints on track/league change, show training status, exclude training runs from standard records, unlocks and best ghosts.
+- [ ] Speedrun: sequential pack runs, cumulative real race time, splits, crash handling, restart/abort and dedicated records; categories Any%, completion and no-crash.
+- [ ] Achievements: local, event-based, versioned progress, including finishes, no-crash runs, wheelies, jumps and difficult tracks. Clearly define thresholds and distinguish training from competitive runs.
+
+## Phase 2 — Tracks, replays and controls
+- [ ] Track browser: search, favorites, recently played, completion filters, pack/difficulty/length/best-time sorting and random track.
+- [ ] Advanced ghosts: off, personal best, previous attempt, imported replay, optional multiple ghosts and time delta; preserve exact track/league/physics compatibility.
+- [ ] Replay viewer and export/import with bounds checking, versioned metadata and replay invalidation.
+- [ ] Touch control editor: size, opacity, spacing, horizontal/vertical position, individual visibility, vibration, left-handed/compact/classic presets and separate portrait/landscape settings.
+- [ ] Additional control options: invisible touch zones, accelerometer (optional), physical keyboard/gamepad mapping where feasible.
+- [ ] Classic viewport: optional fixed reference camera scale and look-ahead; preserve screen aspect and existing perspective modes.
+- [ ] Dark theme and coherent theme presets.
+
+## Phase 3 — Editor and optional arcade modes
+- [ ] Editor audit and improvements: undo/redo, selection, copy/paste, mirror/flip, grid and zoom, metadata, duplicate detection and start/finish validation.
+- [ ] Editor test mode: quick test and return without affecting normal progress; warn about potentially invalid tracks without claiming proof of solvability.
+- [ ] Arcade: adjustable simulation speed, optional invulnerability and experimental rules; separate records/progression from normal mode.
+- [ ] Random-track generation, with deterministic seeds and validity checks.
+
+## Phase 4 — Optional community features
+- [ ] Reliable offline MRG import/export and local pack management first.
+- [ ] Optional catalog of authorized community tracks, submission, moderation, provenance and versioning.
+- [ ] Optional leaderboards, shared replays, daily tracks and profiles; explicit opt-in, offline fallback, anti-cheat/replay verification, privacy and operating-cost review.
+- [ ] Consider asynchronous challenges and live 1v1 only after the offline and competitive foundations are stable.
+- [ ] Evaluate desktop portability independently; avoid making Android depend on a new platform.
+
+## Acceptance criteria
+Each change should preserve normal-mode behavior unless explicitly specified, handle pause/restart/track changes, be localized (EN/RU), persist versioned data safely, build in CI, and have targeted regression checks. Device testing is required for input, rendering and physics behavior. Do not copy third-party proprietary assets or services without permission.
+
+## Community input
+Direct upstream reports:
+- [Dark theme](https://github.com/evgenyzinoviev/gravitydefied/issues/2)
+- [Alternative controls](https://github.com/evgenyzinoviev/gravitydefied/issues/3)
+- [Desktop/J2ME portability](https://github.com/evgenyzinoviev/gravitydefied/issues/8)
+- [Mod download failure](https://github.com/evgenyzinoviev/gravitydefied/issues/9)
+- [Distribution/modern Android compatibility](https://github.com/evgenyzinoviev/gravitydefied/issues/10)
+- [Map installation usability](https://github.com/evgenyzinoviev/gravitydefied/issues/11)
+
+Additional ideas from earlier community research and product design are proposals, not measured vote counts:
+- [4PDA discussion](https://4pda.to/forum/index.php?showtopic=579989)
+- [Community track archive](https://gdmod.ru/tracks/)
+- [Browser implementation help](https://gravity.atmel-tech.com/help)

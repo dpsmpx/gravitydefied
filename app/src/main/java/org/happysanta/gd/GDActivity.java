@@ -32,6 +32,7 @@ import org.happysanta.gd.Menu.Views.MenuTextView;
 import org.happysanta.gd.Menu.Views.MenuTitleLinearLayout;
 import org.happysanta.gd.Menu.Views.ObservableScrollView;
 import org.happysanta.gd.Storage.HighScores;
+import org.happysanta.gd.Storage.PlayerStatistics;
 import org.happysanta.gd.Storage.LevelsManager;
 import org.happysanta.gd.Storage.Replay;
 import org.happysanta.gd.Storage.ReplayRecorder;
@@ -103,6 +104,26 @@ public class GDActivity extends Activity implements Runnable {
 	public LevelsManager levelsManager;
 	private final ReplayRecorder replayRecorder = new ReplayRecorder();
 	private Replay ghostReplay;
+	private PlayerStatistics playerStatistics;
+	private boolean statisticsAttemptActive;
+
+	public PlayerStatistics.Snapshot getPlayerStatistics() {
+		return playerStatistics.snapshot();
+	}
+
+	private void startStatisticsAttempt() {
+		if (!statisticsAttemptActive) {
+			statisticsAttemptActive = true;
+			playerStatistics.startAttempt();
+		}
+	}
+
+	private void endStatisticsAttempt(PlayerStatistics.Outcome outcome) {
+		if (statisticsAttemptActive) {
+			statisticsAttemptActive = false;
+			playerStatistics.endAttempt(outcome, getRaceElapsedMillis());
+		}
+	}
 
 	@Override
 	protected void attachBaseContext(Context newBase) {
@@ -114,6 +135,7 @@ public class GDActivity extends Activity implements Runnable {
 		super.onCreate(savedInstanceState);
 
 		shared = this;
+		playerStatistics = new PlayerStatistics(this);
 
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
 			getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
@@ -633,18 +655,21 @@ public class GDActivity extends Activity implements Runnable {
 					startedTime = System.currentTimeMillis();
 					pausedTimeStarted = 0L;
 					replayRecorder.start();
+					startStatisticsAttempt();
 				}
 
 				if (startedTime > 0L && replayRecorder.isRecording())
 					replayRecorder.record(physEngine, getRaceElapsedMillis());
 
 				if (k == 3 && m_byteJ == 0L) {
+					endStatisticsAttempt(PlayerStatistics.Outcome.CRASH);
 					m_byteJ = System.currentTimeMillis() + 3000L;
 					gameView.showInfoMessage(getString(R.string.crashed), 3000);
 				}
 				if (m_byteJ != 0L && m_byteJ < System.currentTimeMillis())
 					restart(true);
 				if (k == 5) {
+					endStatisticsAttempt(PlayerStatistics.Outcome.CRASH);
 					finishedTime = System.currentTimeMillis();
 					gameView.showInfoMessage(getString(R.string.crashed), 3000);
 					try {
@@ -658,12 +683,14 @@ public class GDActivity extends Activity implements Runnable {
 					restart(true);
 					physicsAccumulatorNanos = 0L;
 				} else if (k == 4) {
+					endStatisticsAttempt(PlayerStatistics.Outcome.ABANDONED);
 					m_forJ = 0;
 					startedTime = 0;
 					finishedTime = 0;
 					pausedTime = 0;
 					replayRecorder.cancel();
 				} else if (k == 1 || k == 2) {
+					endStatisticsAttempt(PlayerStatistics.Outcome.FINISH);
 					finishedTime = System.currentTimeMillis();
 					long completedTimeCs = (finishedTime - startedTime - pausedTime) / 10L;
 					saveBestReplay(completedTimeCs);
@@ -694,6 +721,7 @@ public class GDActivity extends Activity implements Runnable {
 		//	e.printStackTrace();
 		//}
 
+		endStatisticsAttempt(PlayerStatistics.Outcome.ABANDONED);
 		Helpers.logDebug("game thread finished, destroyApp(false) next");
 
 		// finish();
@@ -862,6 +890,7 @@ public class GDActivity extends Activity implements Runnable {
 			return;
 		}
 
+		endStatisticsAttempt(PlayerStatistics.Outcome.ABANDONED);
 		replayRecorder.cancel();
 		loadBestReplay();
 

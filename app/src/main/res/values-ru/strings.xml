@@ -300,4 +300,11 @@
 	<string name="e_no_network_connection">Нет подключения к сети.</string>
 	<string name="e_level_damaged">Похоже, этот уровень повреждён.\nМожно пропустить его и открыть следующий уровень.</string>
 
+    <string name="player_statistics">Статистика</string>
+    <string name="stats_attempts">Попытки</string>
+    <string name="stats_crashes">Аварии</string>
+    <string name="stats_finishes">Финиши</string>
+    <string name="stats_abandoned">Прерванные попытки</string>
+    <string name="stats_race_time">Общее время заездов</string>
+    <string name="stats_best_time">Лучшее время финиша</string>
 </resources>

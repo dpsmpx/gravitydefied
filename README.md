@@ -27,6 +27,10 @@ This repository is based on the Android port created and maintained by Gregory K
 
 These changes are maintained as modifications on top of the original Android port rather than as a replacement for the work of its original authors.
 
+## Development roadmap
+
+See [ROADMAP.md](ROADMAP.md) for planned gameplay, statistics, training, speedrun, replay, editor, controls and community improvements.
+
 # Downloads
 
 ## Original Android port

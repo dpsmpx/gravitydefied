@@ -18,6 +18,7 @@ import org.happysanta.gd.Levels.Loader;
 import org.happysanta.gd.R;
 import org.happysanta.gd.Settings;
 import org.happysanta.gd.Storage.HighScores;
+import org.happysanta.gd.Storage.PlayerStatistics;
 import org.happysanta.gd.Storage.Level;
 import org.happysanta.gd.Storage.LevelsManager;
 
@@ -53,6 +54,7 @@ public class Menu
 	private Command okCommand;
 	private Command backCommand;
 	private MenuScreen mainMenu;
+	private MenuScreen statisticsMenu;
 	private MenuScreen playMenu;
 	private MenuScreen optionsMenu;
 	private MenuScreen aboutScreen;
@@ -322,6 +324,7 @@ public class Menu
 
 			case 4:
 				mainMenu = new MenuScreen(getString(R.string.main), null);
+				statisticsMenu = new MenuScreen(getString(R.string.player_statistics), mainMenu);
 				playMenu = new MenuScreen(getString(R.string.play), mainMenu);
 				managerScreen = new MenuScreen(getString(R.string.mods), mainMenu);
 				mapEditorController = new MapEditorController(mainMenu);
@@ -350,6 +353,7 @@ public class Menu
 				aboutMenuItem = new SimpleMenuElementNew(getString(R.string.about), aboutScreen, this);
 
 				mainMenu.addItem(gameMenuItem);
+				mainMenu.addItem(new SimpleMenuElementNew(getString(R.string.player_statistics), statisticsMenu, this));
 				//if (ENABLE_MANAGER)
 				mainMenu.addItem(new SimpleMenuElementNew(getString(R.string.mods), managerScreen, this));
 				mainMenu.addItem(new SimpleMenuElementNew(getString(R.string.map_editor), mapEditorController.home, this));
@@ -1008,7 +1012,9 @@ public class Menu
 		if (newMenu != mainMenu && newMenu != finishedMenu && newMenu != null)
 			view.addCommand(backCommand);
 
-		if (newMenu == highScoreMenu) {
+		if (newMenu == statisticsMenu && statisticsMenu != null) {
+			refreshStatistics();
+		} else if (newMenu == highScoreMenu) {
 			selectedLeague = leagueSelector.getSelectedOption();
 			showHighScoreMenu(selectedLeague);
 		} else if (newMenu == finishedMenu) {
@@ -1425,6 +1431,25 @@ public class Menu
 
 		}
 	}*/
+
+	private void refreshStatistics() {
+		PlayerStatistics.Snapshot stats = getGDActivity().getPlayerStatistics();
+		statisticsMenu.clear();
+		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_attempts) + ": " + stats.attempts));
+		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_crashes) + ": " + stats.crashes));
+		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_finishes) + ": " + stats.finishes));
+		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_abandoned) + ": " + stats.abandoned));
+		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_race_time) + ": " + formatStatisticsTime(stats.raceMillis)));
+		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_best_time) + ": " +
+				(stats.bestMillis > 0 ? formatStatisticsTime(stats.bestMillis) : "—")));
+		statisticsMenu.addItem(createAction(ActionMenuElement.BACK));
+	}
+
+	private static String formatStatisticsTime(long millis) {
+		long seconds = millis / 1000L;
+		return String.format(java.util.Locale.ROOT, "%d:%02d:%02d.%02d",
+				seconds / 3600L, (seconds / 60L) % 60L, seconds % 60L, (millis / 10L) % 100L);
+	}
 
 	private String getDurationString(long l) {
 		m_ajI = (int) (l / 100L);
