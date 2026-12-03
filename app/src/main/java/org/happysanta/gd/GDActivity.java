@@ -35,6 +35,7 @@ import org.happysanta.gd.Storage.HighScores;
 import org.happysanta.gd.Storage.PlayerStatistics;
 import org.happysanta.gd.Storage.SpeedrunRecords;
 import org.happysanta.gd.Game.SpeedrunSession;
+import org.happysanta.gd.Game.RaceTelemetry;
 import org.happysanta.gd.Storage.LevelsManager;
 import org.happysanta.gd.Storage.Replay;
 import org.happysanta.gd.Storage.ReplayRecorder;
@@ -108,6 +109,9 @@ public class GDActivity extends Activity implements Runnable {
 	private Replay ghostReplay;
 	private PlayerStatistics playerStatistics;
 	private boolean statisticsAttemptActive;
+	private RaceTelemetry raceTelemetry;
+	private String statisticsTrackKey;
+	private boolean statisticsDifficultTrack;
 	private volatile boolean trainingMode;
 	private volatile SpeedrunSession speedrun;
 	private boolean speedrunCrashCounted;
@@ -192,18 +196,38 @@ public class GDActivity extends Activity implements Runnable {
 		return playerStatistics.snapshot();
 	}
 
-	private void startStatisticsAttempt() {
+	public PlayerStatistics.Snapshot getSelectedTrackStatistics() {
+		return playerStatistics.snapshot(PlayerStatistics.trackKey(levelsManager.getCurrentId(),
+				menu.getSelectedLevel(), menu.getSelectedTrack()));
+	}
+
+	private synchronized void startStatisticsAttempt() {
 		if (!trainingMode && !isSpeedrunMode() && !statisticsAttemptActive) {
 			statisticsAttemptActive = true;
-			playerStatistics.startAttempt();
+			statisticsTrackKey = PlayerStatistics.trackKey(levelsManager.getCurrentId(), levelLoader.m_nullI, levelLoader.m_fI);
+			statisticsDifficultTrack = levelLoader.m_nullI >= 2;
+			raceTelemetry = new RaceTelemetry();
+			playerStatistics.startAttempt(statisticsTrackKey);
 		}
 	}
 
-	private void endStatisticsAttempt(PlayerStatistics.Outcome outcome) {
+	private synchronized void sampleStatistics(long stepNs) {
+		if (statisticsAttemptActive && raceTelemetry != null)
+			physEngine.sampleTelemetry(raceTelemetry, stepNs);
+	}
+
+	private synchronized void endStatisticsAttempt(PlayerStatistics.Outcome outcome) {
 		if (statisticsAttemptActive) {
 			statisticsAttemptActive = false;
-			playerStatistics.endAttempt(outcome, getRaceElapsedMillis());
+			playerStatistics.endAttempt(outcome, getRaceElapsedMillis(), statisticsTrackKey,
+					raceTelemetry == null ? null : raceTelemetry.snapshot(), statisticsDifficultTrack);
+			raceTelemetry = null;
+			statisticsTrackKey = null;
 		}
+	}
+
+	public void abandonStatisticsAttempt() {
+		endStatisticsAttempt(PlayerStatistics.Outcome.ABANDONED);
 	}
 
 	@Override
@@ -739,6 +763,8 @@ public class GDActivity extends Activity implements Runnable {
 					if (!trainingMode && !isSpeedrunMode()) replayRecorder.start();
 					startStatisticsAttempt();
 				}
+
+				if (k == 0 || k == 1 || k == 2) sampleStatistics(PHYSICS_STEP_NANOS);
 
 				if (startedTime > 0L && replayRecorder.isRecording())
 					replayRecorder.record(physEngine, getRaceElapsedMillis());

@@ -56,7 +56,7 @@ public class Menu
 	private Command okCommand;
 	private Command backCommand;
 	private MenuScreen mainMenu;
-	private MenuScreen statisticsMenu;
+	private MenuScreen statisticsMenu, achievementsMenu, trackStatisticsMenu;
 	private MenuScreen trainingPauseMenu, trainingResultMenu;
 	private ActionMenuElement trainingStart, trainingSave, trainingRetry, trainingRestart, trainingResultRetry, trainingResultRestart;
 	private TextMenuElement trainingResultTime;
@@ -333,6 +333,8 @@ public class Menu
 			case 4:
 				mainMenu = new MenuScreen(getString(R.string.main), null);
 				statisticsMenu = new MenuScreen(getString(R.string.player_statistics), mainMenu);
+				achievementsMenu = new MenuScreen(getString(R.string.achievements), statisticsMenu);
+				trackStatisticsMenu = new MenuScreen(getString(R.string.track_statistics), playMenu);
 				playMenu = new MenuScreen(getString(R.string.play), mainMenu);
 				managerScreen = new MenuScreen(getString(R.string.mods), mainMenu);
 				mapEditorController = new MapEditorController(mainMenu);
@@ -396,6 +398,7 @@ public class Menu
 				playMenu.addItem(trainingStart);
 				speedrunStart = new ActionMenuElement(getString(R.string.speedrun_mode) + ">", this);
 				playMenu.addItem(speedrunStart);
+				playMenu.addItem(new SimpleMenuElementNew(getString(R.string.track_statistics), trackStatisticsMenu, this));
 				playMenu.addItem(levelSelector);
 				playMenu.addItem(trackSelector);
 				playMenu.addItem(leagueSelector);
@@ -1072,6 +1075,10 @@ public class Menu
 
 		if (newMenu == statisticsMenu && statisticsMenu != null) {
 			refreshStatistics();
+		} else if (newMenu == achievementsMenu && achievementsMenu != null) {
+			refreshAchievements();
+		} else if (newMenu == trackStatisticsMenu && trackStatisticsMenu != null) {
+			refreshTrackStatistics();
 		} else if (newMenu == highScoreMenu) {
 			selectedLeague = leagueSelector.getSelectedOption();
 			showHighScoreMenu(selectedLeague);
@@ -1088,6 +1095,7 @@ public class Menu
 			trackSelector.setSelectedOption(selectedTrack[levelSelector.getSelectedOption()]);
 		}
 		if (newMenu == mainMenu || newMenu == playMenu) {
+			gd.abandonStatisticsAttempt();
 			if (gd.isTrainingMode()) gd.setTrainingMode(false);
 			if (gd.isSpeedrunMode()) gd.leaveSpeedrun();
 			if (gd.physEngine != null) gd.physEngine._casevV();
@@ -1600,7 +1608,59 @@ public class Menu
 		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_race_time) + ": " + formatStatisticsTime(stats.raceMillis)));
 		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_best_time) + ": " +
 				(stats.bestMillis > 0 ? formatStatisticsTime(stats.bestMillis) : "—")));
+		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_unique_tracks) + ": " + stats.uniqueTracks));
+		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_distance) + ": " + formatUnits(stats.distanceMilli)));
+		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_speed) + ": " + formatUnits(stats.maxSpeedMilli)));
+		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_longest_jump) + ": " + formatUnits(stats.longestJumpMilli)));
+		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_air_time) + ": " + formatStatisticsTime(stats.airMillis)));
+		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_wheelie_time) + ": " + formatStatisticsTime(stats.wheelieMillis)));
+		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_jumps) + ": " + stats.jumps));
+		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_wheelies) + ": " + stats.wheelies));
+		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_flips) + ": " + stats.flips));
+		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_front_landings) + ": " + stats.frontLandings));
+		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_rear_landings) + ": " + stats.rearLandings));
+		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_telemetry_note)));
+		statisticsMenu.addItem(new SimpleMenuElementNew(getString(R.string.achievements), achievementsMenu, this));
 		statisticsMenu.addItem(createAction(ActionMenuElement.BACK));
+	}
+
+	private void refreshTrackStatistics() {
+		PlayerStatistics.Snapshot stats = getGDActivity().getSelectedTrackStatistics();
+		trackStatisticsMenu.clear();
+		trackStatisticsMenu.addItem(new TextMenuElement(getLevelLoader().getLevelName(getSelectedLevel(), getSelectedTrack())));
+		trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_attempts) + ": " + stats.attempts));
+		trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_crashes) + ": " + stats.crashes));
+		trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_finishes) + ": " + stats.finishes));
+		trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_abandoned) + ": " + stats.abandoned));
+		trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_race_time) + ": " + formatStatisticsTime(stats.raceMillis)));
+		trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_best_time) + ": " +
+				(stats.bestMillis > 0 ? formatStatisticsTime(stats.bestMillis) : "—")));
+		trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_telemetry_note)));
+		trackStatisticsMenu.addItem(createAction(ActionMenuElement.BACK));
+	}
+
+	private void refreshAchievements() {
+		PlayerStatistics.Snapshot s = getGDActivity().getPlayerStatistics();
+		achievementsMenu.clear();
+		achievementsMenu.addItem(new TextMenuElement(getString(R.string.achievement_note)));
+		addAchievement(R.string.achievement_first, s.finishes, 1);
+		addAchievement(R.string.achievement_finishes, s.finishes, 100);
+		addAchievement(R.string.achievement_attempts, s.attempts, 100);
+		addAchievement(R.string.achievement_unique, s.uniqueTracks, 10);
+		addAchievement(R.string.achievement_hard, s.difficultFinishes, 1);
+		addAchievement(R.string.achievement_jump, s.jumps, 10);
+		addAchievement(R.string.achievement_wheelie, s.wheelies, 10);
+		addAchievement(R.string.achievement_flip, s.flips, 1);
+		achievementsMenu.addItem(createAction(ActionMenuElement.BACK));
+	}
+
+	private void addAchievement(int label, long value, long target) {
+		achievementsMenu.addItem(new TextMenuElement((value >= target ? "✓ " : "○ ") +
+				getString(label) + " — " + Math.min(value, target) + "/" + target));
+	}
+
+	private static String formatUnits(long milli) {
+		return String.format(java.util.Locale.ROOT, "%.2f", milli / 1000.0);
 	}
 
 	private static String formatStatisticsTime(long millis) {

@@ -323,4 +323,27 @@
     <string name="speedrun_progress">Пройдено трасс</string>
     <string name="speedrun_completed">Спидран завершён</string>
     <string name="speedrun_failed">Спидран прерван: рекорд не сохранён</string>
+    <string name="track_statistics">Статистика трассы</string>
+    <string name="achievements">Достижения</string>
+    <string name="stats_unique_tracks">Уникальных трасс пройдено</string>
+    <string name="stats_distance">Дистанция (игровые единицы)</string>
+    <string name="stats_speed">Макс. скорость (ед./сек. симуляции)</string>
+    <string name="stats_longest_jump">Дальний прыжок с приземлением (ед.)</string>
+    <string name="stats_air_time">Время в воздухе (симуляция)</string>
+    <string name="stats_wheelie_time">Время на заднем колесе (симуляция)</string>
+    <string name="stats_jumps">Прыжки с приземлением</string>
+    <string name="stats_wheelies">Вилли</string>
+    <string name="stats_flips">Сальто с приземлением</string>
+    <string name="stats_front_landings">Приземления на переднее колесо</string>
+    <string name="stats_rear_landings">Приземления на заднее колесо</string>
+    <string name="stats_telemetry_note">Новые показатели учитывают обычные заезды с этой версии; контакт с трассой оценивается приближённо.</string>
+    <string name="achievement_note">Только обычные заезды. Прогресс основан на локальной статистике.</string>
+    <string name="achievement_first">Первый финиш</string>
+    <string name="achievement_finishes">100 финишей</string>
+    <string name="achievement_attempts">Упорство: 100 попыток</string>
+    <string name="achievement_unique">Исследователь: 10 разных трасс</string>
+    <string name="achievement_hard">Финиш сложной или бесконечной трассы</string>
+    <string name="achievement_jump">10 прыжков с приземлением</string>
+    <string name="achievement_wheelie">10 вилли</string>
+    <string name="achievement_flip">Первое сальто с приземлением</string>
 </resources>

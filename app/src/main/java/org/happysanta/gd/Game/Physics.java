@@ -1192,6 +1192,18 @@ public class Physics {
         return true;
     }
 
+    /** Sample the committed integration buffer; this does not change physics state. */
+    public synchronized void sampleTelemetry(RaceTelemetry telemetry, long stepNs) {
+        SimpleMenuElement center = m_Hak[0].m_ifan[m_vaI];
+        SimpleMenuElement front = m_Hak[1].m_ifan[m_vaI];
+        SimpleMenuElement rear = m_Hak[2].m_ifan[m_vaI];
+        boolean frontNear = m_lf.isWheelNearSurface(front.x, front.y, m_Hak[1].m_intI);
+        boolean rearNear = m_lf.isWheelNearSurface(rear.x, rear.y, m_Hak[2].m_intI);
+        telemetry.sample(center.x / 65536.0, center.y / 65536.0,
+                Math.atan2((double)front.y - rear.y, (double)front.x - rear.x),
+                frontNear, rearNear, (double)front.y - rear.y > 32768, stepNs);
+    }
+
 	public int getReplayInputX() {
 		return replayInputX;
 	}

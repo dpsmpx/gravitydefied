@@ -445,6 +445,35 @@ public class Loader {
 		m_kI = levels.points[m_faI][0];
 	}
 
+    /**
+     * Read-only wheel proximity using the same outer collision radius as the solver.
+     * Binary search the monotonic track; never mutate the collision search window.
+     */
+    public boolean isWheelNearSurface(int physicsX, int physicsY, int bodyType) {
+        Level track = levels;
+        if (track == null || track.pointsCount < 2) return false;
+        double x = physicsX / 2.0, y = physicsY / 2.0;
+        double radiusSquared = m_haI[bodyType] * 65536.0;
+        double radius = Math.sqrt(radiusSquared);
+        int lo = 0, hi = track.pointsCount;
+        while (lo < hi) {
+            int mid = (lo + hi) >>> 1;
+            if (track.points[mid][0] < x - radius) lo = mid + 1;
+            else hi = mid;
+        }
+        for (int i = Math.max(0, lo - 1); i + 1 < track.pointsCount; i++) {
+            int[] a = track.points[i], b = track.points[i + 1];
+            if (a[0] > x + radius) break;
+            double dx = (double)b[0] - a[0], dy = (double)b[1] - a[1];
+            double lengthSquared = dx * dx + dy * dy;
+            double t = lengthSquared > 0
+                    ? Math.max(0, Math.min(1, ((x-a[0])*dx + (y-a[1])*dy) / lengthSquared)) : 0;
+            double ex = x - a[0] - t*dx, ey = y - a[1] - t*dy;
+            if (ex*ex + ey*ey <= radiusSquared) return true;
+        }
+        return false;
+    }
+
 	public int _anvI(SimpleMenuElement n1, int j) {
 		int k3 = 0;
 		byte byte1 = 2;

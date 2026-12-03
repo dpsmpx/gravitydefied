@@ -319,4 +319,27 @@
     <string name="speedrun_progress">Tracks completed</string>
     <string name="speedrun_completed">Speedrun completed</string>
     <string name="speedrun_failed">Speedrun interrupted: no record saved</string>
+    <string name="track_statistics">Track statistics</string>
+    <string name="achievements">Achievements</string>
+    <string name="stats_unique_tracks">Unique tracks completed</string>
+    <string name="stats_distance">Distance (world units)</string>
+    <string name="stats_speed">Peak speed (world units/sim. sec.)</string>
+    <string name="stats_longest_jump">Longest landed jump (world units)</string>
+    <string name="stats_air_time">Air time (simulation)</string>
+    <string name="stats_wheelie_time">Wheelie time (simulation)</string>
+    <string name="stats_jumps">Landed jumps</string>
+    <string name="stats_wheelies">Wheelies</string>
+    <string name="stats_flips">Landed flips</string>
+    <string name="stats_front_landings">Front-wheel landings</string>
+    <string name="stats_rear_landings">Rear-wheel landings</string>
+    <string name="stats_telemetry_note">New metrics count normal runs from this version onwards; contact is estimated.</string>
+    <string name="achievement_note">Normal runs only. Progress is based on saved local counters.</string>
+    <string name="achievement_first">First finish</string>
+    <string name="achievement_finishes">100 finishes</string>
+    <string name="achievement_attempts">Persistence: 100 attempts</string>
+    <string name="achievement_unique">Explorer: 10 different tracks</string>
+    <string name="achievement_hard">Finish a hard or endless track</string>
+    <string name="achievement_jump">10 landed jumps</string>
+    <string name="achievement_wheelie">10 wheelies</string>
+    <string name="achievement_flip">First landed flip</string>
 </resources>
