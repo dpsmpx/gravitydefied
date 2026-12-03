@@ -157,6 +157,12 @@ jobs:
           javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Game/FinishTransition.java tests/FinishTransitionTest.java
           java -cp /tmp/gd-tests FinishTransitionTest
 
+      - name: Test ordered bounded replay I/O
+        run: |
+          mkdir -p /tmp/gd-tests
+          javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Storage/ReplayIoQueue.java tests/ReplayIoQueueTest.java
+          java -cp /tmp/gd-tests ReplayIoQueueTest
+
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
 

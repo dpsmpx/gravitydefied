@@ -120,7 +120,8 @@ public class GDActivity extends Activity implements Runnable {
 	private final ReplayRecorder replayRecorder = new ReplayRecorder();
 	private final FinishTransition finishTransition=new FinishTransition();
 	private volatile long frozenRaceElapsed=-1;
-	private Replay ghostReplay;
+	private final Object ghostReadOwner=new Object(),libraryReadOwner=new Object();
+	private final java.util.concurrent.atomic.AtomicLong ghostGeneration=new java.util.concurrent.atomic.AtomicLong(),libraryGeneration=new java.util.concurrent.atomic.AtomicLong();
 	private ReplayIdentity activeReplayIdentity;
 	private PlayerStatistics playerStatistics;
 	private boolean statisticsAttemptActive;
@@ -1143,15 +1144,23 @@ public class GDActivity extends Activity implements Runnable {
     }
 
     private void loadBestReplay() {
-        ghostReplay = null;
-        if (!trainingMode && !isSpeedrunMode() && gameView != null && Settings.getGhostMode() != 0) {
-            ReplayIdentity identity = currentReplayIdentity();
-            ReplayCodec.Saved saved = ReplayStore.load(identity,
-                    Settings.getGhostMode() == 3 ? ReplayStore.Slot.IMPORTED :
-                    Settings.getGhostMode() == 2 ? ReplayStore.Slot.LAST : ReplayStore.Slot.BEST);
-            if (saved != null) ghostReplay = saved.replay;
-        }
-        if (gameView != null) gameView.setGhostReplay(ghostReplay);
+        final long generation=ghostGeneration.incrementAndGet();
+        ReplayStore.cancelReads(ghostReadOwner);
+        final GameView view=gameView;
+        if(view==null)return;
+        view.setGhostReplay(null);
+        final int mode=Settings.getGhostMode();
+        if(trainingMode||isSpeedrunMode()||mode==0)return;
+        ReplayIdentity identity=currentReplayIdentity();
+        if(identity==null)return;
+        boolean queued=ReplayStore.loadAsync(identity,
+                mode==3?ReplayStore.Slot.IMPORTED:mode==2?ReplayStore.Slot.LAST:ReplayStore.Slot.BEST,
+                ghostReadOwner,saved->runOnUiThread(()->{
+                    if(alive&&!isFinishing()&&!isDestroyed()&&generation==ghostGeneration.get()
+                            &&gameView==view&&!trainingMode&&!isSpeedrunMode()&&Settings.getGhostMode()==mode)
+                        view.setGhostReplay(saved==null?null:saved.replay);
+                }));
+        if(!queued)logDebug("Replay load skipped: I/O queue full");
     }
 
     private void storeAttemptReplay(PlayerStatistics.Outcome outcome, long elapsed) {
@@ -1164,9 +1173,10 @@ public class GDActivity extends Activity implements Runnable {
         Replay replay = replayRecorder.finish(identity.packId, identity.group, identity.track, elapsed / 10);
         if (replay == null) return;
         try {
-            ReplayStore.saveAttempt(identity, replay, outcome == PlayerStatistics.Outcome.FINISH
+            if(!ReplayStore.enqueueAttempt(identity, replay, outcome == PlayerStatistics.Outcome.FINISH
                     ? ReplayCodec.Outcome.FINISH : outcome == PlayerStatistics.Outcome.CRASH
-                    ? ReplayCodec.Outcome.CRASH : ReplayCodec.Outcome.ABANDONED);
+                    ? ReplayCodec.Outcome.CRASH : ReplayCodec.Outcome.ABANDONED))
+                logDebug("Replay save skipped: bounded I/O queue full");
         } catch (Exception e) { logDebug("Replay save failed: " + e); }
     }
 
@@ -1188,6 +1198,9 @@ public class GDActivity extends Activity implements Runnable {
 
 		wasDestroyed = true;
 		alive = false;
+		ghostGeneration.incrementAndGet();libraryGeneration.incrementAndGet();
+		ReplayStore.cancelReads(ghostReadOwner);
+		ReplayStore.cancelReads(libraryReadOwner);
 
 		final GDActivity self = this;
 
@@ -1316,17 +1329,22 @@ public class GDActivity extends Activity implements Runnable {
                             return;
                         }
                         ReplayStore.Slot slot = ReplayStore.Slot.values()[index];
-                        ReplayCodec.Saved saved = ReplayStore.load(identity, slot);
-                        if (saved == null) {
-                            new AlertDialog.Builder(this).setMessage(R.string.replay_unavailable)
-                                    .setPositiveButton(android.R.string.ok, null).show();
-                            return;
-                        }
-                        String[] actions = {getString(R.string.replay_view), getString(R.string.replay_export)};
-                        new AlertDialog.Builder(this).setTitle(options[index]).setItems(actions, (dd, action) -> {
-                            if (action == 0) ReplayViewerDialog.show(this, geometry, saved);
-                            else launchReplayPicker(identity, slot);
-                        }).setNegativeButton(R.string.back, null).show();
+                        final long generation=libraryGeneration.incrementAndGet();
+                        boolean queued=ReplayStore.loadAsync(identity,slot,libraryReadOwner,saved->runOnUiThread(()->{
+                            if(!alive||isFinishing()||isDestroyed()||generation!=libraryGeneration.get()||
+                                    !isMenuShown()||levelsManager.getCurrentId()!=identity.packId)return;
+                            if(saved==null){
+                                new AlertDialog.Builder(this).setMessage(R.string.replay_unavailable)
+                                        .setPositiveButton(android.R.string.ok,null).show();
+                                return;
+                            }
+                            String[] actions={getString(R.string.replay_view),getString(R.string.replay_export)};
+                            new AlertDialog.Builder(this).setTitle(options[index]).setItems(actions,(dd,action)->{
+                                if(action==0)ReplayViewerDialog.show(this,geometry,saved);
+                                else launchReplayPicker(identity,slot);
+                            }).setNegativeButton(R.string.back,null).show();
+                        }));
+                        if(!queued)showReplayResult(false);
                     }).setNegativeButton(R.string.back, null).show();
         } catch (Exception e) {
             logDebug("Replay library: " + e);
@@ -1604,6 +1622,7 @@ public class GDActivity extends Activity implements Runnable {
 	}
 
 	public void menuToGame() {
+		libraryGeneration.incrementAndGet();ReplayStore.cancelReads(libraryReadOwner);
 		Helpers.logDebug("menuToGame()");
 
 		if (pausedTimeStarted > 0 && startedTime > 0) {

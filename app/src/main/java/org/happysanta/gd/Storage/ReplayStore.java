@@ -6,31 +6,61 @@ import java.io.*;
 /** Version 2 uses separate best/last slots per geometry and league. */
 public final class ReplayStore {
     private ReplayStore() {}
+    private static final ReplayIoQueue QUEUE=new ReplayIoQueue(240000,16);
+    public interface Loaded {void accept(ReplayCodec.Saved saved);}
     public enum Slot { BEST, LAST, IMPORTED }
     private static File directory() { return new File(LevelsManager.getLevelsDirectory(), "replays"); }
-    private static File file(ReplayIdentity id, Slot slot) {
-        return new File(directory(), id.fileStem() + (slot == Slot.BEST ? "_best.rpl" : slot == Slot.LAST ? "_last.rpl" : "_imported.rpl"));
+    private static File file(File dir,ReplayIdentity id, Slot slot) {
+        return new File(dir, id.fileStem() + (slot == Slot.BEST ? "_best.rpl" : slot == Slot.LAST ? "_last.rpl" : "_imported.rpl"));
     }
 
     public static synchronized ReplayCodec.Saved load(ReplayIdentity id, Slot slot) {
+        return load(directory(),id,slot);
+    }
+    private static ReplayCodec.Saved load(File dir,ReplayIdentity id,Slot slot){
         if (id == null) return null;
-        AtomicFile target = new AtomicFile(file(id, slot));
+        AtomicFile target = new AtomicFile(file(dir,id, slot));
         try (InputStream input = target.openRead()) {
             ReplayCodec.Saved saved = ReplayCodec.read(input, id);
             return slot == Slot.BEST && saved.outcome != ReplayCodec.Outcome.FINISH ? null : saved;
         } catch (IOException | RuntimeException e) { return null; }
     }
 
-    public static synchronized void saveAttempt(ReplayIdentity id, Replay replay,
+    /** Ownership of a completed replay transfers to the queue. No disk lock on the caller. */
+    public static boolean enqueueAttempt(ReplayIdentity id,Replay replay,ReplayCodec.Outcome outcome){
+        if(id==null||replay==null||replay.isEmpty())return false;
+        final File dir=directory();
+        return QUEUE.write(dir.getAbsolutePath(),id.packId,replay.frames.size(),job->{
+            try{
+                synchronized(ReplayStore.class){
+                    if(!job.cancelled())saveAttempt(dir,id,replay,outcome);
+                }
+            }catch(IOException|RuntimeException e){android.util.Log.w("ReplayStore","Replay save failed",e);}
+        });
+    }
+    /** Latest read per owner wins; pending writes precede reads in FIFO order. */
+    public static boolean loadAsync(ReplayIdentity id,Slot slot,Object owner,Loaded callback){
+        if(id==null)return false;
+        final File dir=directory();
+        return QUEUE.read(dir.getAbsolutePath(),id.packId,owner,job->{
+            ReplayCodec.Saved saved;
+            synchronized(ReplayStore.class){
+                if(job.cancelled())return;
+                saved=load(dir,id,slot);
+            }
+            if(!job.cancelled())callback.accept(saved);
+        });
+    }
+    public static void cancelReads(Object owner){QUEUE.cancelReads(owner);}
+    private static void saveAttempt(File dir,ReplayIdentity id, Replay replay,
                                                  ReplayCodec.Outcome outcome) throws IOException {
         if (id == null || replay == null || replay.isEmpty()) return;
-        File dir = directory();
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Unable to create replay directory");
         ReplayCodec.Saved saved = new ReplayCodec.Saved(id, outcome, replay);
-        write(file(id, Slot.LAST), saved);
+        write(file(dir,id, Slot.LAST), saved);
         if (outcome == ReplayCodec.Outcome.FINISH) {
-            ReplayCodec.Saved best = load(id, Slot.BEST);
-            if (best == null || replay.timeCs < best.replay.timeCs) write(file(id, Slot.BEST), saved);
+            ReplayCodec.Saved best = load(dir,id, Slot.BEST);
+            if (best == null || replay.timeCs < best.replay.timeCs) write(file(dir,id, Slot.BEST), saved);
         }
     }
 
@@ -56,7 +86,7 @@ public final class ReplayStore {
         ReplayCodec.Saved saved = ReplayCodec.rebindImported(ReplayCodec.read(bounded, null), target);
         File dir = directory();
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Unable to create replay directory");
-        write(file(target, Slot.IMPORTED), saved);
+        write(file(dir,target, Slot.IMPORTED), saved);
     }
 
     public static synchronized void exportReplay(ReplayIdentity identity, Slot slot, OutputStream output) throws IOException {
@@ -79,12 +109,16 @@ public final class ReplayStore {
 
     public static synchronized void deleteForLevel(long levelId) {
         if (levelId <= 0) return;
-        File[] files = directory().listFiles();
+        File dir=directory();
+        QUEUE.cancelPack(dir.getAbsolutePath(),levelId);
+        File[] files = dir.listFiles();
         if (files == null) return;
         for (File f : files) if (f.isFile() && f.getName().startsWith(levelId + "_")) f.delete();
     }
     public static synchronized void deleteAll() {
-        File[] files = directory().listFiles();
+        File dir=directory();
+        QUEUE.cancelPack(dir.getAbsolutePath(),0);
+        File[] files = dir.listFiles();
         if (files != null) for (File f : files) if (f.isFile()) f.delete();
     }
 }
