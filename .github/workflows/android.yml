@@ -163,6 +163,12 @@ jobs:
           javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Storage/ReplayIoQueue.java tests/ReplayIoQueueTest.java
           java -cp /tmp/gd-tests ReplayIoQueueTest
 
+      - name: Test perspective shadow projection and slow frame diagnostics
+        run: |
+          mkdir -p /tmp/gd-tests
+          javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Levels/PerspectiveProjection.java app/src/main/java/org/happysanta/gd/Game/SlowFrameProbe.java tests/PerspectiveProjectionTest.java
+          java -cp /tmp/gd-tests PerspectiveProjectionTest
+
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
 

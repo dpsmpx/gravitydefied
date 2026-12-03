@@ -1050,7 +1050,9 @@ public class Menu
 		}
 	}
 
+	private final org.happysanta.gd.Game.SlowFrameProbe menuProbe=new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L);
 	public void showMenu(int k) {
+		long prepareBegin=System.nanoTime();
 		logDebug("[Menu] showMenu()");
 		// k = 2;
 
@@ -1141,6 +1143,9 @@ public class Menu
 		int i1 = 50;
 		gd.physEngine._charvV();
 		gd.gameToMenu();
+		long prepareEnd=System.nanoTime();
+		if(menuProbe.shouldReport(prepareEnd,prepareEnd-prepareBegin))
+			android.util.Log.w("GDPerf","menu prepare type="+k+" ms="+((prepareEnd-prepareBegin)/1_000_000L));
 
 		do {
 			if (!gd.isMenuShown() || !gd.alive || currentMenu == null)

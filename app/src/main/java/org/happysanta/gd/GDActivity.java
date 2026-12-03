@@ -119,6 +119,8 @@ public class GDActivity extends Activity implements Runnable {
 	public LevelsManager levelsManager;
 	private final ReplayRecorder replayRecorder = new ReplayRecorder();
 	private final FinishTransition finishTransition=new FinishTransition();
+	private final SlowFrameProbe physicsProbe=new SlowFrameProbe(30_000_000L,2_000_000_000L);
+	private final SlowFrameProbe outcomeProbe=new SlowFrameProbe(30_000_000L,2_000_000_000L);
 	private volatile long frozenRaceElapsed=-1;
 	private final Object ghostReadOwner=new Object(),libraryReadOwner=new Object();
 	private final java.util.concurrent.atomic.AtomicLong ghostGeneration=new java.util.concurrent.atomic.AtomicLong(),libraryGeneration=new java.util.concurrent.atomic.AtomicLong();
@@ -271,12 +273,16 @@ public class GDActivity extends Activity implements Runnable {
 	private synchronized void endStatisticsAttempt(PlayerStatistics.Outcome outcome) {
 		if (statisticsAttemptActive) {
 			statisticsAttemptActive = false;
+			long begin=System.nanoTime();
 			long elapsed = getRaceElapsedMillis();
 			storeAttemptReplay(outcome, elapsed);
 			playerStatistics.endAttempt(outcome, elapsed, statisticsTrackKey,
 					raceTelemetry == null ? null : raceTelemetry.snapshot(), statisticsDifficultTrack);
 			raceTelemetry = null;
 			statisticsTrackKey = null;
+			long end=System.nanoTime();
+			if(outcomeProbe.shouldReport(end,end-begin))
+				android.util.Log.w("GDPerf","outcome "+outcome+" ms="+((end-begin)/1_000_000L));
 		}
 	}
 
@@ -844,7 +850,11 @@ public class GDActivity extends Activity implements Runnable {
 
 				if (m_forJ == 0L)
 					m_forJ = System.currentTimeMillis();
+				long stepBegin=System.nanoTime();
 				int k = physEngine._dovI();
+				long stepEnd=System.nanoTime();
+				if(physicsProbe.shouldReport(stepEnd,stepEnd-stepBegin))
+					android.util.Log.w("GDPerf","physics step ms="+((stepEnd-stepBegin)/1_000_000L));
 				long stepWallTime=System.currentTimeMillis();
 
 				if (k != 4 && startedTime == 0L) {

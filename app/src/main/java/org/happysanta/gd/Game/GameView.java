@@ -960,8 +960,16 @@ public class GameView extends View {
 		processKeyReleased(j);
 	}
 
+	private final SlowFrameProbe drawProbe=new SlowFrameProbe(32_000_000L,2_000_000_000L);
+	private final SlowFrameProbe gapProbe=new SlowFrameProbe(50_000_000L,2_000_000_000L);
+	private long previousDraw;
 	@Override
 	public void onDraw(Canvas g) {
+		long begin=System.nanoTime();
+		boolean gameplay=!getGDActivity().isMenuShown()&&getGDActivity().inited&&hasWindowFocus();
+		if(gameplay&&previousDraw!=0&&gapProbe.shouldReport(begin,begin-previousDraw))
+			android.util.Log.w("GDPerf","game frame gap ms="+((begin-previousDraw)/1_000_000L));
+		previousDraw=gameplay?begin:0;
 		g.save();
 		if (!Global.DISABLE_SCALING)
 			g.scale(Global.density, Global.density);
@@ -971,7 +979,10 @@ public class GameView extends View {
 			drawGame(g);
 		}
 		g.restore();
-		invalidate();
+		long end=System.nanoTime();
+		if(gameplay&&drawProbe.shouldReport(end,end-begin))
+			android.util.Log.w("GDPerf","game draw ms="+((end-begin)/1_000_000L));
+		postInvalidateOnAnimation();
 	}
 
 	public void commandAction(Command command) {
