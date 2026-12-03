@@ -35,6 +35,7 @@ Only allowlisted timing labels and numeric aggregates are printed. Do not send u
 | RESET-01 | Full reset from a disposable profile with edited original and archived/custom packs | Settings/default geometry and classic records reset; installed packs and unrelated statistics retained |
 | RESET-02 | Interrupt confirmed reset by force-stopping disposable profile; reopen | Pending reset resumes if persisted, no old progress rewritten |
 | MODE-01 | Training checkpoint, arcade/random arcade, editor test, speedrun | No classic records or unlock contamination |
+| READ-01 | Open track statistics, high scores and achievements; navigate away quickly and start a race or switch packs | No obsolete results, latest screen loads, game-thread mailbox is not occupied by browsing; storage lock contention may remain |
 | LIFE-01 | Home/resume, screen off/on, repeated transitions | No crashes, stuck modal, or stale controls |
 
 For each scenario record PASS/FAIL, exact reproduction steps, perceived stall duration, and corresponding timing summary. Save before/after screenshots for SHD-01. Avoid including private player names or pack contents. Device results remain open until actually measured.
