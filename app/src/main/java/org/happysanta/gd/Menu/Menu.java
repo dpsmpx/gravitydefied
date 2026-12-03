@@ -71,6 +71,7 @@ public class Menu
 	private TextMenuElement arcadePauseInfo,arcadeResultInfo;
 	private final MenuLoopSignal menuLoop=new MenuLoopSignal();
 	private final java.util.concurrent.atomic.AtomicLong trackStartGeneration=new java.util.concurrent.atomic.AtomicLong();
+	public void cancelTrackStart(){trackStartGeneration.incrementAndGet();}
 	public void wakeLoop(){menuLoop.signal();}
 	private org.happysanta.gd.Levels.Level editorOriginal;
 	private int editorOriginalLeague;
@@ -1288,6 +1289,7 @@ public class Menu
 	}
 
 	public void back() {
+		cancelTrackStart();
 		if(currentMenu==editorTestPause){if(editorRestoreFailed)requestEditorReturn();else getGDActivity().menuToGame();return;}
 		if(currentMenu==editorTestResult){requestEditorReturn();return;}
 		if(currentMenu==arcadePause){if(arcadeRestoreFailed)setCurrentMenu(playMenu,false);else getGDActivity().menuToGame();return;}
@@ -1453,6 +1455,7 @@ public class Menu
 	}
 
 	public void handleAction(MenuElement item) {
+		cancelTrackStart();
 		final GDActivity gd = getGDActivity();
 
 		if (currentMenu == null) {
@@ -2053,6 +2056,7 @@ public class Menu
 	}
 
 	private boolean selectCatalogTrack(long packId, org.happysanta.gd.Game.TrackCatalog.Entry entry) {
+		cancelTrackStart();
 		if (currentMenu != playMenu) return false;
 		if(getLevelsManager().getCurrentId()!=packId){
 			try{

@@ -1114,7 +1114,7 @@ public class GDActivity extends Activity implements Runnable {
 
 		wasPaused = true;
 		m_cZ = true;
-		if(menu!=null)menu.wakeLoop();
+		if(menu!=null){menu.cancelTrackStart();menu.wakeLoop();}
 		Helpers.logDebug("inited : " + inited);
 		if (!menuShown && inited)
 			gameToMenu();
