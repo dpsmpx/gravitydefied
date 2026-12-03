@@ -112,7 +112,7 @@ public final class MrgValidator {
     public static final class TrackInfo {
         public final String geometry;
         public final double length;
-        private TrackInfo(String geometry,double length){this.geometry=geometry;this.length=length;}
+        TrackInfo(String geometry,double length){this.geometry=geometry;this.length=length;}
     }
     /** Recheck a single record at selection time without rehashing the entire pack. */
     public static boolean matchesTrack(byte[] data,int group,int track,String name,String geometry)throws IOException{
@@ -127,7 +127,7 @@ public final class MrgValidator {
     public static final class Inspection {
         public final LevelHeader header;
         public final TrackInfo[][] tracks;
-        private Inspection(LevelHeader header,TrackInfo[][] tracks){this.header=header;this.tracks=tracks;}
+        Inspection(LevelHeader header,TrackInfo[][] tracks){this.header=header;this.tracks=tracks;}
     }
     public static Inspection inspect(byte[] data)throws IOException{
         Header h=parse(data);

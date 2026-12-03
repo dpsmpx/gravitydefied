@@ -145,6 +145,12 @@ jobs:
           javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Levels/{LevelHeader,MrgValidator}.java tests/{MrgValidatorTest,TrackMetricsTest}.java
           java -cp /tmp/gd-tests TrackMetricsTest
 
+      - name: Test persistent track geometry cache
+        run: |
+          mkdir -p /tmp/gd-tests
+          javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Levels/{LevelHeader,MrgValidator,TrackIndexCache}.java tests/{MrgValidatorTest,TrackIndexCacheTest}.java
+          java -cp /tmp/gd-tests TrackIndexCacheTest
+
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
 

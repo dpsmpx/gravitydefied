@@ -4,6 +4,10 @@ Updated: 2026-12-03
 
 This roadmap concerns the independent dpsmpx Android fork. Preserve the classic physics, offline play, existing records, user tracks and upstream attribution. Experimental modes must not contaminate standard records, unlocks or competitive ghosts. Features are planned, not promises of release dates.
 
+## Priority — User-reported gameplay regressions (2026-12-03)
+- [ ] Fix perspective-mode shadow rendering: reproduce with perspective and shadows enabled, including slopes, jumps, wheelies, camera look-ahead and every viewport preset. Audit Level._aiIV/_ifiIV, perspective offset and shadow segment clipping; correct projection and bounds without changing collision geometry or classic non-perspective rendering. Add deterministic projection tests and on-device before/after comparison.
+- [ ] Eliminate gameplay stalls, especially at the finish: profile frame pacing, game-thread waits, goalLoop, crash/retry delays, synchronous replay/statistics persistence and menu transitions. Replace avoidable blocking waits with cancellable monotonic state transitions; retain finish times, one-time record submission, unlocks and classic physics. Verify repeated finishes, pause/back, retries, training/arcade/editor/speedrun and lifecycle events. Measure frame durations and confirm no prolonged freezes on device.
+
 ## Phase 1 — Local gameplay and progression
 - [x] Persistent local player statistics v1: attempts, crashes, finishes, abandoned attempts, elapsed racing time and best completed time; English/Russian statistics screen.
 - [x] Statistics v2: normal-mode per-track counters, unique completed track identities, read-only simulation telemetry (world-unit distance/speed/jumps, estimated air/wheelie time, landed flips and single-wheel landings), localized screens; v1 counters preserved.
@@ -18,7 +22,8 @@ This roadmap concerns the independent dpsmpx Android fork. Preserve the classic 
 ## Phase 2 — Tracks, replays and controls
 - [x] Track browser v1: active-pack search, difficulty and completion filters, favorites, recent history, name/order/recent/best-time sorting, random unlocked selection, virtualized list; preserves unlocks.
 - [x] Track browser v2a: all installed packs (excluding archived), asynchronous bounded inspection, pack/name/difficulty and existing progress filters, per-record canonical SHA-256 and terrain length, length sorting, safe cross-pack selection with rechecked unlock and geometry identity; old favorite/statistics keys preserved.
-- [ ] Track browser v2b: persistent geometry index/cache, content-hash identity migration for historical statistics/favorites, device layout/accessibility checks and cross-pack restart regression.
+- [x] Track browser v2b: versioned derived geometry cache keyed by SHA-256 of exact source MRG bytes, bounded binary format, atomic replacement, corruption fallback and size/count eviction; fresh unlock and statistics state remains separate.
+- [ ] Track browser v2c: content-hash identity migration for historical statistics/favorites without merging unrelated runs, device layout/accessibility checks, cross-pack restart and large-library performance regression.
 - [x] Advanced ghosts v1: off, best recorded finish and previous attempt (finish/crash/abandon), separate atomic replay slots per track geometry/league/rules, bounded v2 codec and tests. Legacy v1 files retained but not activated without compatibility metadata.
 - [x] Imported ghost slot: portable v2 replay import by matching geometry, league and rules, separate from local best/last slots.
 - [ ] Advanced ghosts v2: optional multiple ghosts, time delta with non-monotonic progress handling, device rendering checks.
