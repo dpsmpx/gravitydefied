@@ -442,4 +442,21 @@
     <string name="editor_overwrite">Перезаписать установленный пакет</string>
     <string name="editor_overwrite_warning">Перезапись сбросит рекорды, разблокировки и повторы установленного пакета. Для их сохранения создайте отдельную копию. Продолжить?</string>
     <string name="editor_use_copy_notice">Сохранить текущий черновик отдельным пакетом и активировать его? Существующий прогресс сохранится.</string>
+    <string name="arcade_mode">Аркада</string>
+    <string name="arcade_notice">Экспериментальный заезд. Без обычных рекордов, разблокировок, статистики, призраков и истории трасс. Восстановление возвращает к контрольной точке после падения.</string>
+    <string name="arcade_recovered">Восстановление после падения</string>
+    <string name="arcade_summary">Скорость: %1$d%% · Восстановлений: %2$d</string>
+    <string name="arcade_hud">Аркада %1$d%%</string>
+    <string-array name="arcade_rules">
+        <item>0.5×</item>
+        <item>1×</item>
+        <item>1.5×</item>
+        <item>2×</item>
+        <item>0.5× · восстановление</item>
+        <item>1× · восстановление</item>
+        <item>1.5× · восстановление</item>
+        <item>2× · восстановление</item>
+    </string-array>
+    <string name="arcade_random">Случайная аркадная трасса</string>
+    <string name="arcade_seed">Сид: %1$d</string>
 </resources>

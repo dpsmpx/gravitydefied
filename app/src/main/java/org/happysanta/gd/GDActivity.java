@@ -126,6 +126,36 @@ public class GDActivity extends Activity implements Runnable {
 	private String statisticsTrackKey;
 	private boolean statisticsDifficultTrack;
 	private volatile boolean trainingMode;
+	private volatile org.happysanta.gd.Game.ArcadeRules arcadeRules;
+	private Physics.Checkpoint arcadeRecent,arcadeOlder;
+	private long arcadeCaptureAt;
+	private int arcadeRecoveries;
+	public boolean isArcadeMode(){return arcadeRules!=null;}
+	public int getArcadeSpeed(){return org.happysanta.gd.Game.ArcadeRules.multiplier(arcadeRules)*50;}
+	public int getArcadeRecoveries(){return arcadeRecoveries;}
+	public void startArcade(org.happysanta.gd.Game.ArcadeRules rules){
+		leaveSpeedrun();setTrainingMode(true);arcadeRules=rules;arcadeRecoveries=0;clearArcadeSnapshots();
+	}
+	private void clearArcadeSnapshots(){arcadeRecent=null;arcadeOlder=null;arcadeCaptureAt=0;}
+	private void sampleArcadeRecovery(){
+		org.happysanta.gd.Game.ArcadeRules rules=arcadeRules;
+		if(rules==null||!rules.recovery||startedTime<=0||m_byteJ!=0)return;
+		long now=android.os.SystemClock.elapsedRealtime();
+		if(now-arcadeCaptureAt<1500)return;
+		arcadeCaptureAt=now;
+		Physics.Checkpoint checkpoint=physEngine.captureCheckpoint();
+		if(checkpoint!=null){arcadeOlder=arcadeRecent;arcadeRecent=checkpoint;}
+	}
+	private boolean recoverArcade(){
+		org.happysanta.gd.Game.ArcadeRules rules=arcadeRules;
+		if(rules==null||!rules.recovery)return false;
+		Physics.Checkpoint candidate=arcadeOlder!=null?arcadeOlder:arcadeRecent;
+		clearArcadeSnapshots();arcadeCaptureAt=android.os.SystemClock.elapsedRealtime();
+		if(!physEngine.restoreCheckpoint(candidate))return false;
+		arcadeRecoveries++;m_byteJ=0L;finishedTime=0L;
+		gameView._casevV();gameView.showInfoMessage(getString(R.string.arcade_recovered),1200);
+		return true;
+	}
 	private volatile boolean editorTest;
 	public boolean isEditorTest(){return editorTest;}
 	public void setEditorTest(boolean enabled){setTrainingMode(enabled);editorTest=enabled;}
@@ -167,6 +197,7 @@ public class GDActivity extends Activity implements Runnable {
 	public void setTrainingMode(boolean enabled) {
 		if (enabled != trainingMode) endStatisticsAttempt(PlayerStatistics.Outcome.ABANDONED);
 		trainingMode = enabled;
+		if(!enabled){arcadeRules=null;clearArcadeSnapshots();arcadeRecoveries=0;}
 		trainingCheckpoint = null;
 		trainingRequest = 0;
 	}
@@ -744,7 +775,6 @@ public class GDActivity extends Activity implements Runnable {
 		menu.showMenu(0);
 		if (/*menu != null && */menu.canStartTrack())
 			restart(true);
-		final int SIMULATION_SPEED = 2;
 		final long PHYSICS_CYCLE_NANOS = 30_000_000L;
 		final long PHYSICS_STEP_NANOS = PHYSICS_CYCLE_NANOS / m_nullI;
 		long lastPhysicsNanos = System.nanoTime();
@@ -773,10 +803,11 @@ public class GDActivity extends Activity implements Runnable {
 				elapsedNanos = 0L;
 			else if (elapsedNanos > PHYSICS_CYCLE_NANOS)
 				elapsedNanos = PHYSICS_CYCLE_NANOS;
-			physicsAccumulatorNanos += elapsedNanos * SIMULATION_SPEED;
+			int simulationSpeed=org.happysanta.gd.Game.ArcadeRules.multiplier(arcadeRules);
+			physicsAccumulatorNanos += elapsedNanos * simulationSpeed;
 
 			int physicsSteps = 0;
-			while (physicsAccumulatorNanos >= PHYSICS_STEP_NANOS && physicsSteps < m_nullI * SIMULATION_SPEED && alive) {
+			while (physicsAccumulatorNanos >= PHYSICS_STEP_NANOS && physicsSteps < m_nullI * simulationSpeed && alive) {
 				physicsAccumulatorNanos -= PHYSICS_STEP_NANOS;
 				physicsSteps++;
 
@@ -789,11 +820,15 @@ public class GDActivity extends Activity implements Runnable {
 					pausedTimeStarted = 0L;
 					if (!trainingMode && !isSpeedrunMode()) replayRecorder.start();
 					startStatisticsAttempt();
-					if (!editorTest) new TrackCatalogStore(this).markPlayed(levelsManager.getCurrentId(), levelLoader.m_nullI,
+					if (!editorTest && !isArcadeMode()) new TrackCatalogStore(this).markPlayed(levelsManager.getCurrentId(), levelLoader.m_nullI,
 							levelLoader.m_fI, levelLoader.getLevelName(levelLoader.m_nullI, levelLoader.m_fI));
 				}
 
 				if (k == 0 || k == 1 || k == 2) sampleStatistics(PHYSICS_STEP_NANOS);
+				if(k==0)sampleArcadeRecovery();
+				if((k==3||k==5)&&recoverArcade()){
+					physicsAccumulatorNanos=0L;break;
+				}
 
 				if (startedTime > 0L && replayRecorder.isRecording())
 					replayRecorder.record(physEngine, getRaceElapsedMillis());
@@ -1090,6 +1125,8 @@ public class GDActivity extends Activity implements Runnable {
 		endStatisticsAttempt(PlayerStatistics.Outcome.ABANDONED);
 		trainingCheckpoint = null;
 		trainingRequest = 0;
+		clearArcadeSnapshots();
+		arcadeRecoveries=0;
 		speedrunCrashCounted = false;
 		replayRecorder.cancel();
 		loadBestReplay();
@@ -1104,7 +1141,7 @@ public class GDActivity extends Activity implements Runnable {
 		pausedTimeStarted = 0;
 		m_byteJ = 0;
 		if (flag)
-			gameView.showInfoMessage(editorTest ? getString(R.string.editor_test) : levelLoader.getLevelName(levelLoader.m_nullI, levelLoader.m_fI), 3000);
+			gameView.showInfoMessage(editorTest ? getString(R.string.editor_test) : isArcadeMode() ? levelLoader.levels.levelName : levelLoader.getLevelName(levelLoader.m_nullI, levelLoader.m_fI), 3000);
 		// logDebug("[GDActivity] restart(): 2");
 		gameView._casevV();
 		// logDebug("[GDActivity] restart(): 3");

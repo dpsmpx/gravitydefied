@@ -438,4 +438,21 @@
     <string name="editor_overwrite">Overwrite installed pack</string>
     <string name="editor_overwrite_warning">Overwriting resets records, unlocks and replays for the installed pack. Save a separate copy to preserve them. Continue?</string>
     <string name="editor_use_copy_notice">Save the current draft as a separate pack and activate it? Existing progress is preserved.</string>
+    <string name="arcade_mode">Arcade</string>
+    <string name="arcade_notice">Experimental run. No normal records, unlocks, statistics, ghosts or recent tracks. Recovery rewinds after a crash if a checkpoint exists.</string>
+    <string name="arcade_recovered">Crash recovery</string>
+    <string name="arcade_summary">Speed: %1$d%% · Recoveries: %2$d</string>
+    <string name="arcade_hud">Arcade %1$d%%</string>
+    <string-array name="arcade_rules">
+        <item>0.5×</item>
+        <item>1×</item>
+        <item>1.5×</item>
+        <item>2×</item>
+        <item>0.5× · recovery</item>
+        <item>1× · recovery</item>
+        <item>1.5× · recovery</item>
+        <item>2× · recovery</item>
+    </string-array>
+    <string name="arcade_random">Random arcade track</string>
+    <string name="arcade_seed">Seed: %1$d</string>
 </resources>

@@ -18,6 +18,17 @@ public class EditorGeometryTest {
         yes(EditorGeometry.snap(12,5)==10);yes(EditorGeometry.snap(40000,10)==32767);
         int[] g=EditorGeometry.generate(77);yes(EditorGeometry.valid(g));
         eq(g,EditorGeometry.generate(77));yes(!Arrays.equals(g,EditorGeometry.generate(78)));
+        for(long seed=-128;seed<=128;seed++){
+            int[] generated=EditorGeometry.generate(seed);
+            int start=4,finish=generated.length/2-5;
+            yes(EditorGeometry.markers(generated,start,finish,generated[2*start+1]+15,generated[2*finish+1]));
+            yes(generated[2*start+1]==0);
+            for(int i=2;i<generated.length;i+=2){
+                yes(generated[i]-generated[i-2]==16);
+                yes(Math.abs(generated[i+1]-generated[i-1])<=5);
+            }
+            eq(generated,EditorGeometry.generate(seed));
+        }
         eq(a,0,0,10,4,30,9,50,0);
         System.out.println("EditorGeometryTest PASS");
     }
