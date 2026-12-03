@@ -63,4 +63,17 @@ download=(menu/"DownloadLevelsMenuScreen.java").read_text()
 assert "onRendered(boolean success)" in download
 assert "if(!success){isLoading=false;return;}" in download
 assert "if(isLoading)return;" in download
-print("Pack archive SQL and pack list rendering contracts PASS")
+archive=(menu/"ArchivedPacksDialog.java").read_text()
+read=archive.split("public static void open(",1)[1].split("private static void showList(",1)[0]
+assert read.index("doInBackground(")<read.index("manager.getArchivedPacks()")<read.index("onPostExecute(")<read.index("showList(gd,packs)")
+assert "progress.setOnCancelListener(d->read.cancel(true))" in read
+assert "isCancelled()||!progress.isShowing()" in read
+restore=archive.split("private static void restore(",1)[1]
+assert restore.index("doInBackground(")<restore.index("manager.restoreArchivedPack(id)")<restore.index("onPostExecute(")
+assert "true,false" in restore and "if(gd.levelsManager!=manager)return;" in restore
+metadata=(menu/"LevelMenuElement.java").read_text().split("private void editMetadata()",1)[1].split("private void findDuplicates()",1)[0]
+assert metadata.index("setEnabled(false)")<metadata.index("doInBackground(")<metadata.index("manager.renameInstalledPack(id,labels)")<metadata.index("onPostExecute(")<metadata.index("level.setName(labels.name)")
+assert "dialog.setCancelable(false)" in metadata and "dialog.setCancelable(true)" in metadata
+assert "gd.levelsManager!=manager" in metadata and "!dialog.isShowing()" in metadata
+assert "name.setError(gd.getString(R.string.pack_metadata_failed))" in metadata
+print("Pack archive SQL, list rendering and asynchronous pack operations contracts PASS")

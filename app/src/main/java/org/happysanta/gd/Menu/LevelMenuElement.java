@@ -287,8 +287,10 @@ public class LevelMenuElement
 	private void editMetadata(){
 		GDActivity gd=getGDActivity();
 		final long id=level.getId();
+		final LevelsManager manager=gd.levelsManager;
+		final Menu menu=getGameMenu();
 		gd.runOnUiThread(()->{
-			if(gd.isFinishing()||gd.isDestroyed()||id<=1)return;
+			if(!gd.alive||gd.isFinishing()||gd.isDestroyed()||id<=1||gd.levelsManager!=manager)return;
 			LinearLayout layout=new LinearLayout(gd);layout.setOrientation(LinearLayout.VERTICAL);
 			int pad=getDp(16);layout.setPadding(pad,pad/2,pad,0);
 			android.widget.EditText name=new android.widget.EditText(gd);
@@ -306,12 +308,34 @@ public class LevelMenuElement
 				final PackMetadata labels;
 				try{labels=PackMetadata.of(name.getText().toString(),author.getText().toString());}
 				catch(IllegalArgumentException e){name.setError(gd.getString(R.string.pack_metadata_invalid));return;}
-				try{
-					gd.levelsManager.renameInstalledPack(id,labels);
-					level.setName(labels.name);level.setAuthor(labels.author);
-					updateNameLine();updateLevelsLine();dialog.dismiss();
-					if(getGameMenu().getCurrentMenu()==getGameMenu().levelScreen)buildScreen();
-				}catch(Exception e){name.setError(gd.getString(R.string.pack_metadata_failed));}
+				if(!gd.alive||gd.isFinishing()||gd.isDestroyed()||gd.levelsManager!=manager||level.getId()!=id)return;
+				// A confirmed write is not cancellable once submitted.
+				dialog.setCancelable(false);
+				dialog.setCanceledOnTouchOutside(false);
+				dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setEnabled(false);
+				dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).setEnabled(false);
+				name.setEnabled(false);author.setEnabled(false);
+				new android.os.AsyncTask<Void,Void,Boolean>(){
+					@Override protected Boolean doInBackground(Void... unused){
+						try{manager.renameInstalledPack(id,labels);return true;}
+						catch(Exception e){return false;}
+					}
+					@Override protected void onPostExecute(Boolean success){
+						if(!gd.alive||gd.isFinishing()||gd.isDestroyed()||gd.levelsManager!=manager||!dialog.isShowing())return;
+						if(success){
+							level.setName(labels.name);level.setAuthor(labels.author);
+							updateNameLine();updateLevelsLine();dialog.dismiss();
+							if(getGameMenu()==menu&&menu.getCurrentMenu()==menu.levelScreen&&level.getId()==id)
+								buildScreen();
+						}else{
+							dialog.setCancelable(true);
+							dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setEnabled(true);
+							dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).setEnabled(true);
+							name.setEnabled(true);author.setEnabled(true);
+							name.setError(gd.getString(R.string.pack_metadata_failed));
+						}
+					}
+				}.execute();
 			}));
 			dialog.show();
 		});
