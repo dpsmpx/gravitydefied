@@ -406,4 +406,11 @@
         <item>Фикс. 320</item>
         <item>Фикс. 400</item>
     </string-array>
+    <string name="visual_preset">Оформление</string>
+    <string name="visual_apply_restart">Применить и перезапустить</string>
+    <string-array name="visual_presets">
+        <item>Классическое</item>
+        <item>Тёмное</item>
+        <item>Контрастное</item>
+    </string-array>
 </resources>

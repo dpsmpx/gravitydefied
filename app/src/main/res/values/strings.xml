@@ -402,4 +402,11 @@
         <item>Fixed 320</item>
         <item>Fixed 400</item>
     </string-array>
+    <string name="visual_preset">Visual preset</string>
+    <string name="visual_apply_restart">Apply and restart</string>
+    <string-array name="visual_presets">
+        <item>Classic</item>
+        <item>Dark</item>
+        <item>High contrast</item>
+    </string-array>
 </resources>

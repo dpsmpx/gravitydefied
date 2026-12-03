@@ -32,7 +32,8 @@ This roadmap concerns the independent dpsmpx Android fork. Preserve the classic 
 - [ ] Additional control options: accelerometer (optional).
 - [x] Classic viewport v1: optional fixed reference world width (240/320/400 units), uniform aspect-preserving render transform, world/ghost/culling consistency, unscaled HUD and existing look-ahead/perspective switches. Adaptive default preserved.
 - [ ] Camera device regression: check track clipping, sprite/ghost alignment, look-ahead, HUD and different screen ratios at all scales.
-- [ ] Dark theme and coherent theme presets.
+- [x] Visual presets v1: classic default, dark and high contrast, semantic palette, main menu, gameplay primitives/HUD, touch keys, native dark dialogs, editor/replay canvas, persisted choice with explicit restart and host contrast test.
+- [ ] Visual device regression: sprite contrast, bitmap menu icons, rich-text help, all dialogs, system bars and preset switching; per-preset native widget accent refinement.
 
 ## Phase 3 — Editor and optional arcade modes
 - [ ] Editor audit and improvements: undo/redo, selection, copy/paste, mirror/flip, grid and zoom, metadata, duplicate detection and start/finish validation.

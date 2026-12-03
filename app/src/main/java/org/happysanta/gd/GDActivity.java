@@ -54,6 +54,8 @@ import static org.happysanta.gd.Helpers.logDebug;
 public class GDActivity extends Activity implements Runnable {
 
 	public static GDActivity shared = null;
+	private GamePalette palette = GamePalette.of(GamePalette.CLASSIC);
+	public GamePalette palette() { return palette; }
 	public static final int MENU_TITLE_LAYOUT_TOP_PADDING = 25;
 	public static final int MENU_TITLE_LAYOUT_BOTTOM_PADDING = 13;
 	public static final int MENU_TITLE_LAYOUT_X_PADDING = 30;
@@ -251,6 +253,8 @@ public class GDActivity extends Activity implements Runnable {
 
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
+		palette = GamePalette.of(getSharedPreferences("GDSettings", Context.MODE_PRIVATE).getInt(GamePalette.PREFERENCE, 0));
+		if (palette.dark()) setTheme(R.style.AppThemeDark);
 		super.onCreate(savedInstanceState);
 
 		shared = this;
@@ -370,7 +374,7 @@ public class GDActivity extends Activity implements Runnable {
 			scrollView.setVisibility(View.GONE);
 
 			frame = new FrameLayout(this);
-			frame.setBackgroundColor(0xffffffff);
+			frame.setBackgroundColor(palette.background);
 
 			titleLayout = new MenuTitleLinearLayout(this);
 			titleLayout.setBackgroundColor(0x00ffffff);
@@ -380,7 +384,7 @@ public class GDActivity extends Activity implements Runnable {
 
 			menuTitleTextView = new TextView(this);
 			menuTitleTextView.setText(getString(R.string.main));
-			menuTitleTextView.setTextColor(0xff000000);
+			menuTitleTextView.setTextColor(palette.text);
 			menuTitleTextView.setTypeface(Global.robotoCondensedTypeface);
 			menuTitleTextView.setTextSize(MENU_TITLE_FONT_SIZE);
 			menuTitleTextView.setLineSpacing(0f, 1.1f);
@@ -415,14 +419,15 @@ public class GDActivity extends Activity implements Runnable {
 				LinearLayout row = new LinearLayout(this);
 				row.setPadding(Helpers.getDp(KeyboardController.PADDING), i == 0 ? Helpers.getDp(KeyboardController.PADDING) : 0, Helpers.getDp(KeyboardController.PADDING), 0);
 				row.setOrientation(LinearLayout.HORIZONTAL);
-				row.setBackgroundColor(0xc6ffffff);
+				row.setBackgroundColor(palette.dark() ? palette.surface : 0xc6ffffff);
 				for (int j = 0; j < 3; j++) {
 					LinearLayout btn = new LinearLayout(this);
 					TextView btnText = new TextView(this);
 					btnText.setText(String.valueOf(i * 3 + j + 1));
-					btnText.setTextColor(0xff000000);
+					btnText.setTextColor(palette.text);
 					btnText.setTextSize(17);
-					btn.setBackgroundResource(getResources().getIdentifier(buttonResources[i * 3 + j], "drawable", getPackageName()));
+					if (palette.dark()) btn.setBackground(ThemeViews.key(palette));
+					else btn.setBackgroundResource(getResources().getIdentifier(buttonResources[i * 3 + j], "drawable", getPackageName()));
 					btn.addView(btnText, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 					btn.setGravity(Gravity.CENTER);
 					btn.setWeightSum(1);
@@ -444,6 +449,7 @@ public class GDActivity extends Activity implements Runnable {
 
 			menuBtn = new MenuImageView(this);
 			menuBtn.setImageResource(R.drawable.ic_menu);
+			if (palette.dark()) menuBtn.setColorFilter(palette.text);
 			menuBtn.setScaleType(ImageView.ScaleType.CENTER);
 			menuBtn.setLayoutParams(new FrameLayout.LayoutParams(Helpers.getDp(GAME_MENU_BUTTON_LAYOUT_WIDTH), Helpers.getDp(GAME_MENU_BUTTON_LAYOUT_HEIGHT), Gravity.RIGHT | Gravity.TOP));
 			menuBtn.setOnClickListener(new android.view.View.OnClickListener() {
@@ -1216,7 +1222,7 @@ public class GDActivity extends Activity implements Runnable {
 		keyboardLayout.setLayoutParams(lp);
 		for (int i = 0; i < keyboardLayout.getChildCount(); i++) {
 			LinearLayout row = (LinearLayout) keyboardLayout.getChildAt(i);
-			row.setBackgroundColor(p.spacing == 0 && p.visibleMask == TouchLayoutProfile.ALL_VISIBLE ? 0xc6ffffff : 0x00000000);
+			row.setBackgroundColor(p.spacing == 0 && p.visibleMask == TouchLayoutProfile.ALL_VISIBLE ? (palette.dark() ? palette.surface : 0xc6ffffff) : 0x00000000);
 			for (int j = 0; j < row.getChildCount(); j++) {
 				View button = row.getChildAt(j);
 				LinearLayout.LayoutParams bp = (LinearLayout.LayoutParams) button.getLayoutParams();

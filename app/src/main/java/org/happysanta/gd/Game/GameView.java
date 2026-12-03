@@ -227,6 +227,7 @@ public class GameView extends View {
 
 		timerFont = new Paint();
 		timerFont.setTextSize(18);
+		timerFont.setColor(micro.palette().text);
 		timerFont.setAntiAlias(true);
 		timerFont.setTypeface(Global.robotoCondensedTypeface);
 
@@ -688,14 +689,14 @@ public class GameView extends View {
 	}
 
 	public void _tryvV() {
-		paint.setColor(0xFFFFFFFF);
+		paint.setColor(activity.palette().background);
 		canvas.drawRect(0, 0, worldViewport == null ? m_abI : worldViewport.width,
 				worldViewport == null ? m_dI : worldViewport.height, paint);
 	}
 
 	public void setColor(int r, int g, int b) {
 		GDActivity _tmp = activity;
-		if (getGDActivity().isMenuShown()) {
+		if (getGDActivity().isMenuShown() && !activity.palette().dark()) {
 			r += 128;
 			g += 128;
 			b += 128;
@@ -707,7 +708,7 @@ public class GameView extends View {
 				b = 240;
 		}
 		//m_CGraphics.setColor(j, k, l);
-		paint.setColor(0xFF000000 | (r << 16) | (g << 8) | b);
+		paint.setColor(activity.palette().worldColor(0xFF000000 | (r << 16) | (g << 8) | b));
 	}
 
 	// Draw boot logos and something else
@@ -814,10 +815,10 @@ public class GameView extends View {
 	public void drawProgress(int j, boolean flag) {
 		double progr = j / (double) 0xFFFF;
 
-		paint.setColor(0xffc4c4c4);
+		paint.setColor(activity.palette().progressTrack);
 		canvas.drawRect(0, 0, getScaledWidth(), 3, paint);
 
-		paint.setColor(0xff29aa27);
+		paint.setColor(activity.palette().progress);
 		canvas.drawRect(0, 0, Math.round(getScaledWidth() * Math.min(Math.max(progr, 0), 1)), 3, paint);
 	}
 

@@ -91,6 +91,12 @@ jobs:
           javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Game/CameraViewport.java tests/CameraViewportTest.java
           java -cp /tmp/gd-tests CameraViewportTest
 
+      - name: Test visual palettes
+        run: |
+          mkdir -p /tmp/gd-tests
+          javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/GamePalette.java tests/GamePaletteTest.java
+          java -cp /tmp/gd-tests GamePaletteTest
+
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
 

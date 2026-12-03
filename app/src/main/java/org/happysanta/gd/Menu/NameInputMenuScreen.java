@@ -67,7 +67,7 @@ public class NameInputMenuScreen extends MenuScreen {
 	protected MenuTextView createTextView() {
 		Context context = getGDActivity();
 		MenuTextView textView = new MenuTextView(context);
-		textView.setTextColor(0xff000000);
+		textView.setTextColor(getGDActivity().palette().text);
 		textView.setTypeface(Global.robotoCondensedTypeface);
 		textView.setTextSize(ClickableMenuElement.TEXT_SIZE);
 		textView.setLayoutParams(new LinearLayout.LayoutParams(

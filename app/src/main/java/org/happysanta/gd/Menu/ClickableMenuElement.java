@@ -132,7 +132,7 @@ public class ClickableMenuElement
 	}
 
 	protected ColorStateList defaultColorStateList() {
-		return getGDActivity().getResources().getColorStateList(R.drawable.menu_item_color);
+		return org.happysanta.gd.ThemeViews.menuText(getGDActivity().palette());
 	}
 
 	@Override
