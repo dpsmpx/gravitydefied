@@ -378,4 +378,17 @@
     <string name="replay_play">Play</string>
     <string name="replay_pause">Pause</string>
     <string name="replay_speed">Playback speed</string>
+    <string name="touch_layout">Touch layout</string>
+    <string name="touch_layout_hint">Gameplay only. Menu controls stay classic. Save with OK; Cancel discards changes.</string>
+    <string name="touch_alignment">Horizontal alignment</string>
+    <string name="touch_left">Left</string>
+    <string name="touch_center">Center</string>
+    <string name="touch_right">Right</string>
+    <string name="touch_classic">Classic</string>
+    <string name="touch_compact">Compact</string>
+    <string name="touch_left_handed">Left-aligned</string>
+    <string name="touch_preview">Illustrative preview of the gameplay keypad</string>
+    <string name="touch_size">Button height: %1$d%%</string>
+    <string name="touch_opacity">Opacity: %1$d%%</string>
+    <string name="touch_width">Keyboard width: %1$d%%</string>
 </resources>

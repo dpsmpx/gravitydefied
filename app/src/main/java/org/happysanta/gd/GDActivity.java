@@ -107,6 +107,7 @@ public class GDActivity extends Activity implements Runnable {
 	private MenuLinearLayout keyboardLayout;
 	private MenuTextView portedTextView;
 	private int buttonHeight = 60;
+	private boolean touchLayoutReady;
 	public LevelsManager levelsManager;
 	private final ReplayRecorder replayRecorder = new ReplayRecorder();
 	private Replay ghostReplay;
@@ -468,6 +469,10 @@ public class GDActivity extends Activity implements Runnable {
 
 			frame.addView(menuLayout);
 			frame.addView(keyboardLayout);
+			frame.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+				if (touchLayoutReady && r - l != or - ol) applyTouchLayout();
+			});
+			touchLayoutReady = true;
 			frame.addView(menuBtn);
 			frame.addView(portedTextView);
 
@@ -1161,6 +1166,26 @@ public class GDActivity extends Activity implements Runnable {
 		if (levelsManager != null) levelsManager.closeDataSource();
 	}
 
+	/** Apply customization only during gameplay; preserve menu keyboard geometry. */
+	private void applyTouchLayout() {
+		TouchLayoutProfile p = menuShown ? TouchLayoutProfile.CLASSIC : Settings.getTouchLayout();
+		keyboardController.releaseAll();
+		keyboardLayout.setAlpha(p.alpha());
+		FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) keyboardLayout.getLayoutParams();
+		lp.width = p.width == 100 || frame.getWidth() == 0 ? ViewGroup.LayoutParams.MATCH_PARENT : p.layoutWidth(frame.getWidth());
+		lp.gravity = Gravity.BOTTOM | (p.alignment == TouchLayoutProfile.LEFT ? Gravity.LEFT : p.alignment == TouchLayoutProfile.RIGHT ? Gravity.RIGHT : Gravity.CENTER_HORIZONTAL);
+		keyboardLayout.setLayoutParams(lp);
+		for (int i = 0; i < keyboardLayout.getChildCount(); i++) {
+			LinearLayout row = (LinearLayout) keyboardLayout.getChildAt(i);
+			for (int j = 0; j < row.getChildCount(); j++) {
+				View button = row.getChildAt(j);
+				LinearLayout.LayoutParams bp = (LinearLayout.LayoutParams) button.getLayoutParams();
+				bp.height = Helpers.getDp(p.rowHeight(buttonHeight));
+				button.setLayoutParams(bp);
+			}
+		}
+	}
+
 	public int getButtonsLayoutHeight() {
 		return buttonHeight * 3 + KeyboardController.PADDING * 2;
 	}
@@ -1185,6 +1210,7 @@ public class GDActivity extends Activity implements Runnable {
 		runOnUiThread(new Runnable() {
 			@Override
 			public void run() {
+				applyTouchLayout();
 				keyboardLayout.setVisibility(android.view.View.VISIBLE);
 
 				LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) scrollView.getLayoutParams();

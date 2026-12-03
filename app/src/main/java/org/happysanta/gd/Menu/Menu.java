@@ -82,7 +82,7 @@ public class Menu
 	private MenuScreen leagueSelectorCurrentMenu;
 	private MenuScreen highScoreMenu;
 	private SimpleMenuElementNew highscoreItem;
-	private ActionMenuElement startItem, trackBrowserAction, ghostModeAction, replayLibraryAction;
+	private ActionMenuElement startItem, trackBrowserAction, ghostModeAction, replayLibraryAction, touchLayoutAction;
 	private OptionsMenuElement perspectiveOptionItem;
 	private OptionsMenuElement shadowsOptionItem;
 	private OptionsMenuElement driverSpriteOptionItem;
@@ -430,6 +430,8 @@ public class Menu
 				optionsMenu.addItem(driverSpriteOptionItem);
 				optionsMenu.addItem(bikeSpriteOptionItem);
 				optionsMenu.addItem(inputOptionItem);
+				touchLayoutAction = new ActionMenuElement(getString(R.string.touch_layout) + ">", this);
+				optionsMenu.addItem(touchLayoutAction);
 				optionsMenu.addItem(lookAheadOptionItem);
 				optionsMenu.addItem(vibrateOnTouchOptionItem);
 				optionsMenu.addItem(keyboardInMenuOptionItem);
@@ -1198,6 +1200,10 @@ public class Menu
 			return;
 		}
 
+		if (item == touchLayoutAction) {
+			gd.runOnUiThread(() -> { if (currentMenu == optionsMenu && !gd.isFinishing()) new TouchLayoutDialog(gd).show(); });
+			return;
+		}
 		if (item == replayLibraryAction) {
 			final int group = getSelectedLevel(), track = getSelectedTrack(), league = leagueSelector.getSelectedOption();
 			gd.runOnUiThread(() -> { if (currentMenu == playMenu) gd.showReplayLibrary(group, track, league); });

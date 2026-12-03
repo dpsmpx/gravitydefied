@@ -73,6 +73,12 @@ jobs:
           javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/TouchKeyState.java tests/TouchKeyStateTest.java
           java -cp /tmp/gd-tests TouchKeyStateTest
 
+      - name: Test touch layout profiles
+        run: |
+          mkdir -p /tmp/gd-tests
+          javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/TouchLayoutProfile.java tests/TouchLayoutProfileTest.java
+          java -cp /tmp/gd-tests TouchLayoutProfileTest
+
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
 

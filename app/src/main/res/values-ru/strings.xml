@@ -382,4 +382,17 @@
     <string name="replay_play">Воспроизвести</string>
     <string name="replay_pause">Пауза</string>
     <string name="replay_speed">Скорость воспроизведения</string>
+    <string name="touch_layout">Раскладка управления</string>
+    <string name="touch_layout_hint">Только в игре. Клавиатура меню остаётся классической. OK сохраняет, Отмена отменяет изменения.</string>
+    <string name="touch_alignment">Расположение по горизонтали</string>
+    <string name="touch_left">Слева</string>
+    <string name="touch_center">По центру</string>
+    <string name="touch_right">Справа</string>
+    <string name="touch_classic">Классическая</string>
+    <string name="touch_compact">Компактная</string>
+    <string name="touch_left_handed">Для левой руки (слева)</string>
+    <string name="touch_preview">Схематичный предпросмотр игровой клавиатуры</string>
+    <string name="touch_size">Высота кнопок: %1$d%%</string>
+    <string name="touch_opacity">Непрозрачность: %1$d%%</string>
+    <string name="touch_width">Ширина клавиатуры: %1$d%%</string>
 </resources>

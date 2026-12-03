@@ -24,7 +24,8 @@ This roadmap concerns the independent dpsmpx Android fork. Preserve the classic 
 - [x] Replay viewer v1: read-only schematic 2D pose playback, following camera, seek, play/pause, 0.5/1/2x speeds; SAF import/export with bounded input and isolated imported slot.
 - [ ] Replay viewer v2: original sprite rendering, lifecycle/device verification and large-file UI performance.
 - [x] Touch input foundation: pointer ownership, shared-key reference semantics, batched move, cancellation and lifecycle cleanup; host regression test. Device multitouch validation remains pending.
-- [ ] Touch control editor: size, opacity, spacing, horizontal/vertical position, individual visibility, vibration, left-handed/compact/classic presets and separate portrait/landscape settings.
+- [x] Touch control editor v1: gameplay-only size, opacity, width and horizontal alignment; classic/compact/left-aligned presets, transactional preview and versioned persistence. Menu keyboard unchanged.
+- [ ] Touch control editor v2: size, opacity, spacing, horizontal/vertical position, individual visibility, vibration, left-handed/compact/classic presets and separate portrait/landscape settings.
 - [ ] Additional control options: invisible touch zones, accelerometer (optional), physical keyboard/gamepad mapping where feasible.
 - [ ] Classic viewport: optional fixed reference camera scale and look-ahead; preserve screen aspect and existing perspective modes.
 - [ ] Dark theme and coherent theme presets.

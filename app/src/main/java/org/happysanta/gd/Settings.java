@@ -65,6 +65,7 @@ public class Settings {
 		setVibrateOnTouchEnabled(VIBRATE_ENABLED_DEFAULT);
 		setKeyboardInMenuEnabled(KEYBOARD_IN_MENU_ENABLED_DEFAULT);
 		setInputOption(INPUT_OPTION_DEFAULT);
+		setTouchLayout(TouchLayoutProfile.CLASSIC);
 		setGhostMode(1);
 		setLevelsSort(LEVELS_SORT_DEFAULT);
 		setName(NAME_CHARS_DEFALUT);
@@ -148,6 +149,14 @@ public class Settings {
 	}
 
 	public static void setGhostMode(int mode) { setInt("ghost_mode", Math.max(0, Math.min(3, mode))); }
+
+	public static TouchLayoutProfile getTouchLayout() {
+		return TouchLayoutProfile.decode(preferences.getString("touch_layout_v1", null));
+	}
+
+	public static void setTouchLayout(TouchLayoutProfile profile) {
+		setString("touch_layout_v1", profile.encode());
+	}
 
 	public static int getInputOption() {
 		return preferences.getInt(INPUT_OPTION, INPUT_OPTION_DEFAULT);
