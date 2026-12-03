@@ -547,4 +547,7 @@
     <string name="ghost_best_short">PB</string>
     <string name="ghost_last_short">Last</string>
     <string name="ghost_imported_short">Import</string>
+    <string name="replay_previous_frame">Previous frame</string>
+    <string name="replay_next_frame">Next frame</string>
+    <string name="replay_sprites">Original sprites (approximate pose)</string>
 </resources>

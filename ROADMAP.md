@@ -37,7 +37,8 @@ This roadmap concerns the independent dpsmpx Android fork. Preserve the classic 
 - [x] Advanced ghosts v2a: simultaneous best/last/imported mode, one cancellable queued load, retained budget 240000 frames (priority best/last/imported), separate colored lightweight outlines in multi mode and existing sprites in single mode, first-passage reference index and furthest-observed player X delta (no extrapolation, no false improvement on backtracking). Reference priority best/last/imported. Host regression.
 - [ ] Advanced ghosts v2b: device rendering, frame pacing, HUD overlap, comparison precision and memory checks; delta is approximate render-sampled horizontal progress rather than official split timing.
 - [x] Replay viewer v1: read-only schematic 2D pose playback, following camera, seek, play/pause, 0.5/1/2x speeds; SAF import/export with bounded input and isolated imported slot.
-- [ ] Replay viewer v2: original sprite rendering, lifecycle/device verification and large-file UI performance.
+- [x] Replay viewer v2a: isolated original wheel/rider sprite preview with schematic fallback, five playback rates, previous/next recorded timestamp navigation using binary search, pause on activity pause or lost window focus, dismiss and unregister callbacks on destroy, no engine state writes. Sprite articulation is approximate because v2 recordings do not store all animation state.
+- [ ] Replay viewer v2b: device sprite alignment, lifecycle, large-file UI and memory regression; exact original articulation would require a separately versioned recording format.
 - [x] Touch input foundation: pointer ownership, shared-key reference semantics, batched move, cancellation and lifecycle cleanup; host regression test. Device multitouch validation remains pending.
 - [x] Touch control editor v1: gameplay-only size, opacity, width and horizontal alignment; classic/compact/left-aligned presets, transactional preview and versioned persistence. Menu keyboard unchanged.
 - [x] Touch control editor v2: visual spacing, vertical lift, individual visibility with active invisible hit zones, v1-to-v2 profile migration and preview. Existing global vibration switch retained.
@@ -76,6 +77,10 @@ This roadmap concerns the independent dpsmpx Android fork. Preserve the classic 
 - [ ] Optional leaderboards, shared replays, daily tracks and profiles; explicit opt-in, offline fallback, anti-cheat/replay verification, privacy and operating-cost review.
 - [ ] Consider asynchronous challenges and live 1v1 only after the offline and competitive foundations are stable.
 - [ ] Evaluate desktop portability independently; avoid making Android depend on a new platform.
+
+## Release engineering
+- [x] Separate debug CI artifacts from signed release distribution; master-only signing workflow, temporary private keystore, all four secret names, APK signature/alignment verification, checksum and explicit optional prerelease publication.
+- [ ] Verify first signed build on master and installation/update compatibility with existing user data and signing certificate; manage versionCode/versionName before distribution.
 
 ## Acceptance criteria
 Each change should preserve normal-mode behavior unless explicitly specified, handle pause/restart/track changes, be localized (EN/RU), persist versioned data safely, build in CI, and have targeted regression checks. Device testing is required for input, rendering and physics behavior. Do not copy third-party proprietary assets or services without permission.
