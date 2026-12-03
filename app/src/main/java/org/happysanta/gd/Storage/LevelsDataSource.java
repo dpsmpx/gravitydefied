@@ -166,9 +166,18 @@ public class LevelsDataSource {
 		values.put(LevelsSQLiteOpenHelper.LEVELS_COLUMN_UNLOCKED_LEAGUES, level.getUnlockedLeagues());
 		values.put(LevelsSQLiteOpenHelper.LEVELS_COLUMN_UNLOCKED_LEVELS, level.getUnlockedLevels());
 
-		// logDebug("LevelsDataSource.updateLevel selectedLeague: " + level.getSelectedLeague());
-
-		db.update(LevelsSQLiteOpenHelper.TABLE_LEVELS, values, LevelsSQLiteOpenHelper.LEVELS_COLUMN_ID + " = " + level.getId(), null);
+		// The database remains the source of truth: compare in SQL rather than cache
+		// across pack changes, editor resets or lifecycle recreation.
+		StringBuilder where=new StringBuilder(LevelsSQLiteOpenHelper.LEVELS_COLUMN_ID+" = ? AND (");
+		ArrayList<String> args=new ArrayList<>();
+		args.add(Long.toString(level.getId()));
+		for(java.util.Map.Entry<String,Object> entry:values.valueSet()){
+			if(args.size()>1)where.append(" OR ");
+			where.append(entry.getKey()).append(" IS NOT ?");
+			args.add(String.valueOf(entry.getValue()));
+		}
+		where.append(")");
+		db.update(LevelsSQLiteOpenHelper.TABLE_LEVELS,values,where.toString(),args.toArray(new String[0]));
 	}
 
 	public synchronized HashMap<Long, Long> findInstalledLevels(ArrayList<Long> apiIds) {

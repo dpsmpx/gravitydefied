@@ -4,6 +4,7 @@ import android.content.Context;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import java.util.Arrays;
 import org.happysanta.gd.Global;
 import org.happysanta.gd.Menu.Views.MenuImageView;
 import org.happysanta.gd.Menu.Views.MenuTextView;
@@ -29,6 +30,7 @@ public class OptionsMenuElement
 	protected boolean m_oZ = false;
 	protected String selectedOption;
 	protected ActionMenuElement optionsScreenItems[] = null;
+	private String[] builtOptions;
 	protected MenuImageView lockImage = null;
 	protected MenuTextView optionTextView = null;
 
@@ -53,7 +55,7 @@ public class OptionsMenuElement
 		} else {
 			this.screen = screen;
 			updateSelectedOption();
-			update();
+			// Submenu views are only needed when the player opens the selector.
 		}
 	}
 
@@ -114,15 +116,15 @@ public class OptionsMenuElement
 	}
 
 	public void setUnlockedCount(int k) {
-		unlockedCount = k;
-		if (unlockedCount > options.length - 1)
-			unlockedCount = options.length - 1;
-		if (optionsScreen != null) {
-			for (int l = 0; l < optionsScreenItems.length; l++)
-				if (l > k)
-					optionsScreenItems[l].setLock(true, true);
-				else
-					optionsScreenItems[l].setLock(false, false);
+		int previous=unlockedCount;
+		unlockedCount=Math.max(-1,Math.min(k,options.length-1));
+		if(optionsScreen!=null&&previous!=unlockedCount){
+			int first=Math.max(0,Math.min(previous,unlockedCount)+1);
+			int last=Math.min(optionsScreenItems.length-1,Math.max(previous,unlockedCount));
+			for(int l=first;l<=last;l++){
+				boolean locked=l>unlockedCount;
+				optionsScreenItems[l].setLock(locked,locked);
+			}
 		}
 		updateSelectedOption();
 	}
@@ -140,13 +142,17 @@ public class OptionsMenuElement
 	}
 
 	public void setOptions(String as[], boolean update) {
+		// Compare with the actual built labels, not just array identity.
+		if(optionsScreen!=null&&!Arrays.equals(builtOptions,as)){
+			optionsScreen=null;optionsScreenItems=null;builtOptions=null;
+		}
 		options = as;
 		if (selectedIndex > options.length - 1)
 			selectedIndex = options.length - 1;
 		if (unlockedCount > options.length - 1)
 			unlockedCount = options.length - 1;
 		updateSelectedOption();
-		if (update) update();
+		if(update&&optionsScreen!=null)update();
 	}
 
 	public int getSelectedOption() {
@@ -163,6 +169,12 @@ public class OptionsMenuElement
 	}
 
 	public void update() {
+		if(isOnOffToggle)return;
+		if(optionsScreen!=null&&Arrays.equals(builtOptions,options)){
+			optionsScreen.setSelected(selectedIndex);
+			return;
+		}
+		builtOptions=options.clone();
 		optionsScreen = new MenuScreen(text, screen);
 		optionsScreenItems = new ActionMenuElement[options.length];
 		for (int k = 0; k < optionsScreenItems.length; k++) {
@@ -190,24 +202,21 @@ public class OptionsMenuElement
 
 	@Override
 	public void handleAction(MenuElement item) {
-		int k = 0;
-		do {
-			if (k >= optionsScreenItems.length)
-				break;
-			if (item == optionsScreenItems[k]) {
-				selectedIndex = k;
-				updateSelectedOption();
-				break;
-			}
-			k++;
-		} while (true);
-
-		handler.setCurrentMenu(screen, true);
-		handler.handleAction(this);
+		if(optionsScreenItems==null)return;
+		for(int k=0;k<optionsScreenItems.length;k++){
+			if(item!=optionsScreenItems[k])continue;
+			selectedIndex=k;
+			updateSelectedOption();
+			handler.setCurrentMenu(screen,true);
+			handler.handleAction(this);
+			return;
+		}
+		// Ignore callbacks from a submenu invalidated by a different pack/group.
 	}
 
 	@Override
 	public MenuScreen getCurrentMenu() {
+		if(!isOnOffToggle)update();
 		return optionsScreen;
 	}
 
@@ -286,6 +295,7 @@ public class OptionsMenuElement
 
 	public void setScreen(MenuScreen screen) {
 		this.screen = screen;
+		if(optionsScreen!=null)optionsScreen.setNavTarget(screen);
 	}
 
 	@Override

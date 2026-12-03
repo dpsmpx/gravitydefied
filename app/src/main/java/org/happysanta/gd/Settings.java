@@ -249,6 +249,7 @@ public class Settings {
 	}
 
 	private static void setString(String key, String value) {
+		if(value.equals(preferences.getString(key,null)))return;
 		SharedPreferences.Editor editor = preferences.edit();
 		editor.putString(key, value);
 		editorApply(editor);
