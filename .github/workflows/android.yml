@@ -181,6 +181,12 @@ jobs:
           javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Game/{TrainingAttempt,SpeedrunSession}.java tests/ModeStatisticsTest.java
           java -cp /tmp/gd-tests ModeStatisticsTest
 
+      - name: Test achievement thresholds and streak accounting
+        run: |
+          mkdir -p /tmp/gd-tests
+          javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Game/AchievementGoal.java tests/AchievementGoalTest.java
+          java -cp /tmp/gd-tests AchievementGoalTest
+
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
 

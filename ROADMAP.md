@@ -23,7 +23,8 @@ This roadmap concerns the independent dpsmpx Android fork. Preserve the classic 
 - [x] Speedrun v2a: four isolated group/whole-pack and normal/no-crash categories; whole pack requires every nonempty group unlocked, ordered cross-group route, first crash ends no-crash session, same-category explicit restart, best cumulative splits persisted with total and compared against pre-run reference. Existing ordinary group best totals remain compatible; old totals without splits cannot provide split comparison. Result text limited to first 200 splits for very large packs.
 - [ ] Speedrun v2b: device regression across group transitions, no-crash result/restart/abort, pause/back and legacy records; optional pageable split viewer for large packs.
 - [x] Achievements v1: eight local counter-based achievements and progress display; normal runs only, derived from persisted statistics.
-- [ ] Achievements v2: explicit no-crash streaks, notifications, more goals and device verification.
+- [x] Achievements v2a: 16 shared threshold definitions (8 legacy + 8 new), persistent current/best consecutive normal finishes, reset on crash/abandon/interrupted attempt, one-time in-app threshold-crossing notifications without retroactive notification spam, RU/EN progress and streak display; excludes training/speedrun/arcade/editor. Existing counters retained.
+- [ ] Achievements v2b: device verification of streak lifecycle, multiple simultaneous unlocks, Toast visibility and telemetry-dependent thresholds; old consecutive streaks cannot be reconstructed.
 
 ## Phase 2 — Tracks, replays and controls
 - [x] Track browser v1: active-pack search, difficulty and completion filters, favorites, recent history, name/order/recent/best-time sorting, random unlocked selection, virtualized list; preserves unlocks.
