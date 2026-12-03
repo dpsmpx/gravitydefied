@@ -112,7 +112,10 @@ assert "if(success){dialog.dismiss();return;}" in browser
 assert "dialog.setCancelable(true)" in browser
 menu_source=(menu/"Menu.java").read_text()
 assert "case 4:\n\t\t\t\tretirePackLists();" in menu_source
-assert "public synchronized void destroy() {\n\t\tretirePackLists();" in menu_source
+shutdown=menu_source.split("public synchronized void destroy()",1)[1].split("public void saveShutdownProgress(",1)[0]
+assert shutdown.index("stopWorkers();")<shutdown.index("retirePackLists();")<shutdown.index("currentMenu = null;")
+stop=menu_source.split("public void stopWorkers()",1)[1].split("public void awaitReadShutdown()",1)[0]
+assert "menuReads.close();" in stop and "menuLoop.close();" in stop
 assert "currentMenu.getNavTarget().onHide(newMenu);" in menu_source
 select=menu_source.split("private void selectCatalogTrack(",1)[1].split("private boolean currentTrackStats(",1)[0]
 assert "switchPackAsync(gd,packId,entry,completion)" in select
