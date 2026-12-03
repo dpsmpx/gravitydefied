@@ -64,6 +64,7 @@ public class Menu
 	private org.happysanta.gd.Levels.Level arcadeOriginal;
 	private int arcadeOriginalLeague;
 	private long arcadeSeed;
+	private int arcadeDifficulty;
 	private boolean arcadeRestoreFailed;
 	private TextMenuElement arcadePauseInfo,arcadeResultInfo;
 	private volatile Runnable editorRequest;
@@ -875,7 +876,7 @@ public class Menu
 	private String arcadeSummary(){
 		GDActivity gd=getGDActivity();
 		String summary=gd.getString(R.string.arcade_summary,gd.getArcadeSpeed(),gd.getArcadeRecoveries());
-		return arcadeOriginal==null?summary:summary+"\n"+gd.getString(R.string.arcade_seed,arcadeSeed);
+		return arcadeOriginal==null?summary:summary+"\n"+gd.getString(R.string.arcade_seed,arcadeSeed)+"\n"+gd.getResources().getStringArray(R.array.arcade_difficulties)[arcadeDifficulty];
 	}
 	private void chooseArcade(boolean randomTrack){
 		GDActivity gd=getGDActivity();
@@ -891,10 +892,10 @@ public class Menu
 				.setNegativeButton(android.R.string.cancel,null)
 				.setPositiveButton(android.R.string.ok,(dialog,which)->{
 					org.happysanta.gd.Game.ArcadeRules rules=org.happysanta.gd.Game.ArcadeRules.fromChoice(choice[0]);
+					if(randomTrack){chooseRandomArcade(rules,league);return;}
 					editorRequest=()->{
 						if(currentMenu!=playMenu||gd.isFinishing())return;
 						try{
-							if(randomTrack){startRandomArcade(rules,league);return;}
 							getLevelLoader()._doIII(group,track);
 							gd.startArcade(rules);
 							gd.physEngine._avV();gd.physEngine.setLeague(league);
@@ -908,17 +909,60 @@ public class Menu
 		});
 	}
 
+	/** All settings are drafts until the user confirms a valid signed 64-bit seed. */
+	private void chooseRandomArcade(org.happysanta.gd.Game.ArcadeRules rules,int league){
+		GDActivity gd=getGDActivity();
+		if(currentMenu!=playMenu||gd.isFinishing())return;
+		android.widget.LinearLayout layout=new android.widget.LinearLayout(gd);
+		layout.setOrientation(android.widget.LinearLayout.VERTICAL);
+		int pad=Math.round(20*gd.getResources().getDisplayMetrics().density);
+		layout.setPadding(pad,pad/2,pad,pad/2);
+		android.widget.TextView seedLabel=new android.widget.TextView(gd);
+		seedLabel.setText(R.string.arcade_seed_input);layout.addView(seedLabel);
+		android.widget.EditText seed=new android.widget.EditText(gd);
+		seed.setSingleLine(true);
+		seed.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_SIGNED);
+		seed.setText(Long.toString(new java.util.Random().nextLong()));layout.addView(seed);
+		android.widget.Button shuffle=new android.widget.Button(gd);
+		shuffle.setText(R.string.arcade_shuffle_seed);
+		shuffle.setOnClickListener(v->seed.setText(Long.toString(new java.util.Random().nextLong())));
+		layout.addView(shuffle);
+		android.widget.TextView difficultyLabel=new android.widget.TextView(gd);
+		difficultyLabel.setText(R.string.arcade_difficulty);layout.addView(difficultyLabel);
+		android.widget.Spinner difficulty=new android.widget.Spinner(gd);
+		android.widget.ArrayAdapter<String> adapter=new android.widget.ArrayAdapter<>(gd,android.R.layout.simple_spinner_item,
+				gd.getResources().getStringArray(R.array.arcade_difficulties));
+		adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+		difficulty.setAdapter(adapter);difficulty.setSelection(1);layout.addView(difficulty);
+		android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(gd).setTitle(R.string.arcade_random)
+				.setView(layout).setNegativeButton(android.R.string.cancel,null)
+				.setPositiveButton(android.R.string.ok,null).create();
+		dialog.setOnShowListener(ignored->dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+			final long value;
+			try{value=Long.parseLong(seed.getText().toString().trim());}
+			catch(NumberFormatException e){seed.setError(gd.getString(R.string.arcade_seed_invalid));return;}
+			final int profile=difficulty.getSelectedItemPosition();
+			if(currentMenu!=playMenu||gd.isFinishing()){dialog.dismiss();return;}
+			editorRequest=()->{
+				if(currentMenu==playMenu&&!gd.isFinishing())startRandomArcade(rules,league,value,profile);
+			};
+			dialog.dismiss();
+		}));
+		dialog.show();
+	}
+
 	/** Generated geometry lives only inside the isolated arcade session. */
-	private void startRandomArcade(org.happysanta.gd.Game.ArcadeRules rules,int league){
+	private void startRandomArcade(org.happysanta.gd.Game.ArcadeRules rules,int league,long seed,int difficulty){
 		GDActivity gd=getGDActivity();
 		Loader loader=getLevelLoader();
 		if(arcadeOriginal!=null||loader.levels==null)return;
 		arcadeOriginal=loader.levels;
 		arcadeOriginalLeague=org.happysanta.gd.Game.Physics.m_hI;
-		arcadeSeed=new java.util.Random().nextLong();
+		arcadeSeed=seed;
+		arcadeDifficulty=org.happysanta.gd.Levels.EditorGeometry.normalizeDifficulty(difficulty);
 		arcadeRestoreFailed=false;
 		try{
-			int[] xy=org.happysanta.gd.Levels.EditorGeometry.generate(arcadeSeed);
+			int[] xy=org.happysanta.gd.Levels.EditorGeometry.generate(arcadeSeed,arcadeDifficulty);
 			int count=xy.length/2,start=4,finish=count-5;
 			if(!org.happysanta.gd.Levels.EditorGeometry.markers(xy,start,finish,xy[start*2+1]+15,xy[finish*2+1]))
 				throw new IllegalStateException("Invalid generated track");
