@@ -6,6 +6,8 @@ root=Path("app/src/main/java/org/happysanta/gd")
 with tempfile.TemporaryDirectory() as tmp:
     t=Path(tmp)
     stubs={
+        "android/content/Context":'package android.content; public abstract class Context {public static final int MODE_PRIVATE=0; public abstract SharedPreferences getSharedPreferences(String name,int mode);}',
+        "android/content/SharedPreferences":'package android.content; public interface SharedPreferences {long getLong(String key,long fallback); String getString(String key,String fallback); Editor edit(); interface Editor {Editor putLong(String key,long value); Editor putString(String key,String value); void apply();}}',
         "GDActivity":'package org.happysanta.gd; public class GDActivity { public static GDActivity shared; public Assets getAssets(){return new Assets();} public static class Assets {public java.io.InputStream open(String s)throws java.io.IOException{throw new java.io.IOException();}}}',
         "Helpers":'package org.happysanta.gd; public class Helpers {public static org.happysanta.gd.Levels.Loader getLevelLoader(){return null;} public static void logDebug(String s){}}',
         "Game/GameView":'package org.happysanta.gd.Game; public class GameView {public void setColor(int a,int b,int c){} public void _aIIIV(int a,int b,int c,int d){} public void drawStartFlag(int a,int b){} public void drawFinishFlag(int a,int b){}}',
@@ -17,8 +19,12 @@ with tempfile.TemporaryDirectory() as tmp:
         p=t/(name+".java");p.parent.mkdir(parents=True,exist_ok=True);p.write_text(src);sources.append(str(p))
     sources += [str(root/"Levels"/(name+".java")) for name in ("Loader","Level","Reader","LevelHeader","MrgValidator","InvalidTrackException","PerspectiveProjection")]
     sources.append(str(root/"Storage/ReplayIdentity.java"))
-    subprocess.run(["javac","-d",str(t),*sources,"tests/TrackLoadTest.java"],check=True)
+    sources.append(str(root/"Storage/SpeedrunRecords.java"))
+    sources += [str(root/"Game"/(name+".java")) for name in ("SpeedrunSession","SpeedrunPrefetch")]
+    subprocess.run(["javac","-d",str(t),*sources,"tests/TrackLoadTest.java","tests/SpeedrunPrefetchTest.java","tests/SpeedrunRecordsTest.java"],check=True)
     subprocess.run(["java","-cp",str(t),"TrackLoadTest"],check=True)
+    subprocess.run(["java","-cp",str(t),"SpeedrunPrefetchTest"],check=True)
+    subprocess.run(["java","-cp",str(t),"SpeedrunRecordsTest"],check=True)
 menu=(root/"Menu/Menu.java").read_text()
 assert "requestTrackStart(item==trainingStart,false);" in menu
 assert "requestTrackStart(false,true);" in menu
@@ -45,14 +51,14 @@ for method,end in (("private void chooseArcade(","private void chooseRandomArcad
                    ("private void startRandomArcade(","private void restoreRandomArcade("),
                    ("public void requestEditorTest(","private void restartEditorTest(")):
     block=menu.split(method,1)[1].split(end,1)[0]
-    assert "loader.commitSelection(prepared)" in block
     assert "gd.runOnUiThread(" in block
     assert "loader.load(temp)" not in block
     if "chooseArcade" in method:
         assert "loader.prepareSelection(group,track)" in block
+        assert "loader.commitSelection(prepared)" in block
     else:
         assert "loader.prepareTemporary(temp)" in block
-        assert block.index("loader.commitSelection(prepared)")<block.index("Original=original;")
+        assert block.index("loader.commitTemporary(prepared)")<block.index("Original=original;")
 assert "private boolean validModeStart(" in menu
 assert "public Selection prepareTemporary(Level candidate)" in loader
 speedrun=menu.split("private boolean validSpeedrunStart(",1)[1].split("private int speedrunCategory(",1)[0]
@@ -67,4 +73,28 @@ assert start.index("!loader.commitSelection(prepared)")<start.index("gd.startSpe
 assert "gd.leaveSpeedrun()" not in start and "setCurrentMenu(" not in start
 assert "loader._doIII(" not in start
 assert "public synchronized long getSelectionRevision()" in loader
+assert "restoreTemporary(arcadeOriginal)" in menu and "restoreTemporary(editorOriginal)" in menu
+assert "load(arcadeOriginal)" not in menu and "load(editorOriginal)" not in menu
+restore=loader.split("public synchronized boolean restoreTemporary(",1)[1].split("private void addImpossibleBoundaryPlatforms(",1)[0]
+assert "point.temporaryRevision!=selectionRevision" in restore and "publish(point.original)" in restore
+assert "prepare(" not in restore and "readTrackAt(" not in restore
+assert "speedrunPrefetch.schedule(levelLoader,speedrun);" in activity
+assert "speedrunPrefetch.close();" in activity
+assert "speedrunPrefetch.beginTransition(transitionLoader,session,transitionIndex)" in activity
+assert "speedrunPrefetch.poll(transitionLoader,transitioning," in activity
+assert "loadNextSpeedrunTrack(" not in activity
+transition=activity.split("if(transitioning!=null){",1)[1].split("long nowPhysicsNanos",1)[0]
+assert "physicsAccumulatorNanos=0L" in transition and "continue;" in transition
+assert "speedrun!=transitioning" in transition and "!menuShown&&!m_cZ&&alive" in transition
+assert "prepareSelection(" not in transition
+prefetch=(root/"Game/SpeedrunPrefetch.java").read_text()
+assert prefetch.index("if(!p.task.isDone())return null;")<prefetch.index("p.task.get()")
+view=(root/"Game/GameView.java").read_text()
+assert "drawTimer && gd.isSpeedrunTransitionPending()" in view
+assert "speedrun_loading_next" in view and "speedrun_loading_next" in menu
+assert "transitionIndex=session.pendingTrackIndex();" in activity
+assert "session!=null&&session.pendingTrackIndex()>=0" in activity
+assert transition.index("transitioning.pendingTrackIndex()!=transitionIndex")<transition.index("transitionLoader.commitSelection(next)")<transition.index("restart(true)")<transition.index("transitioning.markTrackReady(transitionIndex)")
+assert "stepOutcome!=SpeedrunSession.StepOutcome.CROSSING && m_byteJ" in activity
+assert "speedrunTransition" not in activity
 print("Track load and prepared identity contracts PASS")

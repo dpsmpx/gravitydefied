@@ -60,11 +60,15 @@ public final class SpeedrunRecords {
     }
     public void save(SpeedrunSession session){
         if(!session.isFinished())return;
-        long millis=session.elapsed(0);long[] splits=session.splits();
-        if(!SpeedrunSession.validSplits(splits,session.trackCount,millis))return;
+        long millis=session.elapsed(0);
+        if(millis<=0)return;
         synchronized(LOCK){
-            Best old=reference(session.recordKey,session.trackCount);
-            if(old.millis>0&&(millis>old.millis||millis==old.millis&&old.splits!=null))return;
+            long old=best(session.recordKey);
+            // Reject slower results before cloning or parsing a potentially large route.
+            if(old>0&&millis>old)return;
+            if(old>0&&millis==old&&reference(session.recordKey,session.trackCount).splits!=null)return;
+            long[] splits=session.splits();
+            if(!SpeedrunSession.validSplits(splits,session.trackCount,millis))return;
             StringBuilder encoded=new StringBuilder();
             for(long split:splits){if(encoded.length()>0)encoded.append(',');encoded.append(split);}
             preferences.edit().putLong(session.recordKey,millis)

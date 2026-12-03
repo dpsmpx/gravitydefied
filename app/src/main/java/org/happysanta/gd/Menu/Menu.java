@@ -63,7 +63,7 @@ public class Menu
 	private MenuScreen editorTestPause,editorTestResult,editorReturn;
 	private MenuScreen arcadePause,arcadeResult;
 	private ActionMenuElement arcadeStart,arcadeRandomStart;
-	private volatile org.happysanta.gd.Levels.Level arcadeOriginal;
+	private volatile Loader.RestorePoint arcadeOriginal;
 	private int arcadeOriginalLeague;
 	private long arcadeSeed;
 	private int arcadeDifficulty;
@@ -73,7 +73,7 @@ public class Menu
 	private final java.util.concurrent.atomic.AtomicLong trackStartGeneration=new java.util.concurrent.atomic.AtomicLong();
 	public void cancelTrackStart(){trackStartGeneration.incrementAndGet();}
 	public void wakeLoop(){menuLoop.signal();}
-	private volatile org.happysanta.gd.Levels.Level editorOriginal;
+	private volatile Loader.RestorePoint editorOriginal;
 	private int editorOriginalLeague;
 	private volatile boolean editorRestoreFailed;
 	private TextMenuElement editorTestTime;
@@ -999,9 +999,9 @@ public class Menu
 			Loader.Selection prepared=loader.prepareTemporary(temp);
 			gd.runOnUiThread(()->{
 				if(!validTrackStart(gd,loader,playMenu,generation,group,track,league)||arcadeOriginal!=null)return;
-				org.happysanta.gd.Levels.Level original=loader.levels;
 				int originalLeague=org.happysanta.gd.Game.Physics.m_hI;
-				if(original==null||!loader.commitSelection(prepared))return;
+				Loader.RestorePoint original=loader.commitTemporary(prepared);
+				if(original==null)return;
 				arcadeOriginalLeague=originalLeague;arcadeSeed=seed;arcadeDifficulty=profile;
 				arcadeRestoreFailed=false;arcadeOriginal=original;
 				gd.startArcade(rules);
@@ -1018,8 +1018,9 @@ public class Menu
 	private void restoreRandomArcade(MenuScreen target){
 		GDActivity gd=getGDActivity();
 		if(arcadeOriginal==null)return;
+		long begin=System.nanoTime();
 		try{
-			getLevelLoader().load(arcadeOriginal);
+			if(!getLevelLoader().restoreTemporary(arcadeOriginal))throw new IllegalStateException("Stale temporary session");
 			gd.physEngine.setLeague(arcadeOriginalLeague);
 			gd.restart(false);gd.physEngine._casevV();
 			arcadeOriginal=null;arcadeRestoreFailed=false;m_SZ=false;
@@ -1029,8 +1030,11 @@ public class Menu
 			// Fail closed: the generated geometry must never become a normal race.
 			arcadeRestoreFailed=true;
 			setCurrentMenu(arcadePause,false);
-			showAlert(getString(R.string.error),getString(R.string.editor_restore_failed),null);
-		}
+			gd.runOnUiThread(()->{
+				if(gd.alive&&!gd.isFinishing()&&!gd.isDestroyed())
+					showAlert(getString(R.string.error),getString(R.string.editor_restore_failed),null);
+			});
+		}finally{reportFinishStage(restoreProbe,"arcade restore",begin);}
 	}
 
 	public void requestEditorTest(org.happysanta.gd.Levels.LevelPackEditor.Track track,MenuScreen returnScreen) {
@@ -1053,9 +1057,9 @@ public class Menu
 				Loader.Selection prepared=loader.prepareTemporary(temp);
 				gd.runOnUiThread(()->{
 					if(!validModeStart(gd,loader,returnScreen,generation)||gd.isEditorTest()||editorOriginal!=null)return;
-					org.happysanta.gd.Levels.Level original=loader.levels;
 					int originalLeague=org.happysanta.gd.Game.Physics.m_hI;
-					if(original==null||!loader.commitSelection(prepared))return;
+					Loader.RestorePoint original=loader.commitTemporary(prepared);
+					if(original==null)return;
 					editorOriginalLeague=originalLeague;editorReturn=returnScreen;
 					editorRestoreFailed=false;editorOriginal=original;
 					gd.setEditorTest(true);
@@ -1075,8 +1079,9 @@ public class Menu
 	private void restoreEditorOriginal(){
 		GDActivity gd=getGDActivity();
 		if(editorOriginal==null)return;
+		long begin=System.nanoTime();
 		try{
-			getLevelLoader().load(editorOriginal);
+			if(!getLevelLoader().restoreTemporary(editorOriginal))throw new IllegalStateException("Stale temporary session");
 			gd.physEngine.setLeague(editorOriginalLeague);
 			gd.restart(false);
 			gd.physEngine._casevV();
@@ -1087,10 +1092,14 @@ public class Menu
 			// Fail closed: never let a temporary track enter normal progression.
 			editorRestoreFailed=true;
 			setCurrentMenu(editorTestPause,false);
-			showAlert(getString(R.string.error),getString(R.string.editor_restore_failed),null);
-		}
+			gd.runOnUiThread(()->{
+				if(gd.alive&&!gd.isFinishing()&&!gd.isDestroyed())
+					showAlert(getString(R.string.error),getString(R.string.editor_restore_failed),null);
+			});
+		}finally{reportFinishStage(restoreProbe,"editor restore",begin);}
 	}
 
+	private final org.happysanta.gd.Game.SlowFrameProbe restoreProbe=new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L);
 	private final org.happysanta.gd.Game.SlowFrameProbe menuProbe=new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L);
 	private final org.happysanta.gd.Game.SlowFrameProbe scoreReadProbe=new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L);
 	private final org.happysanta.gd.Game.SlowFrameProbe scoreWriteProbe=new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L);
@@ -1121,16 +1130,20 @@ public class Menu
 			case 1: // Ingame
 				if(gd.isEditorTest()){m_SZ=false;setCurrentMenu(editorTestPause,false);break;}
 				if(gd.isArcadeMode()){m_SZ=false;arcadePauseInfo.setText(arcadeSummary());setCurrentMenu(arcadePause,false);break;}
+				SpeedrunSession pausedRun=gd.getSpeedrun();
+				if(pausedRun!=null){
+					m_SZ=false;
+					pausedRun.pause(GDActivity.speedrunNow());
+					speedrunPauseInfo.setText(speedrunSummary(pausedRun, false));
+					setCurrentMenu(speedrunPauseMenu, false);
+					break;
+				}
 				levelIndex = levelSelector.getSelectedOption();
 				track = trackSelector.getSelectedOption();
 				ingameRestartAction.setText(getString(R.string.restart) + ": " + loader.getLevelName(levelIndex, track));
 				m_SZ = false;
 				ingameScreen.resetHighlighted();
-				if (gd.isSpeedrunMode()) {
-					gd.getSpeedrun().pause(GDActivity.speedrunNow());
-					speedrunPauseInfo.setText(speedrunSummary(gd.getSpeedrun(), false));
-					setCurrentMenu(speedrunPauseMenu, false);
-				} else setCurrentMenu(gd.isTrainingMode() ? trainingPauseMenu : ingameScreen, false);
+				setCurrentMenu(gd.isTrainingMode() ? trainingPauseMenu : ingameScreen, false);
 				break;
 
 			case 2: // Finished
@@ -1998,6 +2011,8 @@ public class Menu
 		if(session.noCrash&&session.isAborted()&&session.crashes()>0)
 			text.append(getString(R.string.speedrun_crash_failed)).append("<br>");
 		text.append(getString(R.string.speedrun_notice)).append("<br>");
+		if(!result&&getGDActivity().isSpeedrunTransitionPending())
+			text.append(getString(R.string.speedrun_loading_next)).append("<br>");
 		text.append(getString(R.string.speedrun_progress)).append(": ").append(session.completed()).append("/").append(session.trackCount).append("<br>");
 		text.append(getString(R.string.time)).append(": ").append(formatStatisticsTime(session.elapsed(GDActivity.speedrunNow()))).append("<br>");
 		text.append(getString(R.string.stats_crashes)).append(": ").append(session.crashes()).append("<br>");

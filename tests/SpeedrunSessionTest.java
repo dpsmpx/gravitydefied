@@ -62,6 +62,48 @@ public final class SpeedrunSessionTest {
         legacy.resume(100);legacy.finishTrack(190);legacy.abort(200);
         check(legacy.splitPageCount()==1&&legacy.splitPage(0).length==1&&legacy.splitPage(0)[0].delta==null);
         check(legacy.latestSplitDelta()==null);
+        // Pause races with a step already admitted by the game thread.
+        SpeedrunSession paused=new SpeedrunSession(0,0,2,"pause-race");
+        paused.resume(100);
+        check(paused.beginPhysicsStep()&&!paused.beginPhysicsStep());
+        paused.pause(200);
+        check(paused.completePhysicsStep(1,false,210)==SpeedrunSession.StepOutcome.CROSSING);
+        check(paused.completed()==1&&paused.splits()[0]==100&&!paused.isAborted());
+        check(!paused.beginPhysicsStep());
+        check(paused.completePhysicsStep(1,false,220)==SpeedrunSession.StepOutcome.NONE);
+        paused.resume(500);
+        check(paused.pendingTrackIndex()==1&&!paused.beginPhysicsStep());
+        check(!paused.finishTrack(510)&&!paused.crash(510));
+        check(!paused.markTrackReady(0)&&!paused.markTrackReady(2));
+        check(paused.markTrackReady(1)&&!paused.markTrackReady(1));
+        check(paused.beginPhysicsStep());
+        paused.pause(650); // crossing timestamp was sampled before the pause
+        check(paused.completePhysicsStep(2,false,620)==SpeedrunSession.StepOutcome.CROSSING);
+        check(paused.isFinished()&&paused.elapsed(900)==220&&paused.splits()[1]==220);
+        check(paused.takeSummary().elapsedMillis==220&&paused.takeSummary()==null);
+        SpeedrunSession failed=new SpeedrunSession(route,0,true,"pause-crash",0,null);
+        failed.resume(100);check(failed.beginPhysicsStep());failed.pause(150);
+        check(failed.completePhysicsStep(5,true,160)==SpeedrunSession.StepOutcome.TERMINAL_CRASH);
+        check(failed.isAborted()&&failed.crashes()==1&&failed.elapsed(999)==50);
+        SpeedrunSession abandoned=new SpeedrunSession(0,0,2,"abandon-step");
+        abandoned.resume(100);check(abandoned.beginPhysicsStep());abandoned.abort(120);
+        check(abandoned.completePhysicsStep(1,false,130)==SpeedrunSession.StepOutcome.NONE);
+        check(abandoned.completed()==0&&abandoned.takeSummary().tracks==0);
+        SpeedrunSession normal=new SpeedrunSession(0,0,2,"normal-step");
+        normal.resume(100);check(normal.beginPhysicsStep());
+        check(normal.completePhysicsStep(3,true,150)==SpeedrunSession.StepOutcome.NONE);
+        check(normal.beginPhysicsStep());
+        check(normal.completePhysicsStep(5,false,160)==SpeedrunSession.StepOutcome.NONE);
+        check(normal.crashes()==1&&normal.beginPhysicsStep());
+        check(normal.completePhysicsStep(1,false,180)==SpeedrunSession.StepOutcome.CROSSING);
+        check(normal.elapsed(200)==100&&normal.splits()[0]==80);
+        check(normal.pendingTrackIndex()==1&&!normal.beginPhysicsStep());
+        normal.pause(210);normal.resume(300);
+        check(normal.pendingTrackIndex()==1&&!normal.beginPhysicsStep());
+        normal.abort(350);
+        check(normal.pendingTrackIndex()==-1&&!normal.markTrackReady(1));
+        check(normal.takeSummary().tracks==1&&normal.takeSummary()==null);
+        check(paused.pendingTrackIndex()==-1&&!paused.markTrackReady(2));
         System.out.println("SpeedrunSessionTest PASS");
     }
 }

@@ -820,7 +820,12 @@ public class GameView extends View {
 							-infoFont.ascent() + 17, timerFont);
 				}else if(!gd.isMenuShown())drawGhostDelta(frameGhosts,ghostElapsed);
 			}
-			if (infoMessage != null) {
+			if (drawTimer && gd.isSpeedrunTransitionPending()) {
+				String loading=gd.getString(R.string.speedrun_loading_next);
+				setColor(0,0,0);
+				infoFont.setColor(paint.getColor());
+				canvas.drawText(loading,m_abI/2-infoFont.measureText(loading)/2,m_dI/5,infoFont);
+			} else if (infoMessage != null) {
 				setColor(0, 0, 0);
 				infoFont.setColor(paint.getColor());
 				/*if (m_dI <= 128)

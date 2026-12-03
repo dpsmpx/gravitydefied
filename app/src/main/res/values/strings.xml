@@ -315,7 +315,8 @@
     <string name="speedrun_mode">Speedrun</string>
     <string name="speedrun_result">Speedrun result</string>
     <string name="speedrun_abort">Abort speedrun</string>
-    <string name="speedrun_notice">All tracks in this group; separate records. Crashes count towards total time.</string>
+    <string name="speedrun_notice">Separate records for each category. Crashes and active loading time count towards total time.</string>
+    <string name="speedrun_loading_next">Loading next track…</string>
     <string name="speedrun_progress">Tracks completed</string>
     <string name="speedrun_completed">Speedrun completed</string>
     <string name="speedrun_failed">Speedrun interrupted: no record saved</string>
