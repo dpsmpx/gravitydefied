@@ -171,6 +171,8 @@ public class GDActivity extends Activity implements Runnable {
 	public boolean isEditorTest(){return editorTest;}
 	public void setEditorTest(boolean enabled){setTrainingMode(enabled);editorTest=enabled;}
 	private volatile SpeedrunSession speedrun;
+	private final org.happysanta.gd.Game.SpeedrunPrefetch speedrunPrefetch=new org.happysanta.gd.Game.SpeedrunPrefetch();
+	private final SlowFrameProbe speedrunLoadProbe=new SlowFrameProbe(30_000_000L,2_000_000_000L);
 	private boolean speedrunCrashCounted;
 
 	public SpeedrunSession getSpeedrun() { return speedrun; }
@@ -188,6 +190,7 @@ public class GDActivity extends Activity implements Runnable {
 	}
 
 	public synchronized void leaveSpeedrun() {
+		speedrunPrefetch.cancel();
 		SpeedrunSession session = speedrun;
 		if (session != null){
 			session.abort(speedrunNow());
@@ -203,7 +206,8 @@ public class GDActivity extends Activity implements Runnable {
 		return session.crash(speedrunNow());
 	}
 	private void showSpeedrunResult(SpeedrunSession session){
-		if(session==null)return;
+		speedrunPrefetch.cancel();
+		if(session==null||speedrun!=session||!alive)return;
 		modeStatistics.endSpeedrun(session);
 		if(session.isFinished())new SpeedrunRecords(this).save(session);
 		menu.showMenu(4);
@@ -982,7 +986,9 @@ public class GDActivity extends Activity implements Runnable {
 							session.abort(speedrunNow());
 						} else if (!session.isFinished()) {
 							try {
-								levelLoader._doIII(session.route.groupAt(session.completed()),session.route.trackAt(session.completed()));
+								if(!loadNextSpeedrunTrack(session)){
+									physicsAccumulatorNanos=0L;lastPhysicsNanos=System.nanoTime();break;
+								}
 								restart(true);
 								physicsAccumulatorNanos = 0L;
 								lastPhysicsNanos=System.nanoTime();
@@ -1207,6 +1213,27 @@ public class GDActivity extends Activity implements Runnable {
 		});
 	}
 
+	private boolean loadNextSpeedrunTrack(SpeedrunSession session)throws Exception{
+		Loader loader=levelLoader;
+		int index=session.completed();
+		long begin=System.nanoTime();
+		String source="fallback";
+		try{
+			org.happysanta.gd.Game.SpeedrunPrefetch.Result result=speedrunPrefetch.take(loader,session,index);
+			if(!alive||speedrun!=session||levelLoader!=loader)return false;
+			Loader.Selection selection;
+			if(result==null)selection=loader.prepareSelection(session.route.groupAt(index),session.route.trackAt(index));
+			else{selection=result.selection;source=result.ready?"prefetched":"prefetch wait";}
+			if(!alive||speedrun!=session||levelLoader!=loader)return false;
+			if(!loader.commitSelection(selection))throw new IllegalStateException("Stale speedrun track");
+			return true;
+		}finally{
+			long end=System.nanoTime();
+			if(speedrunLoadProbe.shouldReport(end,end-begin))
+				android.util.Log.w("GDPerf","speedrun next "+source+" ms="+((end-begin)/1_000_000L));
+		}
+	}
+
 	public void restart(boolean flag) {
 		// logDebug("[GDActivity] restart()");
 		if (!alive) {
@@ -1234,6 +1261,7 @@ public class GDActivity extends Activity implements Runnable {
 		// logDebug("[GDActivity] restart(): 2");
 		gameView._casevV();
 		// logDebug("[GDActivity] restart(): 3");
+		speedrunPrefetch.schedule(levelLoader,speedrun);
 	}
 
     private ReplayIdentity currentReplayIdentity() {
@@ -1304,6 +1332,7 @@ public class GDActivity extends Activity implements Runnable {
 
 		wasDestroyed = true;
 		alive = false;
+		speedrunPrefetch.close();
 		if(menu!=null)menu.wakeLoop();
 		ghostGeneration.incrementAndGet();libraryGeneration.incrementAndGet();
 		ReplayStore.cancelReads(ghostReadOwner);

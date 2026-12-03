@@ -17,8 +17,10 @@ with tempfile.TemporaryDirectory() as tmp:
         p=t/(name+".java");p.parent.mkdir(parents=True,exist_ok=True);p.write_text(src);sources.append(str(p))
     sources += [str(root/"Levels"/(name+".java")) for name in ("Loader","Level","Reader","LevelHeader","MrgValidator","InvalidTrackException","PerspectiveProjection")]
     sources.append(str(root/"Storage/ReplayIdentity.java"))
-    subprocess.run(["javac","-d",str(t),*sources,"tests/TrackLoadTest.java"],check=True)
+    sources += [str(root/"Game"/(name+".java")) for name in ("SpeedrunSession","SpeedrunPrefetch")]
+    subprocess.run(["javac","-d",str(t),*sources,"tests/TrackLoadTest.java","tests/SpeedrunPrefetchTest.java"],check=True)
     subprocess.run(["java","-cp",str(t),"TrackLoadTest"],check=True)
+    subprocess.run(["java","-cp",str(t),"SpeedrunPrefetchTest"],check=True)
 menu=(root/"Menu/Menu.java").read_text()
 assert "requestTrackStart(item==trainingStart,false);" in menu
 assert "requestTrackStart(false,true);" in menu
@@ -45,14 +47,14 @@ for method,end in (("private void chooseArcade(","private void chooseRandomArcad
                    ("private void startRandomArcade(","private void restoreRandomArcade("),
                    ("public void requestEditorTest(","private void restartEditorTest(")):
     block=menu.split(method,1)[1].split(end,1)[0]
-    assert "loader.commitSelection(prepared)" in block
     assert "gd.runOnUiThread(" in block
     assert "loader.load(temp)" not in block
     if "chooseArcade" in method:
         assert "loader.prepareSelection(group,track)" in block
+        assert "loader.commitSelection(prepared)" in block
     else:
         assert "loader.prepareTemporary(temp)" in block
-        assert block.index("loader.commitSelection(prepared)")<block.index("Original=original;")
+        assert block.index("loader.commitTemporary(prepared)")<block.index("Original=original;")
 assert "private boolean validModeStart(" in menu
 assert "public Selection prepareTemporary(Level candidate)" in loader
 speedrun=menu.split("private boolean validSpeedrunStart(",1)[1].split("private int speedrunCategory(",1)[0]
@@ -67,4 +69,13 @@ assert start.index("!loader.commitSelection(prepared)")<start.index("gd.startSpe
 assert "gd.leaveSpeedrun()" not in start and "setCurrentMenu(" not in start
 assert "loader._doIII(" not in start
 assert "public synchronized long getSelectionRevision()" in loader
+assert "restoreTemporary(arcadeOriginal)" in menu and "restoreTemporary(editorOriginal)" in menu
+assert "load(arcadeOriginal)" not in menu and "load(editorOriginal)" not in menu
+restore=loader.split("public synchronized boolean restoreTemporary(",1)[1].split("private void addImpossibleBoundaryPlatforms(",1)[0]
+assert "point.temporaryRevision!=selectionRevision" in restore and "publish(point.original)" in restore
+assert "prepare(" not in restore and "readTrackAt(" not in restore
+assert "speedrunPrefetch.schedule(levelLoader,speedrun);" in activity
+assert "speedrunPrefetch.close();" in activity
+assert "speedrunPrefetch.take(loader,session,index)" in activity
+assert "loadNextSpeedrunTrack(session)" in activity
 print("Track load and prepared identity contracts PASS")

@@ -55,6 +55,7 @@ public class Loader {
 	// Serialize selection and pack reads separately from the short physics publication monitor.
 	private final Object selectionLock=new Object();
 	private long selectionRevision;
+	private PreparedTrack currentPrepared;
 
 	public Loader() throws IOException {
 		reset();
@@ -102,6 +103,7 @@ public class Loader {
 				m_saaI=candidate.m_saaI;m_daI=candidate.m_daI;
 				m_longI=candidate.m_longI;m_distanceI=0;
 				m_eaI=m_faI=m_aI=m_kI=0;
+				currentPrepared=candidate.currentPrepared;
 				selectionRevision++;
 				levels=candidate.levels;
 			}
@@ -197,6 +199,37 @@ public class Loader {
 		if(selection==null||selection.owner!=this||selection.revision!=selectionRevision)return false;
 		m_nullI=selection.group;m_fI=selection.track;
 		publish(selection.prepared);
+		return true;
+	}
+
+	/** Retain immutable prepared geometry and its slot while a temporary session is active.
+	 * Collision window is deliberately reset on restoration, not restored mid-race.
+	 */
+	public static final class RestorePoint {
+		private final Loader owner;
+		private final PreparedTrack original;
+		private final int group,track;
+		private final long temporaryRevision;
+		private RestorePoint(Loader owner,PreparedTrack original,int group,int track,long temporaryRevision){
+			this.owner=owner;this.original=original;this.group=group;this.track=track;
+			this.temporaryRevision=temporaryRevision;
+		}
+	}
+
+	public synchronized RestorePoint commitTemporary(Selection selection){
+		if(currentPrepared==null||currentPrepared.level!=levels||selection==null||
+			selection.group!=m_nullI||selection.track!=m_fI)return null;
+		PreparedTrack original=currentPrepared;
+		int group=m_nullI,track=m_fI;
+		if(!commitSelection(selection))return null;
+		return new RestorePoint(this,original,group,track,selectionRevision);
+	}
+
+	/** A stale, foreign or already restored token cannot replace the current track. */
+	public synchronized boolean restoreTemporary(RestorePoint point){
+		if(point==null||point.owner!=this||point.temporaryRevision!=selectionRevision)return false;
+		m_nullI=point.group;m_fI=point.track;
+		publish(point.original);
 		return true;
 	}
 
@@ -463,6 +496,7 @@ public class Loader {
 		l1.setPreparedReplayGeometry(prepared.replayGeometry);
 		m_saaI=prepared.normals;m_daI=m_saaI.length;m_longI=prepared.maxX;m_distanceI=0;
 		m_eaI=m_faI=m_aI=m_kI=0;
+		currentPrepared=prepared;
 		selectionRevision++;
 		levels=l1;
 	}

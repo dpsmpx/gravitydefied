@@ -1,0 +1,53 @@
+import org.happysanta.gd.Levels.*;
+import org.happysanta.gd.Game.*;
+import java.io.*;
+import java.nio.file.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+public final class SpeedrunPrefetchTest{
+    static void yes(boolean v){if(!v)throw new AssertionError();}
+    static final class CountingLoader extends Loader{
+        AtomicInteger reads=new AtomicInteger();
+        CountingLoader(File file)throws IOException{super(file);}
+        @Override public InputStream getLevelsInputStream(String name)throws IOException{
+            if(reads!=null)reads.incrementAndGet();
+            return super.getLevelsInputStream(name);
+        }
+    }
+    public static void main(String[] args)throws Exception{
+        Path file=Files.createTempFile("gd-prefetch",".mrg");
+        try{
+            try(DataOutputStream d=new DataOutputStream(Files.newOutputStream(file))){
+                for(int i=0;i<3;i++){d.writeInt(1);d.writeInt(30);d.writeByte('A'+i);d.writeByte(0);}
+                TrackLoadTest.record(d,false);
+            }
+            CountingLoader loader=new CountingLoader(file.toFile());
+            SpeedrunSession.Route route=SpeedrunSession.Route.create(new int[]{1,1,1},0,true,2);
+            SpeedrunSession session=new SpeedrunSession(route,0,false,"test",0,null);
+            try(SpeedrunPrefetch prefetch=new SpeedrunPrefetch()){
+                Level original=loader.levels;
+                prefetch.schedule(loader,session);
+                prefetch.schedule(loader,session); // retry must not duplicate preparation
+                session.resume(100);yes(session.finishTrack(200));
+                SpeedrunPrefetch.Result next=prefetch.take(loader,session,1);
+                yes(next!=null&&loader.levels==original&&loader.reads.get()==1);
+                yes(loader.commitSelection(next.selection)&&loader.m_nullI==1);
+                prefetch.schedule(loader,session);
+                yes(session.finishTrack(300));
+                next=prefetch.take(loader,session,2);
+                yes(next!=null&&loader.commitSelection(next.selection)&&loader.m_nullI==2);
+                prefetch.schedule(loader,session); // no next track
+                yes(prefetch.take(loader,session,3)==null);
+                SpeedrunSession replacement=new SpeedrunSession(route,0,false,"replacement",0,null);
+                prefetch.schedule(loader,replacement);
+                yes(prefetch.take(loader,session,1)==null);
+                prefetch.schedule(loader,replacement);prefetch.cancel();
+                yes(prefetch.take(loader,replacement,1)==null);
+                prefetch.schedule(loader,replacement);
+                loader._doIII(0,0); // publication invalidates any queued ticket
+                yes(prefetch.take(loader,replacement,1)==null);
+            }
+        }finally{Files.deleteIfExists(file);}
+        System.out.println("SpeedrunPrefetchTest PASS");
+    }
+}
