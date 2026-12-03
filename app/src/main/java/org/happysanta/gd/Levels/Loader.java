@@ -179,6 +179,16 @@ public class Loader {
 		}
 	}
 
+	/** Prepare session-only geometry, retaining the current pack/track slot. Caller owns the draft until commit. */
+	public Selection prepareTemporary(Level candidate) throws InvalidTrackException {
+		synchronized(selectionLock){
+			long revision;
+			int group,track;
+			synchronized(this){revision=selectionRevision;group=m_nullI;track=m_fI;}
+			return new Selection(this,revision,group,track,prepare(candidate));
+		}
+	}
+
 	/** Constant-time publication only. No file I/O or selection-lock acquisition. */
 	public synchronized boolean commitSelection(Selection selection){
 		if(selection==null||selection.owner!=this||selection.revision!=selectionRevision)return false;

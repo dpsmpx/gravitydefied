@@ -41,4 +41,18 @@ loader=(root/"Levels/Loader.java").read_text()
 prepare=loader.split("private static PreparedTrack prepare(",1)[1].split("private void publish(",1)[0]
 assert "ReplayIdentity.hashGeometry(" in prepare
 assert "l1.setPreparedReplayGeometry(prepared.replayGeometry)" in loader
+for method,end in (("private void chooseArcade(","private void chooseRandomArcade("),
+                   ("private void startRandomArcade(","private void restoreRandomArcade("),
+                   ("public void requestEditorTest(","private void restartEditorTest(")):
+    block=menu.split(method,1)[1].split(end,1)[0]
+    assert "loader.commitSelection(prepared)" in block
+    assert "gd.runOnUiThread(" in block
+    assert "loader.load(temp)" not in block
+    if "chooseArcade" in method:
+        assert "loader.prepareSelection(group,track)" in block
+    else:
+        assert "loader.prepareTemporary(temp)" in block
+        assert block.index("loader.commitSelection(prepared)")<block.index("Original=original;")
+assert "private boolean validModeStart(" in menu
+assert "public Selection prepareTemporary(Level candidate)" in loader
 print("Track load and prepared identity contracts PASS")
