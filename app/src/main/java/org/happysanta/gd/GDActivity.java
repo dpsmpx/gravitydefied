@@ -863,6 +863,9 @@ public class GDActivity extends Activity implements Runnable {
 		final long PHYSICS_STEP_NANOS = PHYSICS_CYCLE_NANOS / m_nullI;
 		long lastPhysicsNanos = System.nanoTime();
 		long physicsAccumulatorNanos = 0L;
+		SpeedrunSession transitioning=null;
+		Loader transitionLoader=null;
+		long transitionRevision=0L,transitionBegin=0L;
 
 		// try {
 		Helpers.logDebug("start main loop");
@@ -900,6 +903,40 @@ public class GDActivity extends Activity implements Runnable {
 					restart(true);
 				else processTrainingRequest();
 				lastPhysicsNanos=System.nanoTime();physicsAccumulatorNanos=0;
+			}
+
+			if(transitioning!=null){
+				// A pause menu may have restarted or abandoned the old session.
+				if(speedrun!=transitioning){
+					transitioning=null;transitionLoader=null;
+				}else{
+					if(!menuShown&&!m_cZ&&alive){
+						try{
+							if(levelLoader!=transitionLoader)throw new IllegalStateException("Speedrun loader changed");
+							Loader.Selection next=speedrunPrefetch.poll(transitionLoader,transitioning,
+								transitioning.completed(),transitionRevision);
+							if(next!=null){
+								if(alive&&speedrun==transitioning&&levelLoader==transitionLoader){
+									if(!transitionLoader.commitSelection(next))throw new IllegalStateException("Stale speedrun track");
+									restart(true);
+								}
+								reportSpeedrunTransition(transitionBegin);
+								transitioning=null;transitionLoader=null;
+							}
+						}catch(Exception e){
+							if(alive&&speedrun==transitioning){
+								transitioning.abort(speedrunNow());
+								logDebug("Speedrun track load failed: "+e);
+								showSpeedrunResult(transitioning);
+							}
+							transitioning=null;transitionLoader=null;
+						}
+					}
+					// Never integrate the completed track again or catch up during loading.
+					lastPhysicsNanos=System.nanoTime();physicsAccumulatorNanos=0L;
+					if(transitioning!=null)java.util.concurrent.locks.LockSupport.parkNanos(2_000_000L);
+					continue;
+				}
 			}
 
 			long nowPhysicsNanos = System.nanoTime();
@@ -986,13 +1023,12 @@ public class GDActivity extends Activity implements Runnable {
 							session.abort(speedrunNow());
 						} else if (!session.isFinished()) {
 							try {
-								if(!loadNextSpeedrunTrack(session)){
-									physicsAccumulatorNanos=0L;lastPhysicsNanos=System.nanoTime();break;
-								}
-								restart(true);
-								physicsAccumulatorNanos = 0L;
-								lastPhysicsNanos=System.nanoTime();
-								break;
+								transitionBegin=System.nanoTime();
+								transitionLoader=levelLoader;
+								transitionRevision=speedrunPrefetch.beginTransition(transitionLoader,session,session.completed());
+								transitioning=session;
+								gameView.postInvalidateOnAnimation();
+								physicsAccumulatorNanos=0L;lastPhysicsNanos=System.nanoTime();break;
 							} catch (Exception e) {
 								if(!alive||speedrun!=session){physicsAccumulatorNanos=0L;lastPhysicsNanos=System.nanoTime();break;}
 								session.abort(speedrunNow());
@@ -1214,25 +1250,10 @@ public class GDActivity extends Activity implements Runnable {
 		});
 	}
 
-	private boolean loadNextSpeedrunTrack(SpeedrunSession session)throws Exception{
-		Loader loader=levelLoader;
-		int index=session.completed();
-		long begin=System.nanoTime();
-		String source="fallback";
-		try{
-			org.happysanta.gd.Game.SpeedrunPrefetch.Result result=speedrunPrefetch.take(loader,session,index);
-			if(!alive||speedrun!=session||levelLoader!=loader)return false;
-			Loader.Selection selection;
-			if(result==null)selection=loader.prepareSelection(session.route.groupAt(index),session.route.trackAt(index));
-			else{selection=result.selection;source=result.ready?"prefetched":"prefetch wait";}
-			if(!alive||speedrun!=session||levelLoader!=loader)return false;
-			if(!loader.commitSelection(selection))throw new IllegalStateException("Stale speedrun track");
-			return true;
-		}finally{
-			long end=System.nanoTime();
-			if(speedrunLoadProbe.shouldReport(end,end-begin))
-				android.util.Log.w("GDPerf","speedrun next "+source+" ms="+((end-begin)/1_000_000L));
-		}
+	private void reportSpeedrunTransition(long begin){
+		long end=System.nanoTime();
+		if(speedrunLoadProbe.shouldReport(end,end-begin))
+			android.util.Log.w("GDPerf","speedrun next transition ms="+((end-begin)/1_000_000L));
 	}
 
 	public void restart(boolean flag) {

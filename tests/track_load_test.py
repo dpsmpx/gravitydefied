@@ -76,6 +76,13 @@ assert "point.temporaryRevision!=selectionRevision" in restore and "publish(poin
 assert "prepare(" not in restore and "readTrackAt(" not in restore
 assert "speedrunPrefetch.schedule(levelLoader,speedrun);" in activity
 assert "speedrunPrefetch.close();" in activity
-assert "speedrunPrefetch.take(loader,session,index)" in activity
-assert "loadNextSpeedrunTrack(session)" in activity
+assert "speedrunPrefetch.beginTransition(transitionLoader,session,session.completed())" in activity
+assert "speedrunPrefetch.poll(transitionLoader,transitioning," in activity
+assert "loadNextSpeedrunTrack(" not in activity
+transition=activity.split("if(transitioning!=null){",1)[1].split("long nowPhysicsNanos",1)[0]
+assert "physicsAccumulatorNanos=0L" in transition and "continue;" in transition
+assert "speedrun!=transitioning" in transition and "!menuShown&&!m_cZ&&alive" in transition
+assert "prepareSelection(" not in transition
+prefetch=(root/"Game/SpeedrunPrefetch.java").read_text()
+assert prefetch.index("if(!p.task.isDone())return null;")<prefetch.index("p.task.get()")
 print("Track load and prepared identity contracts PASS")

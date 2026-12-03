@@ -29,6 +29,19 @@ public final class SpeedrunPrefetchTest{
             return super.getLevelsInputStream(name);
         }
     }
+    static void stale(SpeedrunPrefetch p,Loader l,SpeedrunSession s,int index,long rev)throws Exception{
+        try{p.poll(l,s,index,rev);throw new AssertionError("Expected stale ticket");}
+        catch(IllegalStateException expected){}
+    }
+    static Loader.Selection await(SpeedrunPrefetch p,Loader l,SpeedrunSession s,int index,long rev)throws Exception{
+        long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(5);
+        for(;;){
+            Loader.Selection ticket=p.poll(l,s,index,rev);
+            if(ticket!=null)return ticket;
+            if(System.nanoTime()>=deadline)throw new AssertionError("Timed out");
+            Thread.sleep(2);
+        }
+    }
     static void cancelBlocked(Path file)throws Exception{
         BlockedLoader l=new BlockedLoader(file.toFile());l.armed=true;
         SpeedrunSession.Route route=SpeedrunSession.Route.create(new int[]{1,1,1},0,true,2);
@@ -38,9 +51,12 @@ public final class SpeedrunPrefetchTest{
         try{
             prefetch.schedule(l,session);
             yes(l.reading.await(5,TimeUnit.SECONDS));
-            Future<SpeedrunPrefetch.Result> result=waiter.submit(()->prefetch.take(l,session,1));
+            session.resume(100);yes(session.finishTrack(200));
+            long rev=prefetch.beginTransition(l,session,1);
+            Future<Loader.Selection> result=waiter.submit(()->prefetch.poll(l,session,1,rev));
+            yes(result.get(1,TimeUnit.SECONDS)==null); // read is still blocked
             prefetch.close();
-            yes(result.get(5,TimeUnit.SECONDS)==null);
+            stale(prefetch,l,session,1,rev);
         }finally{
             l.release.countDown();prefetch.close();waiter.shutdownNow();
             yes(waiter.awaitTermination(5,TimeUnit.SECONDS));
@@ -62,23 +78,27 @@ public final class SpeedrunPrefetchTest{
                 prefetch.schedule(loader,session);
                 prefetch.schedule(loader,session); // retry must not duplicate preparation
                 session.resume(100);yes(session.finishTrack(200));
-                SpeedrunPrefetch.Result next=prefetch.take(loader,session,1);
-                yes(next!=null&&loader.levels==original&&loader.reads.get()==1);
-                yes(loader.commitSelection(next.selection)&&loader.m_nullI==1);
-                prefetch.schedule(loader,session);
+                long rev=prefetch.beginTransition(loader,session,1);
+                Loader.Selection next=await(prefetch,loader,session,1,rev);
+                yes(loader.levels==original&&loader.reads.get()==1);
+                stale(prefetch,loader,session,1,rev); // one-use ticket
+                yes(loader.commitSelection(next)&&loader.m_nullI==1);
+                // No speculative schedule: beginTransition must queue the missing read.
                 yes(session.finishTrack(300));
-                next=prefetch.take(loader,session,2);
-                yes(next!=null&&loader.commitSelection(next.selection)&&loader.m_nullI==2);
+                rev=prefetch.beginTransition(loader,session,2);
+                next=await(prefetch,loader,session,2,rev);
+                yes(loader.commitSelection(next)&&loader.m_nullI==2&&loader.reads.get()==2);
                 prefetch.schedule(loader,session); // no next track
-                yes(prefetch.take(loader,session,3)==null);
+                stale(prefetch,loader,session,3,rev);
                 SpeedrunSession replacement=new SpeedrunSession(route,0,false,"replacement",0,null);
-                prefetch.schedule(loader,replacement);
-                yes(prefetch.take(loader,session,1)==null);
-                prefetch.schedule(loader,replacement);prefetch.cancel();
-                yes(prefetch.take(loader,replacement,1)==null);
-                prefetch.schedule(loader,replacement);
+                replacement.resume(100);yes(replacement.finishTrack(200));
+                rev=prefetch.beginTransition(loader,replacement,1);
+                stale(prefetch,loader,session,1,rev);
+                prefetch.cancel();
+                stale(prefetch,loader,replacement,1,rev);
+                rev=prefetch.beginTransition(loader,replacement,1);
                 loader._doIII(0,0); // publication invalidates any queued ticket
-                yes(prefetch.take(loader,replacement,1)==null);
+                stale(prefetch,loader,replacement,1,rev);
             }
         }finally{Files.deleteIfExists(file);}
         System.out.println("SpeedrunPrefetchTest PASS");

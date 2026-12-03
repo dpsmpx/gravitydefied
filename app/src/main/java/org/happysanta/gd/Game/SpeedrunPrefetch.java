@@ -21,50 +21,51 @@ public final class SpeedrunPrefetch implements AutoCloseable {
             return loader==l&&session==s&&index==i&&revision==r;
         }
     }
-    private Pending pending,consuming;
+    private Pending pending;
     private boolean closed;
     public synchronized void schedule(Loader loader,SpeedrunSession session){
         if(closed)return;
         if(loader==null||session==null||session.isFinished()||session.isAborted()){cancel();return;}
         int next=session.completed()+1;
         if(next>=session.trackCount){cancel();return;}
-        long revision=loader.getSelectionRevision();
-        if(pending!=null&&pending.matches(loader,session,next,revision))return;
+        scheduleIndex(loader,session,next,loader.getSelectionRevision());
+    }
+    private void scheduleIndex(Loader loader,SpeedrunSession session,int index,long revision){
+        if(pending!=null&&pending.matches(loader,session,index,revision))return;
         cancel();
-        Pending p=new Pending(loader,session,next,revision);
+        Pending p=new Pending(loader,session,index,revision);
         pending=p;
         try{worker.execute(p.task);}catch(RejectedExecutionException e){pending=null;p.task.cancel(false);}
     }
-    public static final class Result {
-        public final Loader.Selection selection;
-        public final boolean ready;
-        private Result(Loader.Selection selection,boolean ready){this.selection=selection;this.ready=ready;}
+    /** Called once at the crossing. Missing speculative work is queued, never decoded inline. */
+    public synchronized long beginTransition(Loader loader,SpeedrunSession session,int index){
+        if(closed||loader==null||session==null||session.isFinished()||session.isAborted()
+                ||index!=session.completed()||index<1||index>=session.trackCount)
+            throw new IllegalStateException("Invalid speedrun transition");
+        long revision=loader.getSelectionRevision();
+        scheduleIndex(loader,session,index,revision);
+        if(pending==null)throw new IllegalStateException("Speedrun worker unavailable");
+        return revision;
     }
-    /** Consume the matching task outside the monitor. If it is still running, wait only
-     * for that read rather than perform a duplicate synchronous decode.
-     */
-    public Result take(Loader loader,SpeedrunSession session,int index)throws Exception{
-        Pending p;
-        synchronized(this){
-            if(pending==null||!pending.matches(loader,session,index,loader.getSelectionRevision())){cancel();return null;}
-            p=pending;pending=null;consuming=p;
-        }
-        boolean ready=p.task.isDone();
-        try{return new Result(p.task.get(),ready);}
-        catch(CancellationException e){return null;}
-        catch(InterruptedException e){p.task.cancel(true);Thread.currentThread().interrupt();throw e;}
+    /** Nonblocking poll: null means still preparing. A cancelled or stale request is an error,
+     * not permission to load another track synchronously. A completed ticket is consumed once. */
+    public synchronized Loader.Selection poll(Loader loader,SpeedrunSession session,int index,long revision)throws Exception{
+        Pending p=pending;
+        if(closed||p==null||!p.matches(loader,session,index,revision)||loader.getSelectionRevision()!=revision)
+            throw new IllegalStateException("Stale speedrun transition");
+        if(!p.task.isDone())return null;
+        pending=null;
+        try{return p.task.get();}
+        catch(InterruptedException e){Thread.currentThread().interrupt();throw e;}
         catch(ExecutionException e){
             Throwable cause=e.getCause();
             if(cause instanceof Exception)throw (Exception)cause;
             if(cause instanceof Error)throw (Error)cause;
             throw new IllegalStateException(cause);
-        }finally{
-            synchronized(this){if(consuming==p)consuming=null;}
         }
     }
     public synchronized void cancel(){
         if(pending!=null){pending.task.cancel(true);worker.remove(pending.task);pending=null;}
-        if(consuming!=null){consuming.task.cancel(true);consuming=null;}
     }
     @Override public synchronized void close(){closed=true;cancel();worker.shutdownNow();}
 }
