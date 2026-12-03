@@ -126,6 +126,8 @@ jobs:
           mkdir -p /tmp/gd-tests
           javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Levels/LevelHeader.java app/src/main/java/org/happysanta/gd/Levels/MrgValidator.java app/src/main/java/org/happysanta/gd/API/{MrgDownload,MrgCatalog}.java tests/MrgValidatorTest.java tests/MrgDownloadTest.java tests/MrgCatalogTest.java
           java -cp /tmp/gd-tests MrgDownloadTest app/src/main/assets/mrg-mirror-index.tsv
+          test -s app/src/main/assets/mrg-catalog-v1.tsv
+          test -s tools/mrg-catalog-report.json
           java -cp /tmp/gd-tests MrgCatalogTest app/src/main/assets/mrg-catalog-v1.tsv
 
       - name: Build debug APK
