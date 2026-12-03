@@ -383,7 +383,7 @@
     <string name="replay_pause">Пауза</string>
     <string name="replay_speed">Скорость воспроизведения</string>
     <string name="touch_layout">Раскладка управления</string>
-    <string name="touch_layout_hint">Только в игре. Клавиатура меню остаётся классической. OK сохраняет, Отмена отменяет изменения.</string>
+    <string name="touch_layout_hint">Только в игре. Клавиатура меню остаётся классической. OK сохраняет, Отмена отменяет изменения. Физическая клавиатура: 1–9, стрелки/WASD, пробел/Enter. Геймпад: крестовина, A/B/X/Y и L1/R1. Действия зависят от выбранной классической схемы управления.</string>
     <string name="touch_alignment">Расположение по горизонтали</string>
     <string name="touch_left">Слева</string>
     <string name="touch_center">По центру</string>

@@ -15,11 +15,12 @@ public class KeyboardController implements View.OnTouchListener {
     private final GDActivity gd;
     private final LinearLayout[] btns = new LinearLayout[9];
     private final TouchKeyState state;
+    private final InputKeyMixer mixer;
     private final StringBuffer logBuffer = new StringBuffer();
 
     KeyboardController(GDActivity gd) {
         this.gd = gd;
-        state = new TouchKeyState((key, pressed) -> {
+        mixer = new InputKeyMixer((key, pressed) -> {
             LinearLayout button = btns[key];
             if (button != null) button.setPressed(pressed);
             GameView game = gd.gameView;
@@ -28,6 +29,7 @@ public class KeyboardController implements View.OnTouchListener {
                 else game.keyReleased(key + 49);
             }
         });
+        state = new TouchKeyState(mixer::touch);
     }
 
     @Override public boolean onTouch(View v, MotionEvent event) {
@@ -35,7 +37,7 @@ public class KeyboardController implements View.OnTouchListener {
         int index = event.getActionIndex();
         switch (action) {
             case MotionEvent.ACTION_DOWN:
-                releaseAll();
+                state.clear();
                 // fall through
             case MotionEvent.ACTION_POINTER_DOWN:
                 state.down(event.getPointerId(index), hit(v, event, index));
@@ -45,10 +47,10 @@ public class KeyboardController implements View.OnTouchListener {
             case MotionEvent.ACTION_POINTER_UP:
                 // Release the recorded key, not the coordinates of the up event.
                 state.up(event.getPointerId(index));
-                if (action == MotionEvent.ACTION_UP) releaseAll();
+                if (action == MotionEvent.ACTION_UP) state.clear();
                 break;
             case MotionEvent.ACTION_CANCEL:
-                releaseAll();
+                state.clear();
                 break;
             case MotionEvent.ACTION_MOVE:
                 if (!gd.isMenuShown()) {
@@ -78,7 +80,9 @@ public class KeyboardController implements View.OnTouchListener {
     }
 
     /** Must be called on the UI thread when a gesture or screen ends. */
-    public void releaseAll() { state.clear(); }
+    public void releaseAll() { state.clear(); mixer.clearHardware(); }
+    public void hardwareKey(int device, int code, int key, boolean pressed) { mixer.hardware(device, code, key, pressed); }
+    public void releaseHardwareDevice(int device) { mixer.releaseDevice(device); }
     private static void press(View v) {
         if (Settings.isVibrateOnTouchEnabled())
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY,
