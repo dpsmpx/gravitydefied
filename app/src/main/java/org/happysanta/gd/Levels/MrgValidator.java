@@ -92,6 +92,21 @@ public final class MrgValidator {
         return out.toString();
     }
     public static String sha256Hex(byte[] data){return hex(sha256().digest(data));}
+    /** Loaded pre-extension terrain is stored in 13-bit scaled raw coordinates.
+     * Match the canonical MRG fingerprint without hashing synthetic boundary extensions.
+     */
+    public static String loadedGeometryHash(int sx,int sy,int fx,int fy,int[][] points,int count){
+        if(fx<=sx||points==null||count<2||count>32767||count>points.length)return null;
+        MessageDigest d=sha256();number(d,sx);number(d,sy);number(d,fx);number(d,fy);number(d,count);
+        for(int i=0;i<count;i++){
+            if(points[i]==null||points[i].length<2)return null;
+            int x=points[i][0],y=points[i][1];
+            if((x&8191)!=0||(y&8191)!=0||x/8192<-32768||x/8192>32767||y/8192<-32768||y/8192>32767||
+                i>0&&x<=points[i-1][0])return null;
+            number(d,x/8192);number(d,y/8192);
+        }
+        return hex(d.digest());
+    }
     /** Stable geometry identity, excluding names/record encodings; includes group/track order and markers. */
     public static String geometryHash(byte[] data)throws IOException{
         Header h=parse(data);

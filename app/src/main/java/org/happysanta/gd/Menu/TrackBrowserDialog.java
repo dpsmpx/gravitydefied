@@ -123,7 +123,7 @@ final class TrackBrowserDialog {
             for(int t=0;t<names[g].length;t++){
                 String name=names[g][t]==null?"":names[g][t];
                 MrgValidator.TrackInfo metrics=info!=null&&g<info.tracks.length&&t<info.tracks[g].length?info.tracks[g][t]:null;
-                entries.add(new TrackCatalog.Entry(packId,packName,g,t,name,difficulties[g],TrackCatalog.key(packId,g,t,name),
+                entries.add(new TrackCatalog.Entry(packId,packName,g,t,name,difficulties[g],PlayerStatistics.geometryKey(packId,g,metrics==null?null:metrics.geometry),
                     g<=unlockedGroup&&t<=unlockedTracks[g]&&(active||metrics!=null),false,false,0,0,
                     metrics==null?null:metrics.geometry,metrics==null?-1:metrics.length));
             }
@@ -139,10 +139,10 @@ final class TrackBrowserDialog {
         Map<String, ?> local = store.snapshot();
         entries.clear();
         for(TrackCatalog.Entry e:indexed){
-            String stats=PlayerStatistics.trackKey(e.packId,e.group,e.track);
+            String stats=e.key==null?"unverified_empty_":e.key;
             entries.add(new TrackCatalog.Entry(e.packId,e.packName,e.group,e.track,e.name,e.difficulty,e.key,e.unlocked,
-                Boolean.TRUE.equals(local.get("favorite:"+e.key)),number(progress,stats+"finishes")>0,
-                number(local,"recent:"+e.key),number(progress,stats+"bestMillis"),e.geometry,e.length));
+                e.key!=null&&Boolean.TRUE.equals(local.get("favorite:"+e.key)),number(progress,stats+"finishes")>0,
+                e.key==null?0:number(local,"recent:"+e.key),number(progress,stats+"bestMillis"),e.geometry,e.length));
         }
     }
 
@@ -256,9 +256,16 @@ final class TrackBrowserDialog {
         AlertDialog.Builder builder = new AlertDialog.Builder(activity).setTitle(e.name)
                 .setMessage(e.packName+"\n"+e.difficulty + "\n" + s(e.unlocked ? R.string.catalog_unlocked : R.string.catalog_locked)+
                         (e.length>=0?"\n"+activity.getString(R.string.catalog_length_value,Math.round(e.length)):""))
-                .setNegativeButton(R.string.back, null)
-                .setNeutralButton(e.favorite ? R.string.catalog_remove_favorite : R.string.catalog_add_favorite,
-                        (d, w) -> { store.setFavorite(e.key, !e.favorite); rebuild(); refresh(); });
+                .setNegativeButton(R.string.back, null);
+        String legacy=TrackCatalog.key(e.packId,e.group,e.track,e.name);
+        Map<String,?> local=store.snapshot();
+        if(Boolean.TRUE.equals(local.get("favorite:"+legacy))||number(local,"recent:"+legacy)>0||
+                number(progress,PlayerStatistics.trackKey(e.packId,e.group,e.track)+"attempts")>0)
+            builder.setMessage(e.packName+"\n"+e.difficulty+"\n"+s(e.unlocked?R.string.catalog_unlocked:R.string.catalog_locked)+
+                (e.length>=0?"\n"+activity.getString(R.string.catalog_length_value,Math.round(e.length)):"")+
+                "\n"+s(R.string.catalog_legacy_history));
+        if(e.key!=null)builder.setNeutralButton(e.favorite?R.string.catalog_remove_favorite:R.string.catalog_add_favorite,
+                (d,w)->{store.setFavorite(e.key,!e.favorite);rebuild();refresh();});
         if (e.unlocked) builder.setPositiveButton(R.string.catalog_select, (d, w) -> select(e));
         builder.show();
     }

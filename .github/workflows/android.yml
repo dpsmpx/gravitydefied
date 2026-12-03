@@ -169,6 +169,12 @@ jobs:
           javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Levels/PerspectiveProjection.java app/src/main/java/org/happysanta/gd/Game/SlowFrameProbe.java tests/PerspectiveProjectionTest.java
           java -cp /tmp/gd-tests PerspectiveProjectionTest
 
+      - name: Test content-bound track history
+        run: |
+          mkdir -p /tmp/gd-tests
+          javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Levels/{LevelHeader,MrgValidator}.java app/src/main/java/org/happysanta/gd/Game/TrackHistoryKey.java tests/{MrgValidatorTest,TrackHistoryKeyTest}.java
+          java -cp /tmp/gd-tests TrackHistoryKeyTest
+
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
 

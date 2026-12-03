@@ -510,4 +510,9 @@
     <string name="catalog_skipped_packs">Skipped packs: %1$d</string>
     <string name="catalog_index_limit">Index limit reached</string>
     <string name="catalog_switch_pack_notice">Switch to this pack and select the track? The game will restart. Existing progress is preserved.</string>
+    <string name="stats_unique_lower_bound">Distinct completed tracks (at least)</string>
+    <string name="stats_legacy_unique">Historical positional completions</string>
+    <string name="stats_geometry_unique">Content-bound completions</string>
+    <string name="stats_legacy_warning">Historical data for this slot (geometry not verified). Not included above.</string>
+    <string name="catalog_legacy_history">Historical favorite or activity exists at this old position. It is not automatically attributed to this geometry.</string>
 </resources>

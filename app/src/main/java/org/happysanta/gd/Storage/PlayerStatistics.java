@@ -22,6 +22,10 @@ public final class PlayerStatistics {
         return "track_" + packId + "_" + group + "_" + track + "_";
     }
 
+    public static String geometryKey(long packId,int group,String geometry){
+        return org.happysanta.gd.Game.TrackHistoryKey.of(packId,group,geometry);
+    }
+
     public synchronized void startAttempt(String trackKey) {
         SharedPreferences.Editor editor = preferences.edit().putLong("attempts", get("attempts") + 1L);
         if (trackKey != null) editor.putLong(trackKey + "attempts", get(trackKey + "attempts") + 1L);
@@ -40,7 +44,7 @@ public final class PlayerStatistics {
             add(editor, trackKey + key, 1);
             add(editor, trackKey + "raceMillis", elapsed);
             if (outcome == Outcome.FINISH && get(trackKey + "finishes") == 0)
-                add(editor, "uniqueTracks", 1);
+                add(editor, trackKey.startsWith("geom2_")?"geometryUniqueTracks":"uniqueTracks", 1);
         }
         if (outcome == Outcome.FINISH) {
             minPositive(editor, "bestMillis", elapsed);
@@ -76,9 +80,10 @@ public final class PlayerStatistics {
     public synchronized java.util.Map<String, ?> catalogSnapshot() { return preferences.getAll(); }
 
     public synchronized Snapshot snapshot() { return new Snapshot(this, ""); }
-    public synchronized Snapshot snapshot(String trackKey) { return new Snapshot(this, trackKey); }
+    public synchronized Snapshot snapshot(String trackKey) { return new Snapshot(this, trackKey==null?"unverified_empty_":trackKey); }
 
     public static final class Snapshot {
+        public final long legacyUniqueTracks, geometryUniqueTracks;
         public final long attempts, crashes, finishes, abandoned, raceMillis, bestMillis,
                 uniqueTracks, difficultFinishes, distanceMilli, maxSpeedMilli, longestJumpMilli,
                 airMillis, wheelieMillis, jumps, wheelies, flips, frontLandings, rearLandings;
@@ -87,7 +92,9 @@ public final class PlayerStatistics {
             attempts = stats.get(prefix + "attempts"); crashes = stats.get(prefix + "crashes");
             finishes = stats.get(prefix + "finishes"); abandoned = stats.get(prefix + "abandoned");
             raceMillis = stats.get(prefix + "raceMillis"); bestMillis = stats.get(prefix + "bestMillis");
-            uniqueTracks = stats.get(prefix + "uniqueTracks"); difficultFinishes = stats.get(prefix + "difficultFinishes");
+            legacyUniqueTracks=stats.get(prefix+"uniqueTracks");geometryUniqueTracks=stats.get(prefix+"geometryUniqueTracks");
+            uniqueTracks=org.happysanta.gd.Game.TrackHistoryKey.uniqueLowerBound(legacyUniqueTracks,geometryUniqueTracks);
+            difficultFinishes = stats.get(prefix + "difficultFinishes");
             distanceMilli = stats.get(prefix + "distanceMilli"); maxSpeedMilli = stats.get(prefix + "maxSpeedMilli");
             longestJumpMilli = stats.get(prefix + "longestJumpMilli"); airMillis = stats.get(prefix + "airMillis");
             wheelieMillis = stats.get(prefix + "wheelieMillis"); jumps = stats.get(prefix + "jumps");

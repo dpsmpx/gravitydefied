@@ -1907,7 +1907,9 @@ public class Menu
 		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_race_time) + ": " + formatStatisticsTime(stats.raceMillis)));
 		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_best_time) + ": " +
 				(stats.bestMillis > 0 ? formatStatisticsTime(stats.bestMillis) : "—")));
-		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_unique_tracks) + ": " + stats.uniqueTracks));
+		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_unique_lower_bound) + ": " + stats.uniqueTracks));
+		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_legacy_unique) + ": " + stats.legacyUniqueTracks));
+		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_geometry_unique) + ": " + stats.geometryUniqueTracks));
 		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_distance) + ": " + formatUnits(stats.distanceMilli)));
 		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_speed) + ": " + formatUnits(stats.maxSpeedMilli)));
 		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_longest_jump) + ": " + formatUnits(stats.longestJumpMilli)));
@@ -1962,6 +1964,16 @@ public class Menu
 		trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_race_time) + ": " + formatStatisticsTime(stats.raceMillis)));
 		trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_best_time) + ": " +
 				(stats.bestMillis > 0 ? formatStatisticsTime(stats.bestMillis) : "—")));
+		PlayerStatistics.Snapshot legacy=getGDActivity().getLegacySelectedTrackStatistics();
+		if(legacy.attempts>0||legacy.finishes>0||legacy.crashes>0||legacy.abandoned>0){
+			trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_legacy_warning)));
+			trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_attempts)+": "+legacy.attempts));
+			trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_crashes)+": "+legacy.crashes));
+			trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_finishes)+": "+legacy.finishes));
+			trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_abandoned)+": "+legacy.abandoned));
+			trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_race_time)+": "+formatStatisticsTime(legacy.raceMillis)));
+			trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_best_time)+": "+(legacy.bestMillis>0?formatStatisticsTime(legacy.bestMillis):"—")));
+		}
 		trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_telemetry_note)));
 		trackStatisticsMenu.addItem(createAction(ActionMenuElement.BACK));
 	}
