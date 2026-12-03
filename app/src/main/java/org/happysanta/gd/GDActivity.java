@@ -1039,6 +1039,7 @@ public class GDActivity extends Activity implements Runnable {
 			// logDebug("onResume(): wasPaused && wasResumed");
 			// start();
 			m_cZ = false;
+			if(menu!=null)menu.wakeLoop();
 			wasPaused = false;
 
 			// Menu.HelmetRotation.start();
@@ -1113,6 +1114,7 @@ public class GDActivity extends Activity implements Runnable {
 
 		wasPaused = true;
 		m_cZ = true;
+		if(menu!=null)menu.wakeLoop();
 		Helpers.logDebug("inited : " + inited);
 		if (!menuShown && inited)
 			gameToMenu();
@@ -1302,6 +1304,7 @@ public class GDActivity extends Activity implements Runnable {
 
 		wasDestroyed = true;
 		alive = false;
+		if(menu!=null)menu.wakeLoop();
 		ghostGeneration.incrementAndGet();libraryGeneration.incrementAndGet();
 		ReplayStore.cancelReads(ghostReadOwner);
 		ReplayStore.cancelReads(libraryReadOwner);
@@ -1699,6 +1702,7 @@ public class GDActivity extends Activity implements Runnable {
 
 		gameView.removeMenuCommand();
 		menuShown = true;
+		if(menu!=null)menu.wakeLoop();
 		// menu.helmetRotationStart();
 		// Menu.HelmetRotation.start();
 		if (menu != null)
@@ -1737,6 +1741,7 @@ public class GDActivity extends Activity implements Runnable {
 		SpeedrunSession session = speedrun;
 		if (session != null) session.resume(speedrunNow());
 		menuShown = false;
+		if(menu!=null)menu.wakeLoop();
 		// menu.helmetRotationStop();
 		// Menu.HelmetRotation.stop();
 		if (gameView != null) gameView.addMenuCommand();
