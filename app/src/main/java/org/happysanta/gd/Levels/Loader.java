@@ -29,7 +29,7 @@ public class Loader {
 	// public static final int m_ifI = 1;
 
 	public File levelsFile;
-	public Level levels;
+	public volatile Level levels;
 	public int m_nullI;
 	public int m_fI;
 	public String names[][];
@@ -40,8 +40,8 @@ public class Loader {
 	public int m_dI;
 	public int m_distanceI;
 
-	private boolean perspectiveEnabled = true;
-	private boolean shadowsEnabled = true;
+	private volatile boolean perspectiveEnabled = true;
+	private volatile boolean shadowsEnabled = true;
 	private int pointers[][] = new int[4][];
 	private int m_eaI = 0;
 	private int m_faI = 0;

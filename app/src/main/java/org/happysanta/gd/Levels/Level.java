@@ -78,7 +78,10 @@ public class Level {
 
 	/** Rendering-only footprint from the same pose used for the bike. */
 	public void drawPerspectiveShadow(GameView view,int left,int right,int height,int eyeX,int eyeY){
-		if(points==null||pointsCount<2||!getLevelLoader().isShadowsEnabled())return;
+		drawPerspectiveShadow(view,left,right,height,eyeX,eyeY,getLevelLoader().isShadowsEnabled());
+	}
+	public void drawPerspectiveShadow(GameView view,int left,int right,int height,int eyeX,int eyeY,boolean shadows){
+		if(points==null||pointsCount<2||!shadows)return;
 		int from=Math.max(Math.min(left,right),points[0][0]);
 		int to=Math.min(Math.max(left,right),points[pointsCount-1][0]);
 		if(from>=to)return;
