@@ -515,4 +515,10 @@
     <string name="stats_geometry_unique">Content-bound completions</string>
     <string name="stats_legacy_warning">Historical data for this slot (geometry not verified). Not included above.</string>
     <string name="catalog_legacy_history">Historical favorite or activity exists at this old position. It is not automatically attributed to this geometry.</string>
+    <string name="stats_modes">Training and speedrun statistics</string>
+    <string name="stats_modes_note">Separate practice and speedrun counters. Arcade and editor tests are excluded. Time is counted at completed or abandoned attempts/sessions.</string>
+    <string name="stats_checkpoints">Checkpoints saved</string>
+    <string name="stats_checkpoint_restores">Checkpoint restores</string>
+    <string name="stats_speedrun_sessions">Speedrun sessions</string>
+    <string name="stats_speedrun_tracks">Tracks completed in speedruns</string>
 </resources>
