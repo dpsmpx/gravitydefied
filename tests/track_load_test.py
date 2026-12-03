@@ -34,8 +34,8 @@ assert request.index("if(!loader.commitSelection(prepared))return;")<request.ind
 assert request.count("validTrackStart(")==3
 assert "gd.runOnUiThread(" in request
 assert "trackStartGeneration.incrementAndGet();" in menu
-assert "public void back() {\n\t\tcancelTrackStart();" in menu
-assert "public void handleAction(MenuElement item) {\n\t\tcancelTrackStart();" in menu
+assert "public void back() {\n\t\tif(isPackSwitchInFlight())return;\n\t\tcancelTrackStart();" in menu
+assert "public void handleAction(MenuElement item) {\n\t\tif(isPackSwitchInFlight())return;\n\t\tcancelTrackStart();" in menu
 activity=(root/"GDActivity.java").read_text()
 assert "menu.cancelTrackStart();menu.wakeLoop();" in activity
 identity=activity.split("private ReplayIdentity currentReplayIdentity()",1)[1].split("private void loadBestReplay()",1)[0]
