@@ -534,7 +534,13 @@
     <string name="speedrun_restart_confirm">Начать новую сессию в этой категории? Незавершённый прогресс текущей сессии будет сброшен.</string>
     <string name="speedrun_crash_failed">Заезд без падений завершён при первом падении.</string>
     <string name="speedrun_split_delta">Разница с предыдущим лучшим временем</string>
-    <string name="speedrun_splits_limited">Показаны первые %1$d из %2$d сплитов.</string>
+    <string name="speedrun_splits">Просмотр сплитов</string>
+    <string name="speedrun_splits_previous">Назад</string>
+    <string name="speedrun_splits_next">Далее</string>
+    <string name="speedrun_splits_empty">Нет пройденных трасс.</string>
+    <string name="speedrun_splits_page">Сплиты — %1$d/%2$d</string>
+    <string name="speedrun_split_row">№%1$d · Группа %2$d / Трасса %3$d</string>
+    <string name="speedrun_cumulative">Всего</string>
     <string name="achievement_streak3">Три финиша подряд</string>
     <string name="achievement_streak10">Десять финишей подряд</string>
     <string name="achievement_finishes250">250 финишей</string>
