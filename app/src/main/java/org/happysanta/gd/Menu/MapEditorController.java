@@ -546,11 +546,11 @@ public class MapEditorController {
     }
 
     private void openMods() {
-        getGameMenu().setCurrentMenu(getGameMenu().managerDownloadScreen, false);
+        getGameMenu().openModCatalog();
     }
 
     private void openModsFromLibrary() {
-        getGameMenu().setCurrentMenu(getGameMenu().managerDownloadScreen, false);
+        getGameMenu().openModCatalog();
     }
 
     private void importMrg() {

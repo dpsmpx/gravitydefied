@@ -1,0 +1,129 @@
+{
+  "version": 1,
+  "mirror_commit": "a11ab72e4e83fcd97031145a4bcb4a8985af9e24",
+  "probes": {
+    "GDTR": [
+      {
+        "url": "https://gdtr.net/mrg/1.mrg",
+        "ok": true,
+        "bytes": 5123,
+        "sha256": "d8eb402f0bcfc4c09610104c300bd72a8c3b685d372d9328d0734807cae8e0cd",
+        "geometry": "e8d7fa6381c834439225408c06b55579a7c6b82cbd9956356729599fee83a05d"
+      },
+      {
+        "url": "https://gdtr.net/mrg/2.mrg",
+        "ok": false,
+        "error": "truncated"
+      },
+      {
+        "url": "https://gdtr.net/mrg/78.mrg",
+        "ok": false,
+        "error": "truncated"
+      }
+    ],
+    "Wheelie": [
+      {
+        "url": "https://raw.githubusercontent.com/MihailPreis/Wheelie/a11ab72e4e83fcd97031145a4bcb4a8985af9e24/mods-src/packs/1.mrg",
+        "ok": true,
+        "bytes": 5123,
+        "sha256": "d8eb402f0bcfc4c09610104c300bd72a8c3b685d372d9328d0734807cae8e0cd",
+        "geometry": "e8d7fa6381c834439225408c06b55579a7c6b82cbd9956356729599fee83a05d"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/MihailPreis/Wheelie/a11ab72e4e83fcd97031145a4bcb4a8985af9e24/mods-src/packs/2.mrg",
+        "ok": false,
+        "error": "truncated"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/MihailPreis/Wheelie/a11ab72e4e83fcd97031145a4bcb4a8985af9e24/mods-src/packs/78.mrg",
+        "ok": false,
+        "error": "truncated"
+      }
+    ],
+    "GDmod": [
+      {
+        "url": "https://gdmod.ru/?get=levels.mrg&id=1153",
+        "ok": true,
+        "bytes": 4524,
+        "sha256": "e56b2d8974b9503eb23b02ba854f9bb961726701d82ceae299c0f09ae637241d",
+        "geometry": "aa043b9efe6b473e079d08d5cb8223548213e9d4b03249d5b1750d615523895e"
+      },
+      {
+        "url": "https://gdmod.ru/?get=levels.mrg&id=1152",
+        "ok": true,
+        "bytes": 4001,
+        "sha256": "60991a07c5d10748ed24d115a2b972bdbc74006066028572cd66b3734b2ce734",
+        "geometry": "67bd1d7239d956f01eaa01158ad1aaa052978dfde3f1e17bbdb299a6ff22d69f"
+      },
+      {
+        "url": "https://gdmod.ru/?get=levels.mrg&id=1151",
+        "ok": true,
+        "bytes": 1820,
+        "sha256": "4a37036a03c20b7eaa17b1577a44f5549472466ec39f7d5646d3ec6de7a3848d",
+        "geometry": "b93b8fd47f248b24211e4a18278abd5658853e5d60e852b208bc3c65f08cac89"
+      }
+    ]
+  },
+  "discovery": {
+    "GDTR": {
+      "live_ids": 996,
+      "reported": 996,
+      "listing_errors": [],
+      "known_union": 996
+    },
+    "GDmod": {
+      "pages": 53,
+      "reported": 1049,
+      "unique_ids": 1045
+    }
+  },
+  "sources": {
+    "GDTR": {
+      "candidates": 996,
+      "validated": 793,
+      "rejected": 203,
+      "reasons": {
+        "truncated": 153,
+        "coordinate": 12,
+        "marker order": 4,
+        "track name": 23,
+        "point count": 7,
+        "track count": 1,
+        "header overlap": 3
+      }
+    },
+    "Wheelie": {
+      "candidates": 996,
+      "validated": 793,
+      "rejected": 203,
+      "reasons": {
+        "truncated": 153,
+        "coordinate": 12,
+        "marker order": 4,
+        "track name": 23,
+        "point count": 7,
+        "track count": 1,
+        "header overlap": 3
+      }
+    },
+    "GDmod": {
+      "candidates": 1045,
+      "validated": 840,
+      "rejected": 205,
+      "reasons": {
+        "truncated": 155,
+        "coordinate": 12,
+        "marker order": 4,
+        "track name": 22,
+        "point count": 8,
+        "track count": 1,
+        "header overlap": 3
+      }
+    }
+  },
+  "verified_source_files": 2426,
+  "unique_binary_files": 850,
+  "unique_packs": 850,
+  "deduplicated_rows": 1576,
+  "cross_source_packs": 760
+}

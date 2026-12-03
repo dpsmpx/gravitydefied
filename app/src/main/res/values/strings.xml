@@ -472,4 +472,11 @@
     <string name="mrg_mirror_retry">Try verified mirror</string>
     <string name="mrg_manual_source">Browse GDmod archive</string>
     <string name="mrg_manual_hint">Download an MRG file from the archive and import it in Mods.</string>
+    <string name="mrg_catalog_loading">Loading verified catalog</string>
+    <string name="mrg_catalog_unavailable">The verified catalog index is not available in this build. You can open the original online catalog.</string>
+    <string name="mrg_catalog_legacy">Original catalog</string>
+    <string name="mrg_catalog_search">Search packages by name</string>
+    <string name="mrg_catalog_all">All sources</string>
+    <string name="mrg_catalog_count">%1$d of %2$d unique packages</string>
+    <string name="mrg_catalog_duplicate_installed">An identical track pack is already installed. Existing progress was preserved.</string>
 </resources>
