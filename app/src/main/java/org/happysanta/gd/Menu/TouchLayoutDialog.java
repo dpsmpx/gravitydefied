@@ -15,9 +15,10 @@ import org.happysanta.gd.TouchLayoutProfile;
 public final class TouchLayoutDialog {
     private final GDActivity activity;
     private TouchLayoutProfile draft;
-    private SeekBar size, opacity, width;
+    private SeekBar size, opacity, width, spacing, lift;
+    private final CheckBox[] visible = new CheckBox[9];
     private Spinner alignment;
-    private TextView sizeLabel, opacityLabel, widthLabel;
+    private TextView sizeLabel, opacityLabel, widthLabel, spacingLabel, liftLabel;
     private Preview preview;
     private boolean binding;
     public TouchLayoutDialog(GDActivity activity) {
@@ -40,6 +41,10 @@ public final class TouchLayoutDialog {
         opacity = slider(body, 80);
         widthLabel = label(body);
         width = slider(body, 35);
+        spacingLabel = label(body);
+        spacing = slider(body, 12);
+        liftLabel = label(body);
+        lift = slider(body, 96);
         TextView positionLabel = label(body);
         positionLabel.setText(R.string.touch_alignment);
         alignment = new Spinner(activity);
@@ -53,6 +58,21 @@ public final class TouchLayoutDialog {
             @Override public void onItemSelected(AdapterView<?> parent, View v, int position, long id) { updateDraft(); }
             @Override public void onNothingSelected(AdapterView<?> parent) {}
         });
+        TextView visibilityHint = label(body);
+        visibilityHint.setText(R.string.touch_visibility_hint);
+        for (int i = 0; i < 3; i++) {
+            LinearLayout row = new LinearLayout(activity);
+            for (int j = 0; j < 3; j++) {
+                int key = i * 3 + j;
+                CheckBox box = new CheckBox(activity);
+                box.setText(String.valueOf(key + 1));
+                box.setContentDescription(activity.getString(R.string.touch_key_visible, key + 1));
+                visible[key] = box;
+                row.addView(box, new LinearLayout.LayoutParams(0, -2, 1));
+                box.setOnCheckedChangeListener((button, checked) -> updateDraft());
+            }
+            body.addView(row);
+        }
         preset(body, R.string.touch_classic, TouchLayoutProfile.CLASSIC);
         preset(body, R.string.touch_compact, TouchLayoutProfile.COMPACT);
         preset(body, R.string.touch_left_handed, TouchLayoutProfile.LEFT_HANDED);
@@ -95,20 +115,27 @@ public final class TouchLayoutDialog {
         size.setProgress(draft.size - 60);
         opacity.setProgress(draft.opacity - 20);
         width.setProgress(draft.width - 65);
+        spacing.setProgress(draft.spacing);
+        lift.setProgress(draft.lift);
         alignment.setSelection(draft.alignment);
+        for (int i = 0; i < 9; i++) visible[i].setChecked(draft.visible(i));
         binding = false;
         refresh();
     }
     private void updateDraft() {
-        if (binding || alignment == null || width == null || preview == null) return;
+        if (binding || alignment == null || visible[8] == null || preview == null) return;
+        int mask = 0;
+        for (int i = 0; i < 9; i++) if (visible[i].isChecked()) mask |= 1 << i;
         draft = new TouchLayoutProfile(60 + size.getProgress(), 20 + opacity.getProgress(),
-                65 + width.getProgress(), alignment.getSelectedItemPosition());
+                65 + width.getProgress(), alignment.getSelectedItemPosition(), spacing.getProgress(), lift.getProgress(), mask);
         refresh();
     }
     private void refresh() {
         sizeLabel.setText(activity.getString(R.string.touch_size, draft.size));
         opacityLabel.setText(activity.getString(R.string.touch_opacity, draft.opacity));
         widthLabel.setText(activity.getString(R.string.touch_width, draft.width));
+        spacingLabel.setText(activity.getString(R.string.touch_spacing, draft.spacing));
+        liftLabel.setText(activity.getString(R.string.touch_lift, draft.lift));
         preview.invalidate();
     }
     private final class Preview extends View {
@@ -124,16 +151,27 @@ public final class TouchLayoutDialog {
             float x = draft.alignment == TouchLayoutProfile.LEFT ? 0 :
                     draft.alignment == TouchLayoutProfile.RIGHT ? getWidth() - w : (getWidth() - w) / 2f;
             float h = getHeight() * .65f * draft.size / 100f;
-            float y = getHeight() - h;
-            float gap = Helpers.getDp(3);
+            float y = Math.max(0, getHeight() - h - getHeight() * .18f * draft.lift / 96f);
+            float gap = Math.min(h / 12f, Helpers.getDp(draft.spacing) / 2f);
             int alpha = Math.round(draft.alpha() * 255);
             for (int i = 0; i < 9; i++) {
                 float l = x + w * (i % 3) / 3f, t = y + h * (i / 3) / 3f;
-                paint.setColor(0xfffafafa);
-                paint.setAlpha(alpha);
-                canvas.drawRect(l + gap, t + gap, l + w / 3f - gap, t + h / 3f - gap, paint);
-                paint.setColor(0xff202020);
-                paint.setAlpha(alpha);
+                if (draft.visible(i)) {
+                    paint.setStyle(Paint.Style.FILL);
+                    paint.setColor(0xfffafafa);
+                    paint.setAlpha(alpha);
+                    canvas.drawRect(l + gap, t + gap, l + w / 3f - gap, t + h / 3f - gap, paint);
+                    paint.setColor(0xff202020);
+                    paint.setAlpha(alpha);
+                } else {
+                    // Show invisible hit zones as outlines in the editor only.
+                    paint.setStyle(Paint.Style.STROKE);
+                    paint.setColor(0xff78909c);
+                    paint.setStrokeWidth(Helpers.getDp(1));
+                    canvas.drawRect(l + gap, t + gap, l + w / 3f - gap, t + h / 3f - gap, paint);
+                    paint.setStyle(Paint.Style.FILL);
+                    paint.setColor(0xff78909c);
+                }
                 paint.setTextSize(Helpers.getDp(14));
                 paint.setTextAlign(Paint.Align.CENTER);
                 canvas.drawText(String.valueOf(i + 1), l + w / 6f, t + h / 6f - (paint.ascent() + paint.descent()) / 2f, paint);
