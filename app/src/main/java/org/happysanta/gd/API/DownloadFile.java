@@ -12,6 +12,8 @@ public class DownloadFile {
     private final FileOutputStream output;
     private final MrgDownload.Expected mirror;
     private AsyncDownloadTask task;
+    private java.util.function.BooleanSupplier ownerCancelled=()->false;
+    public void setOwnerCancelled(java.util.function.BooleanSupplier cancelled){ownerCancelled=java.util.Objects.requireNonNull(cancelled);}
     public DownloadFile(String url,FileOutputStream output){this(url,output,(MrgDownload.Expected)null);}
     public DownloadFile(String url,FileOutputStream output,DownloadHandler handler){this(url,output);this.handler=handler;}
     public DownloadFile(String url,FileOutputStream output,MrgDownload.Expected mirror){
@@ -24,8 +26,8 @@ public class DownloadFile {
         @Override protected Throwable doInBackground(Void... params){
             try(FileOutputStream file=output){
                 byte[] bytes=MrgDownload.fetch(urlString,mirror,url->(HttpURLConnection)url.openConnection(),
-                        percent->publishProgress(percent),this::isCancelled);
-                if(isCancelled())throw new InterruptedIOException("Cancelled");
+                        percent->publishProgress(percent),()->isCancelled()||ownerCancelled.getAsBoolean());
+                if(isCancelled()||ownerCancelled.getAsBoolean())throw new InterruptedIOException("Cancelled");
                 file.write(bytes);file.flush();return null;
             }catch(Exception e){return e;}
         }

@@ -123,8 +123,9 @@ public class Helpers {
 		Log.d("AGDTR<" + Thread.currentThread().getName() + ">", s.toString());
 	}
 
-	public static boolean isOnline() {
-		ConnectivityManager cm = (ConnectivityManager) getGDActivity().getSystemService(Context.CONNECTIVITY_SERVICE);
+	public static boolean isOnline() {return isOnline(getGDActivity());}
+	public static boolean isOnline(Context context) {
+		ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
 		if (cm == null) {
 			return false;
 		}

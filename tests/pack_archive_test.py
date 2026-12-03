@@ -177,4 +177,25 @@ db.commit()
 assert db.execute("SELECT COUNT(*) FROM levels").fetchone()==(3,)
 assert db.execute("SELECT COUNT(*) FROM highscores").fetchone()==(0,)
 assert db.execute("SELECT unlocked_easy FROM levels WHERE _id=2").fetchone()==(0,)
-print("Pack archive SQL, hot pack switch and full reset contracts PASS")
+assert "new LevelsManager(this)" in activity
+assert "public boolean ownsLiveUi(){return shared==this&&alive&&!destroyRequested.get()" in activity
+owned=manager.split("private static final String LEVELS_DIRECTORY_NAME",1)[0]
+assert "getGDActivity()" not in owned and "getGameMenu()" not in owned
+assert "storageContext=owner.getApplicationContext()" in owned
+assert "new LevelsDataSource(storageContext)" in owned
+assert "storageContext.getContentResolver().openInputStream(uri)" in owned
+assert "private boolean ownerLive(){return !closed&&owner.ownsLiveUi()&&owner.levelsManager==this;}" in owned
+assert "if(deleteSource)file.delete();" in owned
+legacy=owned.split("private void downloadLevelFrom(",1)[1].split("private void showDownloadFallback(",1)[0]
+assert "if(!ownerLive()){outputFile.delete();return;}" in legacy
+assert "downloadFile.setOwnerCancelled(()->!ownerLive());" in legacy
+assert "installFileAsync(outputFile," in legacy and "},true);" in legacy
+verified=owned.split("public void downloadVerifiedCatalog(",1)[1].split("public void downloadLevel(",1)[0]
+assert "()->cancelled.get()||!ownerLive()" in verified and "finally{if(temp!=null)temp.delete();}" in verified
+download_file=(root.parent/"API/DownloadFile.java").read_text()
+assert "()->isCancelled()||ownerCancelled.getAsBoolean()" in download_file
+assert "if(isCancelled()||ownerCancelled.getAsBoolean())" in download_file
+export=activity.split("private void handleMrgExport(",1)[1].split("protected void onActivityResult(",1)[0]
+assert "final LevelsManager manager=levelsManager;" in export and "manager.openPackBytes(id)" in export
+assert "if(!ownsLiveUi())" in export and "finally{removeDraftSnapshot(token);}" in export
+print("Pack archive, activity ownership and transfer lifecycle contracts PASS")
