@@ -891,6 +891,7 @@ public class GDActivity extends Activity implements Runnable {
 	@Override
 	protected void onPause() {
 		super.onPause();
+		if (keyboardController != null) keyboardController.releaseAll();
 
 		Helpers.logDebug("@@@ [GDActivity " + hashCode() + "] onPause()");
 
@@ -1170,6 +1171,7 @@ public class GDActivity extends Activity implements Runnable {
 			@Override
 			public void run() {
 				keyboardLayout.setVisibility(android.view.View.GONE);
+				if (keyboardController != null) keyboardLayout.post(keyboardController::releaseAll);
 
 				LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) scrollView.getLayoutParams();
 				params.setMargins(0, 0, 0, 0);
@@ -1409,6 +1411,7 @@ public class GDActivity extends Activity implements Runnable {
 		runOnUiThread(new Runnable() {
 			@Override
 			public void run() {
+				if (keyboardController != null) keyboardLayout.post(keyboardController::releaseAll);
 				menuBtn.setVisibility(android.view.View.GONE);
 				menuTitleTextView.setVisibility(android.view.View.VISIBLE);
 				scrollView.setVisibility(android.view.View.VISIBLE);
@@ -1444,6 +1447,7 @@ public class GDActivity extends Activity implements Runnable {
 		runOnUiThread(new Runnable() {
 			@Override
 			public void run() {
+				if (keyboardController != null) keyboardLayout.post(keyboardController::releaseAll);
 				menuBtn.setVisibility(android.view.View.VISIBLE);
 				menuTitleTextView.setVisibility(android.view.View.GONE);
 				scrollView.setVisibility(android.view.View.GONE);

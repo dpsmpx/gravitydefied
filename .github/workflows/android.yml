@@ -67,6 +67,12 @@ jobs:
           javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Game/ReplayPlayback.java tests/ReplayPlaybackTest.java
           java -cp /tmp/gd-tests ReplayPlaybackTest
 
+      - name: Test touch key ownership
+        run: |
+          mkdir -p /tmp/gd-tests
+          javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/TouchKeyState.java tests/TouchKeyStateTest.java
+          java -cp /tmp/gd-tests TouchKeyStateTest
+
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
 
