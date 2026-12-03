@@ -531,4 +531,16 @@
     <string name="speedrun_crash_failed">No-crash session failed at the first crash.</string>
     <string name="speedrun_split_delta">Cumulative difference from previous best</string>
     <string name="speedrun_splits_limited">Showing first %1$d of %2$d splits.</string>
+    <string name="achievement_streak3">Three consecutive finishes</string>
+    <string name="achievement_streak10">Ten consecutive finishes</string>
+    <string name="achievement_finishes250">250 finishes</string>
+    <string name="achievement_unique50">Explorer: 50 different tracks</string>
+    <string name="achievement_jump100">100 landed jumps</string>
+    <string name="achievement_flip25">25 landed flips</string>
+    <string name="achievement_air60">60 seconds airborne</string>
+    <string name="achievement_wheelie60">60 seconds on the rear wheel</string>
+    <string name="achievement_current_streak">Current finish streak</string>
+    <string name="achievement_best_streak">Longest finish streak</string>
+    <string name="achievement_unlocked">Achievement unlocked: %1$s</string>
+    <string name="achievement_unlocked_multiple">%1$d achievements unlocked, including %2$s</string>
 </resources>

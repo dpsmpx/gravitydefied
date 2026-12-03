@@ -3,6 +3,7 @@ package org.happysanta.gd.Storage;
 import android.content.Context;
 import android.content.SharedPreferences;
 import org.happysanta.gd.Game.RaceTelemetry;
+import org.happysanta.gd.Game.AchievementGoal;
 
 /**
  * Local-only cumulative statistics. Added 2026-12-03; extended without
@@ -26,20 +27,35 @@ public final class PlayerStatistics {
         return org.happysanta.gd.Game.TrackHistoryKey.of(packId,group,geometry);
     }
 
-    public synchronized void startAttempt(String trackKey) {
-        SharedPreferences.Editor editor = preferences.edit().putLong("attempts", get("attempts") + 1L);
-        if (trackKey != null) editor.putLong(trackKey + "attempts", get(trackKey + "attempts") + 1L);
-        editor.apply();
+    private long achievementMask(){
+        return AchievementGoal.unlocked(metric->"uniqueTracks".equals(metric)?
+            org.happysanta.gd.Game.TrackHistoryKey.uniqueLowerBound(get("uniqueTracks"),get("geometryUniqueTracks")):get(metric));
     }
 
-    public synchronized void endAttempt(Outcome outcome, long elapsedMillis, String trackKey,
+    public synchronized long startAttempt(String trackKey) {
+        long before=achievementMask();
+        SharedPreferences.Editor editor = preferences.edit().putLong("attempts", get("attempts") + 1L);
+        if (trackKey != null) editor.putLong(trackKey + "attempts", get(trackKey + "attempts") + 1L);
+        // An interrupted process must not silently preserve an uncompleted streak.
+        editor.putLong("currentStreak",AchievementGoal.startingStreak(get("currentStreak"),
+                preferences.getBoolean("streakAttemptPending",false)));
+        editor.putBoolean("streakAttemptPending",true);
+        editor.apply();
+        return AchievementGoal.newlyUnlocked(before,achievementMask());
+    }
+
+    public synchronized long endAttempt(Outcome outcome, long elapsedMillis, String trackKey,
                                          RaceTelemetry.Snapshot telemetry, boolean difficult) {
+        long before=achievementMask();
         String key = outcome == Outcome.CRASH ? "crashes" :
                 outcome == Outcome.FINISH ? "finishes" : "abandoned";
         long elapsed = Math.max(0L, elapsedMillis);
         SharedPreferences.Editor editor = preferences.edit();
         add(editor, key, 1);
         add(editor, "raceMillis", elapsed);
+        long streak=AchievementGoal.nextStreak(get("currentStreak"),outcome==Outcome.FINISH);
+        editor.putLong("currentStreak",streak).putLong("bestStreak",Math.max(get("bestStreak"),streak))
+              .putBoolean("streakAttemptPending",false);
         if (trackKey != null) {
             add(editor, trackKey + key, 1);
             add(editor, trackKey + "raceMillis", elapsed);
@@ -64,6 +80,7 @@ public final class PlayerStatistics {
             add(editor, "rearLandings", telemetry.rearLandings);
         }
         editor.apply();
+        return AchievementGoal.newlyUnlocked(before,achievementMask());
     }
 
     private long get(String key) { return preferences.getLong(key, 0L); }
@@ -82,18 +99,34 @@ public final class PlayerStatistics {
     public synchronized Snapshot snapshot() { return new Snapshot(this, ""); }
     public synchronized Snapshot snapshot(String trackKey) { return new Snapshot(this, trackKey==null?"unverified_empty_":trackKey); }
 
-    public static final class Snapshot {
-        public final long legacyUniqueTracks, geometryUniqueTracks;
+    public static final class Snapshot implements AchievementGoal.Values {
+        public final long legacyUniqueTracks, geometryUniqueTracks,currentStreak,bestStreak;
         public final long attempts, crashes, finishes, abandoned, raceMillis, bestMillis,
                 uniqueTracks, difficultFinishes, distanceMilli, maxSpeedMilli, longestJumpMilli,
                 airMillis, wheelieMillis, jumps, wheelies, flips, frontLandings, rearLandings;
 
+        @Override public long get(String metric){
+            switch(metric){
+                case "finishes":return finishes;
+                case "attempts":return attempts;
+                case "uniqueTracks":return uniqueTracks;
+                case "difficultFinishes":return difficultFinishes;
+                case "jumps":return jumps;
+                case "wheelies":return wheelies;
+                case "flips":return flips;
+                case "bestStreak":return bestStreak;
+                case "airMillis":return airMillis;
+                case "wheelieMillis":return wheelieMillis;
+                default:return 0;
+            }
+        }
         private Snapshot(PlayerStatistics stats, String prefix) {
             attempts = stats.get(prefix + "attempts"); crashes = stats.get(prefix + "crashes");
             finishes = stats.get(prefix + "finishes"); abandoned = stats.get(prefix + "abandoned");
             raceMillis = stats.get(prefix + "raceMillis"); bestMillis = stats.get(prefix + "bestMillis");
             legacyUniqueTracks=stats.get(prefix+"uniqueTracks");geometryUniqueTracks=stats.get(prefix+"geometryUniqueTracks");
             uniqueTracks=org.happysanta.gd.Game.TrackHistoryKey.uniqueLowerBound(legacyUniqueTracks,geometryUniqueTracks);
+            currentStreak=stats.get(prefix+"currentStreak");bestStreak=stats.get(prefix+"bestStreak");
             difficultFinishes = stats.get(prefix + "difficultFinishes");
             distanceMilli = stats.get(prefix + "distanceMilli"); maxSpeedMilli = stats.get(prefix + "maxSpeedMilli");
             longestJumpMilli = stats.get(prefix + "longestJumpMilli"); airMillis = stats.get(prefix + "airMillis");

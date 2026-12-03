@@ -12,6 +12,8 @@ import org.happysanta.gd.Command;
 import org.happysanta.gd.GDActivity;
 import org.happysanta.gd.Game.GameView;
 import org.happysanta.gd.Game.SpeedrunSession;
+import org.happysanta.gd.Game.AchievementGoal;
+import org.happysanta.gd.Game.AchievementLabels;
 import org.happysanta.gd.Storage.SpeedrunRecords;
 import org.happysanta.gd.Global;
 import org.happysanta.gd.LanguageManager;
@@ -2063,14 +2065,10 @@ public class Menu
 		PlayerStatistics.Snapshot s = getGDActivity().getPlayerStatistics();
 		achievementsMenu.clear();
 		achievementsMenu.addItem(new TextMenuElement(getString(R.string.achievement_note)));
-		addAchievement(R.string.achievement_first, s.finishes, 1);
-		addAchievement(R.string.achievement_finishes, s.finishes, 100);
-		addAchievement(R.string.achievement_attempts, s.attempts, 100);
-		addAchievement(R.string.achievement_unique, s.uniqueTracks, 10);
-		addAchievement(R.string.achievement_hard, s.difficultFinishes, 1);
-		addAchievement(R.string.achievement_jump, s.jumps, 10);
-		addAchievement(R.string.achievement_wheelie, s.wheelies, 10);
-		addAchievement(R.string.achievement_flip, s.flips, 1);
+		achievementsMenu.addItem(new TextMenuElement(getString(R.string.achievement_current_streak)+": "+s.currentStreak));
+		achievementsMenu.addItem(new TextMenuElement(getString(R.string.achievement_best_streak)+": "+s.bestStreak));
+		for(AchievementGoal goal:AchievementGoal.values())
+			addAchievement(AchievementLabels.label(goal),goal.displayProgress(s),goal.displayTarget());
 		achievementsMenu.addItem(createAction(ActionMenuElement.BACK));
 	}
 

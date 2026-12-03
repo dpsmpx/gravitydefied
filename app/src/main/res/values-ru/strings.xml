@@ -535,4 +535,16 @@
     <string name="speedrun_crash_failed">Заезд без падений завершён при первом падении.</string>
     <string name="speedrun_split_delta">Разница с предыдущим лучшим временем</string>
     <string name="speedrun_splits_limited">Показаны первые %1$d из %2$d сплитов.</string>
+    <string name="achievement_streak3">Три финиша подряд</string>
+    <string name="achievement_streak10">Десять финишей подряд</string>
+    <string name="achievement_finishes250">250 финишей</string>
+    <string name="achievement_unique50">Исследователь: 50 разных трасс</string>
+    <string name="achievement_jump100">100 прыжков с приземлением</string>
+    <string name="achievement_flip25">25 сальто с приземлением</string>
+    <string name="achievement_air60">60 секунд в воздухе</string>
+    <string name="achievement_wheelie60">60 секунд на заднем колесе</string>
+    <string name="achievement_current_streak">Текущая серия финишей</string>
+    <string name="achievement_best_streak">Лучшая серия финишей</string>
+    <string name="achievement_unlocked">Получено достижение: %1$s</string>
+    <string name="achievement_unlocked_multiple">Получено достижений: %1$d, включая %2$s</string>
 </resources>

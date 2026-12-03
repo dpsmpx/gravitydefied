@@ -290,7 +290,7 @@ public class GDActivity extends Activity implements Runnable {
 			statisticsDifficultTrack = levelLoader.m_nullI >= 2;
 			raceTelemetry = new RaceTelemetry();
 			activeReplayIdentity = currentReplayIdentity();
-			playerStatistics.startAttempt(statisticsTrackKey);
+			notifyAchievements(playerStatistics.startAttempt(statisticsTrackKey));
 		}
 	}
 
@@ -306,14 +306,31 @@ public class GDActivity extends Activity implements Runnable {
 			long begin=System.nanoTime();
 			long elapsed = getRaceElapsedMillis();
 			storeAttemptReplay(outcome, elapsed);
-			playerStatistics.endAttempt(outcome, elapsed, statisticsTrackKey,
-					raceTelemetry == null ? null : raceTelemetry.snapshot(), statisticsDifficultTrack);
+			notifyAchievements(playerStatistics.endAttempt(outcome, elapsed, statisticsTrackKey,
+					raceTelemetry == null ? null : raceTelemetry.snapshot(), statisticsDifficultTrack));
 			raceTelemetry = null;
 			statisticsTrackKey = null;
 			long end=System.nanoTime();
 			if(outcomeProbe.shouldReport(end,end-begin))
 				android.util.Log.w("GDPerf","outcome "+outcome+" ms="+((end-begin)/1_000_000L));
 		}
+	}
+
+	private void notifyAchievements(long newly){
+		if(newly==0)return;
+		runOnUiThread(()->{
+			if(!alive||isFinishing()||isDestroyed())return;
+			AchievementGoal first=null;int count=0;
+			for(AchievementGoal goal:AchievementGoal.values())if((newly&goal.bit())!=0){
+				if(first==null)first=goal;
+				count++;
+			}
+			if(first==null)return;
+			String name=getString(AchievementLabels.label(first));
+			String message=count==1?getString(R.string.achievement_unlocked,name):
+				getString(R.string.achievement_unlocked_multiple,count,name);
+			android.widget.Toast.makeText(this,message,android.widget.Toast.LENGTH_LONG).show();
+		});
 	}
 
 	public void abandonStatisticsAttempt() {
