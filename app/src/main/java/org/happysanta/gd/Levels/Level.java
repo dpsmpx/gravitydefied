@@ -20,7 +20,14 @@ public class Level {
 	public int points[][];
 	public String levelName;
 	private String sourceGeometry;
+	// Only set by Loader after preparing the final, post-extension geometry.
+	private volatile byte[] replayGeometry;
 	public String getSourceGeometry(){return sourceGeometry;}
+	public byte[] getReplayGeometry(){
+		byte[] value=replayGeometry;
+		return value==null?null:value.clone();
+	}
+	void setPreparedReplayGeometry(byte[] value){replayGeometry=value;}
 	private int m_aI;
 	private int m_dI;
 	private int m_eI;
@@ -44,6 +51,7 @@ public class Level {
 
 	public void clear() {
 		sourceGeometry=null;
+		replayGeometry=null;
 		startX = 0;
 		startY = 0;
 		finishX = 0xc80000;
@@ -159,6 +167,7 @@ public class Level {
 			points[pointsCount][0] = x;
 			points[pointsCount][1] = y;
 			pointsCount++;
+			replayGeometry=null;
 		}
 	}
 
