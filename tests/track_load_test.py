@@ -16,9 +16,20 @@ with tempfile.TemporaryDirectory() as tmp:
     for name,src in stubs.items():
         p=t/(name+".java");p.parent.mkdir(parents=True,exist_ok=True);p.write_text(src);sources.append(str(p))
     sources += [str(root/"Levels"/(name+".java")) for name in ("Loader","Level","Reader","LevelHeader","MrgValidator","InvalidTrackException","PerspectiveProjection")]
+    sources.append(str(root/"Storage/ReplayIdentity.java"))
     subprocess.run(["javac","-d",str(t),*sources,"tests/TrackLoadTest.java"],check=True)
     subprocess.run(["java","-cp",str(t),"TrackLoadTest"],check=True)
 menu=(root/"Menu/Menu.java").read_text()
 assert menu.count("if(!startTrack(levelSelector.getSelectedOption(), trackSelector.getSelectedOption()))return;")==2
 assert "protected boolean startTrack(" in menu
-print("Track load menu contract PASS")
+activity=(root/"GDActivity.java").read_text()
+identity=activity.split("private ReplayIdentity currentReplayIdentity()",1)[1].split("private void loadBestReplay()",1)[0]
+assert "hashGeometry(" not in identity
+assert "track.getReplayGeometry()" in identity
+assert "trackCatalogStore.markPlayedKey(statisticsTrackKey)" in activity
+assert "new TrackCatalogStore(this).markPlayed(" not in activity
+loader=(root/"Levels/Loader.java").read_text()
+prepare=loader.split("private static PreparedTrack prepare(",1)[1].split("private void publish(",1)[0]
+assert "ReplayIdentity.hashGeometry(" in prepare
+assert "l1.setPreparedReplayGeometry(prepared.replayGeometry)" in loader
+print("Track load and prepared identity contracts PASS")

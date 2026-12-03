@@ -12,7 +12,11 @@ public final class TrackCatalogStore {
     }
     public void markPlayed(long packId,int group,String geometry) {
         String key=org.happysanta.gd.Game.TrackHistoryKey.of(packId,group,geometry);
-        if(key!=null)preferences.edit().putLong("recent:"+key,System.currentTimeMillis()).apply();
+        markPlayedKey(key);
+    }
+    /** Reuse the validated content key already captured for the attempt's statistics. */
+    public void markPlayedKey(String key){
+        if(key!=null&&key.startsWith("geom2_"))preferences.edit().putLong("recent:"+key,System.currentTimeMillis()).apply();
     }
     public void setFavorite(String key, boolean favorite) {
         if(key==null||!key.startsWith("geom2_"))return;

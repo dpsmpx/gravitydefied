@@ -1,4 +1,6 @@
 import org.happysanta.gd.Levels.*;
+import org.happysanta.gd.Storage.ReplayIdentity;
+import java.util.Arrays;
 import java.io.*;
 import java.nio.file.*;
 import java.util.concurrent.*;
@@ -25,6 +27,14 @@ public class TrackLoadTest {
             }
             return super.getLevelsInputStream(name);
         }
+    }
+    static void checkDigest(Level level){
+        byte[] expected=ReplayIdentity.hashGeometry(level.startX,level.startY,level.finishX,level.finishY,
+                level.m_gotoI,level.m_forI,level.points,level.pointsCount);
+        byte[] actual=level.getReplayGeometry();
+        yes(Arrays.equals(expected,actual));
+        actual[0]^=1;
+        yes(Arrays.equals(expected,level.getReplayGeometry()));
     }
     static void lockRegression(Path file)throws Exception{
         SlowLoader l=new SlowLoader(file.toFile());
@@ -58,6 +68,7 @@ public class TrackLoadTest {
             }
             Loader l=new Loader(file.toFile());
             Level old=l.levels;yes(old!=null&&old.pointsCount==3&&l.m_nullI==0&&l.m_fI==0);
+            checkDigest(old);
             int[] state=l.captureCollisionState();int progress=l._aII(8192);
             rejected(l,2,0);rejected(l,-1,0);rejected(l,0,-1);rejected(l,3,0);
             yes(l.levels==old&&l.m_nullI==0&&l.m_fI==0&&java.util.Arrays.equals(state,l.captureCollisionState()));
@@ -67,6 +78,7 @@ public class TrackLoadTest {
             yes(l.levels==old&&java.util.Arrays.equals(state,l.captureCollisionState()));
             yes(l._doIII(1,99)==0&&l.levels!=old&&l.m_nullI==1);
             yes(l.levels.pointsCount==3&&old.pointsCount==3);
+            checkDigest(l.levels);checkDigest(old);
             lockRegression(file);
             Level selected=l.levels;
             Path missing=file.resolveSibling(file.getFileName()+".missing");
@@ -74,6 +86,17 @@ public class TrackLoadTest {
             yes(l.levels==selected&&l.m_nullI==1);
             l.setLevelsFile(file.toFile());
             yes(l.levels!=selected&&l.m_nullI==0&&l.m_fI==0);
+            checkDigest(l.levels);
+            // Republish a generated track with different markers/geometry, never reuse stale digest.
+            Level generated=new Level();
+            generated.startX=0;generated.finishX=20*8192;
+            generated.addPoint(0,0);generated.addPoint(10*8192,0);generated.addPoint(20*8192,0);
+            l.load(generated);checkDigest(generated);
+            byte[] first=generated.getReplayGeometry();
+            generated.addPoint(30*8192,0);
+            yes(generated.getReplayGeometry()==null);
+            l.load(generated);checkDigest(generated);
+            yes(!Arrays.equals(first,generated.getReplayGeometry()));
         }finally{Files.deleteIfExists(file);}
         System.out.println("TrackLoadTest PASS");
     }

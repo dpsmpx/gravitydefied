@@ -128,6 +128,7 @@ public class GDActivity extends Activity implements Runnable {
 	private final java.util.concurrent.atomic.AtomicLong ghostGeneration=new java.util.concurrent.atomic.AtomicLong(),libraryGeneration=new java.util.concurrent.atomic.AtomicLong();
 	private ReplayIdentity activeReplayIdentity;
 	private PlayerStatistics playerStatistics;
+	private TrackCatalogStore trackCatalogStore;
 	private org.happysanta.gd.Storage.ModeStatistics modeStatistics;
 	private final TrainingAttempt trainingAttempt=new TrainingAttempt();
 	private boolean statisticsAttemptActive;
@@ -288,11 +289,17 @@ public class GDActivity extends Activity implements Runnable {
 		if(trainingAttempt.begin(trainingMode,isArcadeMode(),editorTest,isSpeedrunMode()))modeStatistics.startTraining();
 		if (!trainingMode && !isSpeedrunMode() && !statisticsAttemptActive) {
 			statisticsAttemptActive = true;
-			statisticsTrackKey = PlayerStatistics.geometryKey(levelsManager.getCurrentId(),levelLoader.m_nullI,levelLoader.levels.getSourceGeometry());
-			statisticsDifficultTrack = levelLoader.m_nullI >= 2;
+			long packId=levelsManager.getCurrentId();
+			synchronized(levelLoader){
+				org.happysanta.gd.Levels.Level track=levelLoader.levels;
+				int group=levelLoader.m_nullI;
+				statisticsTrackKey=PlayerStatistics.geometryKey(packId,group,track.getSourceGeometry());
+				statisticsDifficultTrack=group>=2;
+				activeReplayIdentity=preparedReplayIdentity(track,packId,group,levelLoader.m_fI,Physics.m_hI);
+			}
 			raceTelemetry = new RaceTelemetry();
-			activeReplayIdentity = currentReplayIdentity();
 			notifyAchievements(playerStatistics.startAttempt(statisticsTrackKey));
+			if(!editorTest&&!isArcadeMode())trackCatalogStore.markPlayedKey(statisticsTrackKey);
 		}
 	}
 
@@ -357,6 +364,7 @@ public class GDActivity extends Activity implements Runnable {
 
 		shared = this;
 		playerStatistics = new PlayerStatistics(this);
+		trackCatalogStore = new TrackCatalogStore(this);
 		modeStatistics=new org.happysanta.gd.Storage.ModeStatistics(this);
 
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -910,7 +918,6 @@ public class GDActivity extends Activity implements Runnable {
 				if (k != 4 && raceClock.startIfIdle(stepTime)) {
 					if (!trainingMode && !isSpeedrunMode()) replayRecorder.start();
 					startStatisticsAttempt();
-					if (!trainingMode && !isSpeedrunMode() && !editorTest && !isArcadeMode()) new TrackCatalogStore(this).markPlayed(levelsManager.getCurrentId(),levelLoader.m_nullI,levelLoader.levels.getSourceGeometry());
 				}
 
 				if (k == 0 || k == 1 || k == 2) sampleStatistics(PHYSICS_STEP_NANOS);
@@ -1221,15 +1228,21 @@ public class GDActivity extends Activity implements Runnable {
 	}
 
     private ReplayIdentity currentReplayIdentity() {
-        if (levelLoader == null || levelLoader.levels == null || levelsManager == null) return null;
-        org.happysanta.gd.Levels.Level track = levelLoader.levels;
-        try {
-            byte[] geometry = ReplayIdentity.hashGeometry(track.startX, track.startY, track.finishX,
-                    track.finishY, track.m_gotoI, track.m_forI, track.points, track.pointsCount);
-            return new ReplayIdentity(levelsManager.getCurrentId(), levelLoader.m_nullI,
-                    levelLoader.m_fI, Physics.m_hI, geometry);
-        } catch (RuntimeException e) {
-            logDebug("Replay identity unavailable: " + e);
+        if(levelLoader==null||levelsManager==null)return null;
+        long packId=levelsManager.getCurrentId();
+        synchronized(levelLoader){
+            return preparedReplayIdentity(levelLoader.levels,packId,levelLoader.m_nullI,levelLoader.m_fI,Physics.m_hI);
+        }
+    }
+
+    private ReplayIdentity preparedReplayIdentity(org.happysanta.gd.Levels.Level track,long packId,int group,int index,int league){
+        if(track==null)return null;
+        try{
+            byte[] geometry=track.getReplayGeometry();
+            if(geometry==null)return null;
+            return new ReplayIdentity(packId,group,index,league,geometry);
+        }catch(RuntimeException e){
+            logDebug("Replay identity unavailable: "+e);
             return null;
         }
     }

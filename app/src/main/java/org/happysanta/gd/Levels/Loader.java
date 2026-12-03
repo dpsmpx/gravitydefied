@@ -4,6 +4,7 @@ import org.happysanta.gd.GDActivity;
 import org.happysanta.gd.Game.GameView;
 import org.happysanta.gd.Menu.SimpleMenuElement;
 import org.happysanta.gd.Game.Physics;
+import org.happysanta.gd.Storage.ReplayIdentity;
 
 import java.io.DataInputStream;
 import java.io.File;
@@ -374,9 +375,10 @@ public class Loader {
 		final Level level;
 		final int[][] normals;
 		final int maxX,startMarker,finishMarker;
-		PreparedTrack(Level level,int[][] normals,int maxX,int startMarker,int finishMarker){
+		final byte[] replayGeometry;
+		PreparedTrack(Level level,int[][] normals,int maxX,int startMarker,int finishMarker,byte[] replayGeometry){
 			this.level=level;this.normals=normals;this.maxX=maxX;
-			this.startMarker=startMarker;this.finishMarker=finishMarker;
+			this.startMarker=startMarker;this.finishMarker=finishMarker;this.replayGeometry=replayGeometry;
 		}
 	}
 
@@ -410,7 +412,9 @@ public class Loader {
 			if(startMarker<0)startMarker=1;
 			if(finishMarker<0)finishMarker=j-1;
 			if(startMarker>=j||finishMarker>=j)throw new IOException("Invalid track markers");
-			return new PreparedTrack(l1,normals,maxX,startMarker,finishMarker);
+			byte[] replayGeometry=ReplayIdentity.hashGeometry(l1.startX,l1.startY,l1.finishX,l1.finishY,
+				startMarker,finishMarker,l1.points,j);
+			return new PreparedTrack(l1,normals,maxX,startMarker,finishMarker,replayGeometry);
 		}catch(IOException|ArithmeticException e){throw new InvalidTrackException(e);}
 	}
 
@@ -418,6 +422,7 @@ public class Loader {
 	private void publish(PreparedTrack prepared){
 		Level l1=prepared.level;
 		l1.m_gotoI=prepared.startMarker;l1.m_forI=prepared.finishMarker;
+		l1.setPreparedReplayGeometry(prepared.replayGeometry);
 		m_saaI=prepared.normals;m_daI=m_saaI.length;m_longI=prepared.maxX;m_distanceI=0;
 		m_eaI=m_faI=m_aI=m_kI=0;
 		levels=l1;
