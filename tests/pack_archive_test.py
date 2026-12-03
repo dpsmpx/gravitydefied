@@ -76,4 +76,23 @@ assert metadata.index("setEnabled(false)")<metadata.index("doInBackground(")<met
 assert "dialog.setCancelable(false)" in metadata and "dialog.setCancelable(true)" in metadata
 assert "gd.levelsManager!=manager" in metadata and "!dialog.isShowing()" in metadata
 assert "name.setError(gd.getString(R.string.pack_metadata_failed))" in metadata
+manager=(root/"LevelsManager.java").read_text()
+switch=manager.split("public void switchPackAsync(",1)[1].split("public synchronized void selectInstalledTrack(",1)[0]
+assert switch.index("doInBackground(")<switch.index("setCurrentId(id)")<switch.index("onPostExecute(")<switch.index("gd.restartApp()")
+assert "else selectInstalledTrack(id,entry)" in switch
+assert "switchingPack=true" in switch and "switchingPack=false" in switch
+assert "true,false" in switch and "gd.levelsManager!=LevelsManager.this" in switch
+assert "if(success)gd.restartApp()" in switch
+selection=manager.split("public synchronized void selectInstalledTrack(",1)[1].split("public boolean isApiIdInstalled(",1)[0]
+assert selection.index("MrgValidator.matchesTrack(")<selection.index("dataSource.selectTrack(")<selection.index("setCurrentId(id)")
+browser=(menu/"TrackBrowserDialog.java").read_text().split("private void commitSelection(",1)[1]
+assert "if(selecting||!dialog.isShowing()" in browser
+assert "selection.select(e.packId,e,success->" in browser
+assert "if(success){dialog.dismiss();return;}" in browser
+assert "dialog.setCancelable(true)" in browser
+menu_source=(menu/"Menu.java").read_text()
+select=menu_source.split("private void selectCatalogTrack(",1)[1].split("private boolean currentTrackStats(",1)[0]
+assert "switchPackAsync(gd,packId,entry,completion)" in select
+assert "selectInstalledTrack(" not in select and "restartApp()" not in select
+assert "completion.accept(true)" in select
 print("Pack archive SQL, list rendering and asynchronous pack operations contracts PASS")

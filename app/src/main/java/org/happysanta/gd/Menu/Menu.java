@@ -2203,27 +2203,31 @@ public class Menu
 				mode == 4 ? R.string.ghost_all : mode == 3 ? R.string.ghost_imported : mode == 2 ? R.string.ghost_last : R.string.ghost_best);
 	}
 
-	private boolean selectCatalogTrack(long packId, org.happysanta.gd.Game.TrackCatalog.Entry entry) {
+	private void selectCatalogTrack(long packId, org.happysanta.gd.Game.TrackCatalog.Entry entry,
+			java.util.function.Consumer<Boolean> completion) {
 		cancelTrackStart();
-		if (currentMenu != playMenu) return false;
+		GDActivity gd=getGDActivity();
+		if (currentMenu != playMenu||!gd.alive||gd.isFinishing()||gd.isDestroyed()){
+			completion.accept(false);return;
+		}
 		if(getLevelsManager().getCurrentId()!=packId){
-			try{
-				getLevelsManager().selectInstalledTrack(packId,entry);
-				getGDActivity().restartApp();return true;
-			}catch(Exception e){return false;}
+			getLevelsManager().switchPackAsync(gd,packId,entry,completion);
+			return;
 		}
 		String[][] names = getLevelLoader().names;
 		int group = entry.group, track = entry.track;
 		if (group < 0 || group >= names.length || group >= selectedTrack.length
 				|| group > levelSelector.getUnlockedCount() || names[group] == null
 				|| track < 0 || track >= names[group].length || track > level.getUnlocked(group)
-				|| !entry.name.equals(names[group][track])) return false;
+				|| !entry.name.equals(names[group][track])){
+			completion.accept(false);return;
+		}
 		levelSelector.setSelectedOption(group);
 		trackSelector.setOptions(names[group], false);
 		trackSelector.setUnlockedCount(level.getUnlocked(group));
 		trackSelector.setSelectedOption(track);
 		selectedTrack[group] = track;
-		return true;
+		completion.accept(true);
 	}
 
 	private boolean currentTrackStats(GDActivity gd,Loader loader,long packId,long revision,long generation,int group,int track){

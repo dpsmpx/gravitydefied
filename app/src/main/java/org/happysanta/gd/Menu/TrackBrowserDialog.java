@@ -33,7 +33,8 @@ import java.util.Random;
 
 /** Virtualized list for installed packs; inspection is read-only and off the UI thread. */
 final class TrackBrowserDialog {
-    interface Selection { boolean select(long packId, TrackCatalog.Entry entry); }
+    interface Selection { void select(long packId, TrackCatalog.Entry entry, java.util.function.Consumer<Boolean> completion); }
+    private boolean selecting;
     private final GDActivity activity;
     private final long packId;
     private final String[] difficulties;
@@ -277,8 +278,20 @@ final class TrackBrowserDialog {
         }else commitSelection(e);
     }
     private void commitSelection(TrackCatalog.Entry e){
-        if (selection.select(e.packId, e)) dialog.dismiss();
-        else new AlertDialog.Builder(activity).setMessage(R.string.catalog_selection_failed)
-                .setPositiveButton(android.R.string.ok, null).show();
+        if(selecting||!dialog.isShowing()||!activity.alive||activity.isFinishing()||activity.isDestroyed())return;
+        selecting=true;
+        dialog.setCancelable(false);
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setEnabled(false);
+        selection.select(e.packId,e,success->{
+            selecting=false;
+            if(!activity.alive||activity.isFinishing()||activity.isDestroyed()||!dialog.isShowing())return;
+            if(success){dialog.dismiss();return;}
+            dialog.setCancelable(true);
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(true);
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setEnabled(true);
+            new AlertDialog.Builder(activity).setMessage(R.string.catalog_selection_failed)
+                .setPositiveButton(android.R.string.ok,null).show();
+        });
     }
 }

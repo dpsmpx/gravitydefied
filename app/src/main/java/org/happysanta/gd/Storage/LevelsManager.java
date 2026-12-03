@@ -398,20 +398,44 @@ public class LevelsManager {
 		}.execute(file, name, author, apiId);
 	}
 
+	/** A confirmed switch changes the persisted selection, not the live loader.
+	 * The old Activity saves its own pack before the replacement Activity loads the new one. */
+	private boolean switchingPack;
 	public void load(Level level) throws RuntimeException {
-		/*File file = getMrgFileById(level.getId());
-		if (!mrgIsAvailable(level.getId())) {
-			throw new RuntimeException("Unable to load levels \"" +level.getName() + "\"");
-		}*/
+		GDActivity gd=getGDActivity();
+		long id=level.getId();
+		gd.runOnUiThread(()->switchPackAsync(gd,id,null,success->{
+			if(!success)showAlert(getString(R.string.error),getString(R.string.catalog_selection_failed),null);
+		}));
+	}
 
-		// Loader loader = getLevelLoader();
-		// Menu menu = getGameMenu();
-
-		// loader.setLevelsFile(file);
-		// menu.reloadLevels();
-
-		setCurrentId(level.getId());
-		getGDActivity().restartApp();
+	/** Called on UI. A confirmed switch cannot be submitted twice while storage is busy. */
+	public void switchPackAsync(GDActivity gd,long id,org.happysanta.gd.Game.TrackCatalog.Entry entry,
+			java.util.function.Consumer<Boolean> completion){
+		if(!gd.alive||gd.isFinishing()||gd.isDestroyed()||gd.levelsManager!=this||switchingPack){
+			completion.accept(false);return;
+		}
+		switchingPack=true;
+		final ProgressDialog progress=ProgressDialog.show(gd,getString(R.string.mods),
+			getString(R.string.please_wait),true,false);
+		new AsyncTask<Void,Void,Boolean>(){
+			@Override protected Boolean doInBackground(Void... unused){
+				try{
+					if(!gd.alive||gd.levelsManager!=LevelsManager.this)return false;
+					if(entry==null)setCurrentId(id);
+					else selectInstalledTrack(id,entry);
+					return true;
+				}catch(Exception e){logDebug("Pack switch failed: "+e);return false;}
+			}
+			@Override protected void onPostExecute(Boolean success){
+				switchingPack=false;
+				if(!gd.alive||gd.isFinishing()||gd.isDestroyed())return;
+				progress.dismiss();
+				if(gd.levelsManager!=LevelsManager.this)return;
+				try{completion.accept(success);}
+				finally{if(success)gd.restartApp();}
+			}
+		}.execute();
 	}
 
 	/** Recheck the target against current files and progress before changing the active pack. */
