@@ -42,7 +42,7 @@ public class GameView extends View {
 	private int m_XI;
 	private int m_BI;
 	private Physics physEngine;
-	private Replay ghostReplay;
+	private volatile Replay ghostReplay;
 	private int m_TI;
 	private int m_QI;
 	private GDActivity activity;
@@ -407,14 +407,16 @@ public class GameView extends View {
 	}
 
 	private Replay.Frame getGhostFrame() {
-		if (ghostReplay == null || ghostReplay.isEmpty()) {
+		Replay replay = ghostReplay;
+		if (replay == null || replay.isEmpty()) {
 			return null;
 		}
 		long elapsed = getGDActivity().getRaceElapsedMillis();
 		if (elapsed < 0L) {
 			return null;
 		}
-		return ghostReplay.getFrameAt(elapsed);
+		if (elapsed > replay.frames.get(replay.frames.size() - 1).timeMs + 250L) return null;
+		return replay.getFrameAt(elapsed);
 	}
 
 	private void drawGhost(Replay.Frame frame) {

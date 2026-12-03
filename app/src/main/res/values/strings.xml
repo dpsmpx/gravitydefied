@@ -364,4 +364,7 @@
     <string name="catalog_remove_favorite">Remove favorite</string>
     <string name="catalog_select">Select track</string>
     <string name="catalog_selection_failed">The track is locked or the pack has changed.</string>
+    <string name="ghost_mode">Ghost</string>
+    <string name="ghost_best">Best recorded run</string>
+    <string name="ghost_last">Previous attempt</string>
 </resources>

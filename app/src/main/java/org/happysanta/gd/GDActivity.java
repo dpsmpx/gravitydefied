@@ -31,7 +31,8 @@ import org.happysanta.gd.Menu.Views.MenuLinearLayout;
 import org.happysanta.gd.Menu.Views.MenuTextView;
 import org.happysanta.gd.Menu.Views.MenuTitleLinearLayout;
 import org.happysanta.gd.Menu.Views.ObservableScrollView;
-import org.happysanta.gd.Storage.HighScores;
+import org.happysanta.gd.Storage.ReplayIdentity;
+import org.happysanta.gd.Storage.ReplayCodec;
 import org.happysanta.gd.Storage.PlayerStatistics;
 import org.happysanta.gd.Storage.TrackCatalogStore;
 import org.happysanta.gd.Storage.SpeedrunRecords;
@@ -108,6 +109,7 @@ public class GDActivity extends Activity implements Runnable {
 	public LevelsManager levelsManager;
 	private final ReplayRecorder replayRecorder = new ReplayRecorder();
 	private Replay ghostReplay;
+	private ReplayIdentity activeReplayIdentity;
 	private PlayerStatistics playerStatistics;
 	private boolean statisticsAttemptActive;
 	private RaceTelemetry raceTelemetry;
@@ -208,6 +210,7 @@ public class GDActivity extends Activity implements Runnable {
 			statisticsTrackKey = PlayerStatistics.trackKey(levelsManager.getCurrentId(), levelLoader.m_nullI, levelLoader.m_fI);
 			statisticsDifficultTrack = levelLoader.m_nullI >= 2;
 			raceTelemetry = new RaceTelemetry();
+			activeReplayIdentity = currentReplayIdentity();
 			playerStatistics.startAttempt(statisticsTrackKey);
 		}
 	}
@@ -220,7 +223,9 @@ public class GDActivity extends Activity implements Runnable {
 	private synchronized void endStatisticsAttempt(PlayerStatistics.Outcome outcome) {
 		if (statisticsAttemptActive) {
 			statisticsAttemptActive = false;
-			playerStatistics.endAttempt(outcome, getRaceElapsedMillis(), statisticsTrackKey,
+			long elapsed = getRaceElapsedMillis();
+			storeAttemptReplay(outcome, elapsed);
+			playerStatistics.endAttempt(outcome, elapsed, statisticsTrackKey,
 					raceTelemetry == null ? null : raceTelemetry.snapshot(), statisticsDifficultTrack);
 			raceTelemetry = null;
 			statisticsTrackKey = null;
@@ -830,7 +835,6 @@ public class GDActivity extends Activity implements Runnable {
 						physicsAccumulatorNanos = 0L;
 						break;
 					}
-					if (!trainingMode) saveBestReplay(completedTimeCs);
 					goalLoop();
 					menu.setLastTrackTime(completedTimeCs);
 					menu.showMenu(trainingMode ? 3 : 2);
@@ -1052,66 +1056,46 @@ public class GDActivity extends Activity implements Runnable {
 		// logDebug("[GDActivity] restart(): 3");
 	}
 
-	private void loadBestReplay() {
-		if (trainingMode || isSpeedrunMode() || gameView == null || levelsManager == null || menu == null) {
-			ghostReplay = null;
-			if (gameView != null)
-				gameView.setGhostReplay(null);
-			return;
-		}
-		long levelId = levelsManager.getCurrentId();
-		int levelIndex = menu.getSelectedLevel();
-		int trackIndex = menu.getSelectedTrack();
-		ghostReplay = ReplayStore.load(levelId, levelIndex, trackIndex);
-		gameView.setGhostReplay(ghostReplay);
-	}
+    private ReplayIdentity currentReplayIdentity() {
+        if (levelLoader == null || levelLoader.levels == null || levelsManager == null) return null;
+        org.happysanta.gd.Levels.Level track = levelLoader.levels;
+        try {
+            byte[] geometry = ReplayIdentity.hashGeometry(track.startX, track.startY, track.finishX,
+                    track.finishY, track.m_gotoI, track.m_forI, track.points, track.pointsCount);
+            return new ReplayIdentity(levelsManager.getCurrentId(), levelLoader.m_nullI,
+                    levelLoader.m_fI, Physics.m_hI, geometry);
+        } catch (RuntimeException e) {
+            logDebug("Replay identity unavailable: " + e);
+            return null;
+        }
+    }
 
-	private void saveBestReplay(long timeCs) {
-		if (timeCs <= 0L || levelsManager == null || menu == null) {
-			replayRecorder.cancel();
-			return;
-		}
+    private void loadBestReplay() {
+        ghostReplay = null;
+        if (!trainingMode && !isSpeedrunMode() && gameView != null && Settings.getGhostMode() != 0) {
+            ReplayIdentity identity = currentReplayIdentity();
+            ReplayCodec.Saved saved = ReplayStore.load(identity,
+                    Settings.getGhostMode() == 2 ? ReplayStore.Slot.LAST : ReplayStore.Slot.BEST);
+            if (saved != null) ghostReplay = saved.replay;
+        }
+        if (gameView != null) gameView.setGhostReplay(ghostReplay);
+    }
 
-		int levelIndex = menu.getSelectedLevel();
-		int trackIndex = menu.getSelectedTrack();
-		long levelId = levelsManager.getCurrentId();
-
-		Replay replay = replayRecorder.finish(levelId, levelIndex, trackIndex, timeCs);
-		if (replay == null) {
-			return;
-		}
-
-		long existingRecord = getBestTrackRecord(levelId, levelIndex, trackIndex);
-		try {
-			if (ReplayStore.saveIfBetter(levelId, levelIndex, trackIndex, replay, existingRecord)) {
-				ghostReplay = replay;
-				gameView.setGhostReplay(ghostReplay);
-			}
-		} catch (Exception e) {
-			logDebug("Replay save failed: " + e.getMessage());
-		}
-	}
-
-	private long getBestTrackRecord(long levelId, int levelIndex, int trackIndex) {
-		if (levelId <= 0 || levelsManager == null) {
-			return 0L;
-		}
-
-		try {
-			HighScores scores = levelsManager.getHighScores(levelIndex, trackIndex);
-			long best = Long.MAX_VALUE;
-			for (int league = 0; league < 4; league++) {
-				for (int place = 0; place < 3; place++) {
-					long time = scores.getTime(league, place);
-					if (time > 0L && time < best)
-						best = time;
-				}
-			}
-			return best == Long.MAX_VALUE ? 0L : best;
-		} catch (Exception e) {
-			return 0L;
-		}
-	}
+    private void storeAttemptReplay(PlayerStatistics.Outcome outcome, long elapsed) {
+        ReplayIdentity identity = activeReplayIdentity;
+        activeReplayIdentity = null;
+        if (identity == null || elapsed < 10 || trainingMode || isSpeedrunMode()) {
+            replayRecorder.cancel();
+            return;
+        }
+        Replay replay = replayRecorder.finish(identity.packId, identity.group, identity.track, elapsed / 10);
+        if (replay == null) return;
+        try {
+            ReplayStore.saveAttempt(identity, replay, outcome == PlayerStatistics.Outcome.FINISH
+                    ? ReplayCodec.Outcome.FINISH : outcome == PlayerStatistics.Outcome.CRASH
+                    ? ReplayCodec.Outcome.CRASH : ReplayCodec.Outcome.ABANDONED);
+        } catch (Exception e) { logDebug("Replay save failed: " + e); }
+    }
 
 	public long getRaceElapsedMillis() {
 		if (startedTime <= 0L) {

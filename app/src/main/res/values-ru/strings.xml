@@ -368,4 +368,7 @@
     <string name="catalog_remove_favorite">Убрать из избранного</string>
     <string name="catalog_select">Выбрать трассу</string>
     <string name="catalog_selection_failed">Трасса закрыта или пакет изменился.</string>
+    <string name="ghost_mode">Призрак</string>
+    <string name="ghost_best">Лучший записанный заезд</string>
+    <string name="ghost_last">Предыдущая попытка</string>
 </resources>

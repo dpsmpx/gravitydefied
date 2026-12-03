@@ -10,10 +10,12 @@ public final class ReplayRecorder {
 
     private final ArrayList<Replay.Frame> frames = new ArrayList<>();
     private boolean recording;
+    private boolean truncated;
 
     public void start() {
         frames.clear();
         recording = true;
+        truncated = false;
     }
 
     public void cancel() {
@@ -26,9 +28,8 @@ public final class ReplayRecorder {
     }
 
     public void record(Physics physics, long elapsedMs) {
-        if (!recording || frames.size() >= MAX_FRAMES) {
-            return;
-        }
+        if (!recording) return;
+        if (frames.size() >= MAX_FRAMES) { truncated = true; return; }
 
         Replay.Frame frame = new Replay.Frame((int) Math.max(0, Math.min(Integer.MAX_VALUE, elapsedMs)));
         frame.inputX = physics.getReplayInputX();
@@ -38,8 +39,8 @@ public final class ReplayRecorder {
     }
 
     public Replay finish(long levelId, int level, int track, long timeCs) {
-        if (!recording || frames.isEmpty() || timeCs <= 0) {
-            recording = false;
+        if (!recording || truncated || frames.isEmpty() || timeCs <= 0) {
+            cancel();
             return null;
         }
 

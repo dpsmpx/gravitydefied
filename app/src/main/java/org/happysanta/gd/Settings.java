@@ -65,6 +65,7 @@ public class Settings {
 		setVibrateOnTouchEnabled(VIBRATE_ENABLED_DEFAULT);
 		setKeyboardInMenuEnabled(KEYBOARD_IN_MENU_ENABLED_DEFAULT);
 		setInputOption(INPUT_OPTION_DEFAULT);
+		setGhostMode(1);
 		setLevelsSort(LEVELS_SORT_DEFAULT);
 		setName(NAME_CHARS_DEFALUT);
 	}
@@ -140,6 +141,13 @@ public class Settings {
 	public static void setVibrateOnTouchEnabled(boolean enabled) {
 		setBoolean(VIBRATE_ENABLED, enabled);
 	}
+
+	public static int getGhostMode() {
+		int mode = preferences.getInt("ghost_mode", 1);
+		return mode >= 0 && mode <= 2 ? mode : 1;
+	}
+
+	public static void setGhostMode(int mode) { setInt("ghost_mode", Math.max(0, Math.min(2, mode))); }
 
 	public static int getInputOption() {
 		return preferences.getInt(INPUT_OPTION, INPUT_OPTION_DEFAULT);

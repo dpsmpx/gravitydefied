@@ -95,9 +95,9 @@ public final class Replay {
             );
 
             for (int i = 0; i < STATE_PARTS; i++) {
-                frame.x[i] = Math.round(a.x[i] + (b.x[i] - a.x[i]) * factor);
-                frame.y[i] = Math.round(a.y[i] + (b.y[i] - a.y[i]) * factor);
-                frame.angle[i] = Math.round(a.angle[i] + (b.angle[i] - a.angle[i]) * factor);
+                frame.x[i] = (int)Math.round(a.x[i] + ((double)b.x[i] - a.x[i]) * factor);
+                frame.y[i] = (int)Math.round(a.y[i] + ((double)b.y[i] - a.y[i]) * factor);
+                frame.angle[i] = (int)Math.round(a.angle[i] + ((double)b.angle[i] - a.angle[i]) * factor);
             }
             return frame;
         }

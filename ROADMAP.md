@@ -18,7 +18,8 @@ This roadmap concerns the independent dpsmpx Android fork. Preserve the classic 
 ## Phase 2 — Tracks, replays and controls
 - [x] Track browser v1: active-pack search, difficulty and completion filters, favorites, recent history, name/order/recent/best-time sorting, random unlocked selection, virtualized list; preserves unlocks.
 - [ ] Track browser v2: cross-pack catalog, geometry length index, content-hash identity, historical completion migration, device layout/accessibility checks.
-- [ ] Advanced ghosts: off, personal best, previous attempt, imported replay, optional multiple ghosts and time delta; preserve exact track/league/physics compatibility.
+- [x] Advanced ghosts v1: off, best recorded finish and previous attempt (finish/crash/abandon), separate atomic replay slots per track geometry/league/rules, bounded v2 codec and tests. Legacy v1 files retained but not activated without compatibility metadata.
+- [ ] Advanced ghosts v2: imported replay, optional multiple ghosts, time delta with non-monotonic progress handling, device rendering checks.
 - [ ] Replay viewer and export/import with bounds checking, versioned metadata and replay invalidation.
 - [ ] Touch control editor: size, opacity, spacing, horizontal/vertical position, individual visibility, vibration, left-handed/compact/classic presets and separate portrait/landscape settings.
 - [ ] Additional control options: invisible touch zones, accelerometer (optional), physical keyboard/gamepad mapping where feasible.

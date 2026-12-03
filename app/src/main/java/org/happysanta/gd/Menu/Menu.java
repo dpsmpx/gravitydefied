@@ -82,7 +82,7 @@ public class Menu
 	private MenuScreen leagueSelectorCurrentMenu;
 	private MenuScreen highScoreMenu;
 	private SimpleMenuElementNew highscoreItem;
-	private ActionMenuElement startItem, trackBrowserAction;
+	private ActionMenuElement startItem, trackBrowserAction, ghostModeAction;
 	private OptionsMenuElement perspectiveOptionItem;
 	private OptionsMenuElement shadowsOptionItem;
 	private OptionsMenuElement driverSpriteOptionItem;
@@ -404,6 +404,8 @@ public class Menu
 				trackBrowserAction = new ActionMenuElement(getString(R.string.catalog_title) + ">", this);
 				playMenu.addItem(trackBrowserAction);
 				playMenu.addItem(leagueSelector);
+				ghostModeAction = new ActionMenuElement(ghostModeLabel(), this);
+				playMenu.addItem(ghostModeAction);
 				playMenu.addItem(highscoreItem);
 				playMenu.addItem(createAction(ActionMenuElement.GO_TO_MAIN));
 				// if (hasPointer)
@@ -1194,6 +1196,11 @@ public class Menu
 			return;
 		}
 
+		if (item == ghostModeAction) {
+			Settings.setGhostMode((Settings.getGhostMode() + 1) % 3);
+			ghostModeAction.setText(ghostModeLabel());
+			return;
+		}
 		if (item == trackBrowserAction) {
 			gd.runOnUiThread(() -> {
 				if (currentMenu != playMenu || gd.isFinishing()) return;
@@ -1633,6 +1640,12 @@ public class Menu
 		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_telemetry_note)));
 		statisticsMenu.addItem(new SimpleMenuElementNew(getString(R.string.achievements), achievementsMenu, this));
 		statisticsMenu.addItem(createAction(ActionMenuElement.BACK));
+	}
+
+	private String ghostModeLabel() {
+		int mode = Settings.getGhostMode();
+		return getString(R.string.ghost_mode) + ": " + getString(mode == 0 ? R.string.off :
+				mode == 2 ? R.string.ghost_last : R.string.ghost_best);
 	}
 
 	private boolean selectCatalogTrack(long packId, org.happysanta.gd.Game.TrackCatalog.Entry entry) {
