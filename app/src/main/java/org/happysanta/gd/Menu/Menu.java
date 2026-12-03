@@ -762,7 +762,7 @@ public class Menu
 	private void requestClassicFinishScores(GDActivity gd,LevelsManager manager,Level expected,
 			long packId,int group,int index,int league,long time){
 		if(!currentFinishRead(gd,manager))return;
-		menuLoop.submit(()->{
+		menuLoop.submitRequired(()->{
 			if(!currentFinishRead(gd,manager))return;
 			HighScores loaded=null;
 			long begin=System.nanoTime();
@@ -996,7 +996,7 @@ public class Menu
 				!finishProgressInFlight||currentMenu!=finishedMenu)return;
 		final ProgressDialog progress=ProgressDialog.show(gd,getString(R.string.finished),
 				getString(R.string.please_wait),true,false);
-		menuLoop.submit(()->{
+		menuLoop.submitRequired(()->{
 			HighScores saved=null;
 			long begin=System.nanoTime();
 			try{
@@ -1050,7 +1050,15 @@ public class Menu
 	} */
 
 	private void restartArcade(){
-		menuLoop.submit(()->{if(getGDActivity().isArcadeMode()&&!arcadeRestoreFailed){m_SZ=true;getGDActivity().menuToGame();}});
+		final GDActivity gd=getGDActivity();
+		final Loader loader=getLevelLoader();
+		final MenuScreen screen=currentMenu;
+		final long generation=trackStartGeneration.incrementAndGet();
+		menuLoop.submit(()->gd.runOnUiThread(()->{
+			if(validModeStart(gd,loader,screen,generation)&&gd.isArcadeMode()&&!arcadeRestoreFailed){
+				m_SZ=true;gd.menuToGame();
+			}
+		}));
 	}
 	private String arcadeSummary(){
 		GDActivity gd=getGDActivity();
@@ -1233,7 +1241,17 @@ public class Menu
 			}
 		});
 	}
-	private void restartEditorTest(){menuLoop.submit(()->{if(getGDActivity().isEditorTest()&&!editorRestoreFailed){m_SZ=true;getGDActivity().menuToGame();}});}
+	private void restartEditorTest(){
+		final GDActivity gd=getGDActivity();
+		final Loader loader=getLevelLoader();
+		final MenuScreen screen=currentMenu;
+		final long generation=trackStartGeneration.incrementAndGet();
+		menuLoop.submit(()->gd.runOnUiThread(()->{
+			if(validModeStart(gd,loader,screen,generation)&&gd.isEditorTest()&&!editorRestoreFailed){
+				m_SZ=true;gd.menuToGame();
+			}
+		}));
+	}
 	private void requestEditorReturn(){menuLoop.submit(this::restoreEditorOriginal);}
 	private void restoreEditorOriginal(){
 		GDActivity gd=getGDActivity();
@@ -1366,7 +1384,7 @@ public class Menu
 				nextTick=System.nanoTime();
 				continue;
 			}
-			Runnable pending=menuLoop.take();
+			Runnable pending=menuLoop.take(!isPackSwitchInFlight());
 			if(pending!=null){
 				pending.run();
 				// Recheck lifecycle and screen before touching physics.
@@ -1702,7 +1720,7 @@ public class Menu
 		if(reset){packRecoveryRequired=true;gd.fullResetting=true;}
 		cancelTrackStart();invalidateMenuReads();
 		final ProgressDialog progress=ProgressDialog.show(gd,getString(reset?R.string.full_reset:R.string.mods),getString(R.string.please_wait),true,false);
-		menuLoop.submit(()->{
+		menuLoop.submitRequired(()->{
 			long prepareBegin=System.nanoTime();
 			LevelsManager.PreparedPack prepared=null;
 			try{
@@ -2115,7 +2133,7 @@ public class Menu
 
 	private boolean validModeStart(GDActivity gd,Loader loader,MenuScreen screen,long generation){
 		return gd.alive&&!gd.m_cZ&&gd.isMenuShown()&&!gd.isFinishing()&&!gd.isDestroyed()&&
-			currentMenu==screen&&trackStartGeneration.get()==generation&&getLevelLoader()==loader;
+			gd.menu==this&&!isPackSwitchInFlight()&&currentMenu==screen&&trackStartGeneration.get()==generation&&getLevelLoader()==loader;
 	}
 
 	private boolean validTrackStart(GDActivity gd,Loader loader,MenuScreen screen,long generation,int group,int index,int league){
@@ -2648,7 +2666,7 @@ public class Menu
 					getString(R.string.please_wait),true,false);
 			scoreClearInFlight=true;
 			cancelTrackStart();invalidateMenuReads();
-			menuLoop.submit(()->{
+			menuLoop.submitRequired(()->{
 				boolean success=false;
 				long begin=System.nanoTime();
 				try{

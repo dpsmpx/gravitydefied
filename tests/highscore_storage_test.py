@@ -75,7 +75,7 @@ assert "dataSource.clearHighScores(packId)" in scoped
 assert "clearHighScores(0)" not in scoped
 menu=(root.parent/"Menu/Menu.java").read_text()
 clear=menu.split("private void requestClearHighScores(",1)[1].split("private void resetAll(",1)[0]
-assert clear.index("scoreClearInFlight=true")<clear.index("menuLoop.submit(")<clear.index("manager.clearHighScoresForPack(packId)")<clear.index("final boolean cleared=success")
+assert clear.index("scoreClearInFlight=true")<clear.index("menuLoop.submitRequired(")<clear.index("manager.clearHighScoresForPack(packId)")<clear.index("final boolean cleared=success")
 assert "menuReads.submit(" not in clear and "packId<=0" in clear
 assert "currentMenu!=eraseScreen||isPackSwitchInFlight()" in clear
 assert "currentMenu==confirmed" in clear and "gd.levelsManager==manager" in clear
