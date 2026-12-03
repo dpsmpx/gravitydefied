@@ -1,103 +1,70 @@
 package org.happysanta.gd.Menu;
 
 import android.os.AsyncTask;
-import android.view.ViewTreeObserver;
+import org.happysanta.gd.GDActivity;
+import org.happysanta.gd.R;
 import org.happysanta.gd.Storage.Level;
 import org.happysanta.gd.Storage.LevelsManager;
 
 import static org.happysanta.gd.Helpers.getGDActivity;
+import static org.happysanta.gd.Helpers.getGameMenu;
+import static org.happysanta.gd.Helpers.getString;
 
 public class InstalledLevelsMenuScreen extends LevelsMenuScreen {
+	private final LevelsManager levelsManager;
+	private boolean isLoading;
+	private AsyncLoadLevels asyncLoadLevels;
 
-	LevelsManager levelsManager;
-	protected boolean isLoading = false;
-	AsyncLoadLevels asyncLoadLevels = null;
-
-	public InstalledLevelsMenuScreen(String title, MenuScreen navTarget) {
-		super(title, navTarget);
-		levelsManager = getGDActivity().levelsManager;
+	public InstalledLevelsMenuScreen(String title, MenuScreen navTarget){
+		super(title,navTarget);
+		levelsManager=getGDActivity().levelsManager;
 	}
 
-	@Override
-	public void loadLevels() {
+	@Override public void loadLevels(){
+		if(isLoading)return;
 		showLoading();
-		isLoading = true;
-
-		asyncLoadLevels = new AsyncLoadLevels() {
-			@Override
-			public void onPostExecute(Level[] levels) {
-				if (status != Statuses.NORMAL) {
-					clearList();
-					setStatus(Statuses.NORMAL);
-				}
-				hideLoading();
-
-				addElements = new AsyncAddElements() {
-					@Override
-					protected void onPostExecute(Void v) {
-						isLoading = false;
-						if (selectedIndex != -1) {
-							// listLayout.requestLayout();
-							// listLayout.invalidate();
-
-							// View someView = findViewById(R.id.someView);
-							final ViewTreeObserver obs = listLayout.getViewTreeObserver();
-							obs.addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
-
-								public boolean onPreDraw() {
-									scrollToItem(selectedIndex);
-									try {
-										obs.removeOnPreDrawListener(this);
-									} catch (IllegalStateException e) {
-									}
-
-									return true;
-								}
-							});
-
-							// scrollToItem(selectedIndex);
-						}
-					}
-				};
-				addElements.execute(levels);
-			}
-		};
+		isLoading=true;
+		asyncLoadLevels=new AsyncLoadLevels();
 		asyncLoadLevels.execute();
 	}
-
-	@Override
-	public void onShow() {
-		super.onShow();
+	private void cancelRead(){
+		AsyncLoadLevels old=asyncLoadLevels;
+		asyncLoadLevels=null;
+		if(old!=null)old.cancel(true);
+		isLoading=false;
 	}
-
-	@Override
-	public void onHide(MenuScreen newMenu) {
+	@Override public void onHide(MenuScreen newMenu){
+		if(newMenu!=getGameMenu().levelScreen)cancelRead();
 		super.onHide(newMenu);
 	}
-
-	@Override
-	protected boolean hideDate() {
-		return true;
-	}
-
-	@Override
-	public void reloadLevels() {
-		if (asyncLoadLevels != null) {
-			asyncLoadLevels.cancel(true);
-			asyncLoadLevels = null;
-		}
-
-		isLoading = false;
+	@Override protected boolean hideDate(){return true;}
+	@Override public void reloadLevels(){
+		cancelRead();
 		super.reloadLevels();
 	}
-
-	private class AsyncLoadLevels extends AsyncTask<Void, Void, Level[]> {
-
-		@Override
-		protected Level[] doInBackground(Void... params) {
-			return levelsManager.getAllInstalledLevels();
+	private class AsyncLoadLevels extends AsyncTask<Void,Void,Level[]>{
+		private final GDActivity activity=getGDActivity();
+		@Override protected Level[] doInBackground(Void... params){
+			try{return levelsManager.getAllInstalledLevels();}
+			catch(RuntimeException e){return null;}
 		}
-
+		@Override protected void onPostExecute(Level[] rows){
+			if(asyncLoadLevels!=this||isCancelled()||!activity.alive||activity.isFinishing()||activity.isDestroyed())return;
+			asyncLoadLevels=null;
+			hideLoading();
+			if(rows==null){isLoading=false;showError(getString(R.string.error));return;}
+			if(status!=Statuses.NORMAL){clearList();setStatus(Statuses.NORMAL);}
+			addElements=new AsyncAddElements(){
+				@Override protected void onRendered(boolean success){
+					isLoading=false;
+					if(success&&selectedIndex>=0&&getGameMenu().getCurrentMenu()==getThis())
+						listLayout.post(()->{
+							if(activity.alive&&!activity.isFinishing()&&!activity.isDestroyed()&&getGameMenu().getCurrentMenu()==getThis()&&selectedIndex>=0&&selectedIndex<elements.size())
+								scrollToItem(selectedIndex);
+						});
+				}
+			};
+			addElements.execute(rows);
+		}
 	}
-
 }

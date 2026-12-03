@@ -41,4 +41,26 @@ assert active()==[(1,),(2,),(3,)]
 assert db.execute("SELECT unlocked_easy FROM levels WHERE _id=2").fetchone()==(9,)
 assert db.execute("SELECT time FROM highscores WHERE level_id=2").fetchone()==(1234,)
 assert not set_archived(99,True)
-print("Pack archive SQL contract PASS")
+menu=root.parent/"Menu"
+listing=(menu/"LevelsMenuScreen.java").read_text()
+task=listing.split("protected class AsyncAddElements",1)[1]
+background=task.split("protected Void doInBackground(",1)[1].split("private boolean current()",1)[0]
+for forbidden in ("new LevelMenuElement","addListItem(","clearList()","highlightElementAt(","levels.add("):
+    assert forbidden not in background
+render=task.split("private void renderBatch()",1)[1]
+assert render.index("if(!current())return;")<render.index("new LevelMenuElement")
+assert "Math.min(rows.length,cursor+BATCH_SIZE)" in render
+assert "main.postDelayed(this::renderBatch,16L)" in render
+assert "addElements==this&&!isCancelled()" in task
+assert "addElements=null;" in render and "onRendered(true)" in render
+installed=(menu/"InstalledLevelsMenuScreen.java").read_text()
+assert "asyncLoadLevels!=this||isCancelled()" in installed
+assert "if(newMenu!=getGameMenu().levelScreen)cancelRead();" in installed
+assert "old.cancel(true)" in installed
+assert "if(isLoading)return;" in installed
+assert "onRendered(boolean success)" in installed
+download=(menu/"DownloadLevelsMenuScreen.java").read_text()
+assert "onRendered(boolean success)" in download
+assert "if(!success){isLoading=false;return;}" in download
+assert "if(isLoading)return;" in download
+print("Pack archive SQL and pack list rendering contracts PASS")

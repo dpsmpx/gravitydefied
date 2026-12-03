@@ -63,6 +63,7 @@ public class DownloadLevelsMenuScreen extends LevelsMenuScreen {
 
 	@Override
 	protected void loadLevels() {
+		if(isLoading)return;
 		try {
 			if (!checkNetwork())
 				return;
@@ -82,7 +83,8 @@ public class DownloadLevelsMenuScreen extends LevelsMenuScreen {
 
 					addElements = new AsyncAddElements() {
 						@Override
-						protected void onPostExecute(Void v) {
+						protected void onRendered(boolean success) {
+							if(!success){isLoading=false;return;}
 							logDebug("offset = " + offset + ", totalCount = " + levelsResponse.getTotalCount());
 							fullLoaded = offset >= levelsResponse.getTotalCount();
 							if (!fullLoaded)
