@@ -367,4 +367,15 @@
     <string name="ghost_mode">Ghost</string>
     <string name="ghost_best">Best recorded run</string>
     <string name="ghost_last">Previous attempt</string>
+    <string name="ghost_imported">Imported replay</string>
+    <string name="replay_library">Replays</string>
+    <string name="replay_view">Watch replay</string>
+    <string name="replay_import">Import replay</string>
+    <string name="replay_export">Export replay</string>
+    <string name="replay_unavailable">No compatible recording for this track and league.</string>
+    <string name="replay_success">Replay transfer completed.</string>
+    <string name="replay_failed">Replay transfer failed. Check the file, track and league.</string>
+    <string name="replay_play">Play</string>
+    <string name="replay_pause">Pause</string>
+    <string name="replay_speed">Playback speed</string>
 </resources>

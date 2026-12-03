@@ -27,6 +27,11 @@ public final class ReplayIdentity {
                 track == other.track && league == other.league && Arrays.equals(geometry, other.geometry);
     }
 
+    /** Portable import ignores installation-local pack ID and slot indices. */
+    public boolean sameGeometryAndLeague(ReplayIdentity other) {
+        return other != null && league == other.league && Arrays.equals(geometry, other.geometry);
+    }
+
     public String fileStem() {
         StringBuilder hex = new StringBuilder();
         for (byte b : geometry) {

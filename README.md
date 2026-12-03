@@ -29,6 +29,8 @@ This repository is based on the Android port created and maintained by Gregory K
 
 * **Advanced ghosts:** off, best recorded finish or previous attempt; new replays are isolated by league, actual track geometry and physics rules. Legacy recordings are retained but not selected automatically.
 
+* **Replay library:** watch best, previous and imported recordings in an isolated 2D viewer with seeking and playback speed; import/export v2 files via Android's document picker.
+
 ### Android and user interface
 * **Russian localization:** added a complete Russian translation alongside English, with an in-game language selector and persistent language preference.
 * **Perspective rendering fixes and improvements:** corrected perspective track alignment and vertical positioning so the bike is displayed between the perspective track lines.

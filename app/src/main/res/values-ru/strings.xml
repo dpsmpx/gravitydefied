@@ -371,4 +371,15 @@
     <string name="ghost_mode">Призрак</string>
     <string name="ghost_best">Лучший записанный заезд</string>
     <string name="ghost_last">Предыдущая попытка</string>
+    <string name="ghost_imported">Импортированный повтор</string>
+    <string name="replay_library">Повторы</string>
+    <string name="replay_view">Просмотреть повтор</string>
+    <string name="replay_import">Импорт повтора</string>
+    <string name="replay_export">Экспорт повтора</string>
+    <string name="replay_unavailable">Нет совместимой записи для этой трассы и лиги.</string>
+    <string name="replay_success">Передача повтора завершена.</string>
+    <string name="replay_failed">Не удалось обработать повтор. Проверьте файл, трассу и лигу.</string>
+    <string name="replay_play">Воспроизвести</string>
+    <string name="replay_pause">Пауза</string>
+    <string name="replay_speed">Скорость воспроизведения</string>
 </resources>

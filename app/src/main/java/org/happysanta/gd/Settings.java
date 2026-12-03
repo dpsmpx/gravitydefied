@@ -144,10 +144,10 @@ public class Settings {
 
 	public static int getGhostMode() {
 		int mode = preferences.getInt("ghost_mode", 1);
-		return mode >= 0 && mode <= 2 ? mode : 1;
+		return mode >= 0 && mode <= 3 ? mode : 1;
 	}
 
-	public static void setGhostMode(int mode) { setInt("ghost_mode", Math.max(0, Math.min(2, mode))); }
+	public static void setGhostMode(int mode) { setInt("ghost_mode", Math.max(0, Math.min(3, mode))); }
 
 	public static int getInputOption() {
 		return preferences.getInt(INPUT_OPTION, INPUT_OPTION_DEFAULT);

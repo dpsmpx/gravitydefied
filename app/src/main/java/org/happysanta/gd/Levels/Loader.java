@@ -262,6 +262,30 @@ public class Loader {
 		return -1;
 	}
 
+    /** Read a separate geometry snapshot without touching the live physics or collision state. */
+    public Level readReplayTrack(int group, int track) throws IOException {
+        Level result = readTrackAt(group, track);
+        if (result == null || result.pointsCount < 2) throw new IOException("Invalid track");
+        if (group == IMPOSSIBLE_GROUP && track == IMPOSSIBLE_TRACK
+                && "Impossible".equals(getLevelName(group, track))) addImpossibleBoundaryPlatforms(result);
+        boolean start = false, finish = false;
+        int n = result.pointsCount;
+        for (int i = 0; i < n; i++) {
+            if (!start && result.points[i][0] >= result.startX) {
+                result.m_gotoI = result.points[i][0] == result.startX ? i : i + 1;
+                start = true;
+            }
+            if (!finish && result.points[i][0] >= result.finishX) {
+                result.m_forI = i;
+                finish = true;
+            }
+        }
+        if (!start) result.m_gotoI = 1;
+        if (!finish) result.m_forI = n - 1;
+        if (result.m_gotoI >= n || result.m_forI >= n) throw new IOException("Invalid track markers");
+        return result;
+    }
+
 	private Level readTrackAt(int group, int track) throws IOException {
 		if (group < 0 || group >= pointers.length || pointers[group] == null
 				|| track < 0 || track >= pointers[group].length)

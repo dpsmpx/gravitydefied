@@ -25,6 +25,7 @@ import android.provider.OpenableColumns;
 import org.happysanta.gd.API.*;
 import org.happysanta.gd.Game.*;
 import org.happysanta.gd.Levels.Loader;
+import org.happysanta.gd.Menu.ReplayViewerDialog;
 import org.happysanta.gd.Menu.Views.MenuHelmetView;
 import org.happysanta.gd.Menu.Views.MenuImageView;
 import org.happysanta.gd.Menu.Views.MenuLinearLayout;
@@ -1075,6 +1076,7 @@ public class GDActivity extends Activity implements Runnable {
         if (!trainingMode && !isSpeedrunMode() && gameView != null && Settings.getGhostMode() != 0) {
             ReplayIdentity identity = currentReplayIdentity();
             ReplayCodec.Saved saved = ReplayStore.load(identity,
+                    Settings.getGhostMode() == 3 ? ReplayStore.Slot.IMPORTED :
                     Settings.getGhostMode() == 2 ? ReplayStore.Slot.LAST : ReplayStore.Slot.BEST);
             if (saved != null) ghostReplay = saved.replay;
         }
@@ -1198,11 +1200,106 @@ public class GDActivity extends Activity implements Runnable {
 		startActivityForResult(intent, REQUEST_IMPORT_MRG);
 	}
 
+    private static final int REQUEST_REPLAY_IMPORT = 2002, REQUEST_REPLAY_EXPORT = 2003;
+    private ReplayIdentity pendingReplayIdentity;
+    private ReplayStore.Slot pendingReplaySlot;
+
+    public void showReplayLibrary(int group, int track, int league) {
+        if (levelLoader == null || levelsManager == null || isFinishing()) return;
+        try {
+            org.happysanta.gd.Levels.Level geometry = levelLoader.readReplayTrack(group, track);
+            ReplayIdentity identity = new ReplayIdentity(levelsManager.getCurrentId(), group, track, league,
+                    ReplayIdentity.hashGeometry(geometry.startX, geometry.startY, geometry.finishX, geometry.finishY,
+                            geometry.m_gotoI, geometry.m_forI, geometry.points, geometry.pointsCount));
+            String[] options = {getString(R.string.ghost_best), getString(R.string.ghost_last),
+                    getString(R.string.ghost_imported), getString(R.string.replay_import)};
+            new AlertDialog.Builder(this).setTitle(R.string.replay_library)
+                    .setItems(options, (d, index) -> {
+                        if (index == 3) {
+                            launchReplayPicker(identity, null);
+                            return;
+                        }
+                        ReplayStore.Slot slot = ReplayStore.Slot.values()[index];
+                        ReplayCodec.Saved saved = ReplayStore.load(identity, slot);
+                        if (saved == null) {
+                            new AlertDialog.Builder(this).setMessage(R.string.replay_unavailable)
+                                    .setPositiveButton(android.R.string.ok, null).show();
+                            return;
+                        }
+                        String[] actions = {getString(R.string.replay_view), getString(R.string.replay_export)};
+                        new AlertDialog.Builder(this).setTitle(options[index]).setItems(actions, (dd, action) -> {
+                            if (action == 0) ReplayViewerDialog.show(this, geometry, saved);
+                            else launchReplayPicker(identity, slot);
+                        }).setNegativeButton(R.string.back, null).show();
+                    }).setNegativeButton(R.string.back, null).show();
+        } catch (Exception e) {
+            logDebug("Replay library: " + e);
+            showReplayResult(false);
+        }
+    }
+
+    private void launchReplayPicker(ReplayIdentity identity, ReplayStore.Slot slot) {
+        pendingReplayIdentity = identity;
+        pendingReplaySlot = slot;
+        try {
+            Intent intent = new Intent(slot == null ? Intent.ACTION_OPEN_DOCUMENT : Intent.ACTION_CREATE_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType(slot == null ? "*/*" : "application/octet-stream");
+            if (slot != null) intent.putExtra(Intent.EXTRA_TITLE, "gravity-defied-" + identity.group + "-" + identity.track + ".rpl");
+            startActivityForResult(intent, slot == null ? REQUEST_REPLAY_IMPORT : REQUEST_REPLAY_EXPORT);
+        } catch (RuntimeException e) {
+            pendingReplayIdentity = null;
+            pendingReplaySlot = null;
+            showReplayResult(false);
+        }
+    }
+
+    private void showReplayResult(boolean success) {
+        if (!isFinishing() && !isDestroyed())
+            new AlertDialog.Builder(this).setMessage(success ? R.string.replay_success : R.string.replay_failed)
+                    .setPositiveButton(android.R.string.ok, null).show();
+    }
+
+    private void handleReplayPicker(int request, int resultCode, Intent data) {
+        ReplayIdentity identity = pendingReplayIdentity;
+        ReplayStore.Slot slot = pendingReplaySlot;
+        pendingReplayIdentity = null;
+        pendingReplaySlot = null;
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        if (identity == null || (request == REQUEST_REPLAY_EXPORT && slot == null)) {
+            showReplayResult(false); return;
+        }
+        Uri uri = data.getData();
+        new Thread(() -> {
+            boolean ok = false;
+            try {
+                if (request == REQUEST_REPLAY_IMPORT) {
+                    try (java.io.InputStream input = getContentResolver().openInputStream(uri)) {
+                        if (input == null) throw new IOException("No input stream");
+                        ReplayStore.importReplay(identity, input);
+                    }
+                } else {
+                    try (java.io.OutputStream output = getContentResolver().openOutputStream(uri, "wt")) {
+                        if (output == null) throw new IOException("No output stream");
+                        ReplayStore.exportReplay(identity, slot, output);
+                    }
+                }
+                ok = true;
+            } catch (Exception e) { logDebug("Replay transfer: " + e); }
+            final boolean success = ok;
+            runOnUiThread(() -> showReplayResult(success));
+        }, "ReplayTransfer").start();
+    }
+
 	private static final int REQUEST_IMPORT_MRG = 2001;
 
 	@Override
 	protected void onActivityResult(int requestCode, int resultCode, Intent data) {
 		super.onActivityResult(requestCode, resultCode, data);
+		if (requestCode == REQUEST_REPLAY_IMPORT || requestCode == REQUEST_REPLAY_EXPORT) {
+			handleReplayPicker(requestCode, resultCode, data);
+			return;
+		}
 		if (requestCode != REQUEST_IMPORT_MRG || resultCode != RESULT_OK || data == null) {
 			return;
 		}

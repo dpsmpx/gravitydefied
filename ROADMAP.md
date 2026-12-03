@@ -19,8 +19,10 @@ This roadmap concerns the independent dpsmpx Android fork. Preserve the classic 
 - [x] Track browser v1: active-pack search, difficulty and completion filters, favorites, recent history, name/order/recent/best-time sorting, random unlocked selection, virtualized list; preserves unlocks.
 - [ ] Track browser v2: cross-pack catalog, geometry length index, content-hash identity, historical completion migration, device layout/accessibility checks.
 - [x] Advanced ghosts v1: off, best recorded finish and previous attempt (finish/crash/abandon), separate atomic replay slots per track geometry/league/rules, bounded v2 codec and tests. Legacy v1 files retained but not activated without compatibility metadata.
-- [ ] Advanced ghosts v2: imported replay, optional multiple ghosts, time delta with non-monotonic progress handling, device rendering checks.
-- [ ] Replay viewer and export/import with bounds checking, versioned metadata and replay invalidation.
+- [x] Imported ghost slot: portable v2 replay import by matching geometry, league and rules, separate from local best/last slots.
+- [ ] Advanced ghosts v2: optional multiple ghosts, time delta with non-monotonic progress handling, device rendering checks.
+- [x] Replay viewer v1: read-only schematic 2D pose playback, following camera, seek, play/pause, 0.5/1/2x speeds; SAF import/export with bounded input and isolated imported slot.
+- [ ] Replay viewer v2: original sprite rendering, lifecycle/device verification and large-file UI performance.
 - [ ] Touch control editor: size, opacity, spacing, horizontal/vertical position, individual visibility, vibration, left-handed/compact/classic presets and separate portrait/landscape settings.
 - [ ] Additional control options: invisible touch zones, accelerometer (optional), physical keyboard/gamepad mapping where feasible.
 - [ ] Classic viewport: optional fixed reference camera scale and look-ahead; preserve screen aspect and existing perspective modes.

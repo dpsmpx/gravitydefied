@@ -82,7 +82,7 @@ public class Menu
 	private MenuScreen leagueSelectorCurrentMenu;
 	private MenuScreen highScoreMenu;
 	private SimpleMenuElementNew highscoreItem;
-	private ActionMenuElement startItem, trackBrowserAction, ghostModeAction;
+	private ActionMenuElement startItem, trackBrowserAction, ghostModeAction, replayLibraryAction;
 	private OptionsMenuElement perspectiveOptionItem;
 	private OptionsMenuElement shadowsOptionItem;
 	private OptionsMenuElement driverSpriteOptionItem;
@@ -406,6 +406,8 @@ public class Menu
 				playMenu.addItem(leagueSelector);
 				ghostModeAction = new ActionMenuElement(ghostModeLabel(), this);
 				playMenu.addItem(ghostModeAction);
+				replayLibraryAction = new ActionMenuElement(getString(R.string.replay_library) + ">", this);
+				playMenu.addItem(replayLibraryAction);
 				playMenu.addItem(highscoreItem);
 				playMenu.addItem(createAction(ActionMenuElement.GO_TO_MAIN));
 				// if (hasPointer)
@@ -1196,8 +1198,13 @@ public class Menu
 			return;
 		}
 
+		if (item == replayLibraryAction) {
+			final int group = getSelectedLevel(), track = getSelectedTrack(), league = leagueSelector.getSelectedOption();
+			gd.runOnUiThread(() -> { if (currentMenu == playMenu) gd.showReplayLibrary(group, track, league); });
+			return;
+		}
 		if (item == ghostModeAction) {
-			Settings.setGhostMode((Settings.getGhostMode() + 1) % 3);
+			Settings.setGhostMode((Settings.getGhostMode() + 1) % 4);
 			ghostModeAction.setText(ghostModeLabel());
 			return;
 		}
@@ -1645,7 +1652,7 @@ public class Menu
 	private String ghostModeLabel() {
 		int mode = Settings.getGhostMode();
 		return getString(R.string.ghost_mode) + ": " + getString(mode == 0 ? R.string.off :
-				mode == 2 ? R.string.ghost_last : R.string.ghost_best);
+				mode == 3 ? R.string.ghost_imported : mode == 2 ? R.string.ghost_last : R.string.ghost_best);
 	}
 
 	private boolean selectCatalogTrack(long packId, org.happysanta.gd.Game.TrackCatalog.Entry entry) {

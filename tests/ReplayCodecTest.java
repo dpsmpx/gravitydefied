@@ -23,6 +23,13 @@ public final class ReplayCodecTest {
         ReplayCodec.Saved saved = ReplayCodec.read(new ByteArrayInputStream(bytes),id);
         check(saved.identity.matches(id) && saved.outcome==ReplayCodec.Outcome.CRASH);
         check(saved.replay.getFrameAt(50).x[0]==50);
+        ReplayIdentity target = new ReplayIdentity(77, 2, 4, 0, hash);
+        ReplayCodec.Saved imported = ReplayCodec.rebindImported(saved,target);
+        check(imported.identity.matches(target) && imported.replay.levelId==77 && imported.replay.track==4);
+        try {
+            ReplayCodec.rebindImported(saved,new ReplayIdentity(77,2,4,1,hash));
+            throw new AssertionError("Wrong imported league accepted");
+        } catch (IOException expected) {}
         reject(bytes,new ReplayIdentity(1,0,0,1,hash));
         points[1][1]++;
         reject(bytes,new ReplayIdentity(1,0,0,0,ReplayIdentity.hashGeometry(0,0,100,5,0,1,points,2)));

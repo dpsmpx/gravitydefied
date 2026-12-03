@@ -61,6 +61,12 @@ jobs:
           javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Storage/{Replay,ReplayIdentity,ReplayCodec}.java tests/ReplayCodecTest.java
           java -cp /tmp/gd-tests ReplayCodecTest
 
+      - name: Test replay playback
+        run: |
+          mkdir -p /tmp/gd-tests
+          javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Game/ReplayPlayback.java tests/ReplayPlaybackTest.java
+          java -cp /tmp/gd-tests ReplayPlaybackTest
+
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
 

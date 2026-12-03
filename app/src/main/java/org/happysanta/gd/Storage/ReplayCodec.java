@@ -80,6 +80,15 @@ public final class ReplayCodec {
         } catch (IllegalArgumentException e) { throw new IOException("Invalid replay", e); }
     }
 
+    /** Rebind a portable recording to the explicitly selected local track, never to a best slot. */
+    public static Saved rebindImported(Saved source, ReplayIdentity target) throws IOException {
+        validate(source);
+        if (target == null || !target.sameGeometryAndLeague(source.identity))
+            throw new IOException("Incompatible track or league");
+        return new Saved(target, source.outcome,
+                new Replay(target.packId, target.group, target.track, source.replay.timeCs, source.replay.frames));
+    }
+
     private static void validate(Saved saved) throws IOException {
         if (saved == null || saved.identity == null || saved.replay == null || saved.outcome == null)
             throw new IOException("Missing replay metadata");
