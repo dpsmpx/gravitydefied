@@ -27,71 +27,95 @@ public final class PlayerStatistics {
         return org.happysanta.gd.Game.TrackHistoryKey.of(packId,group,geometry);
     }
 
-    private long achievementMask(){
-        return AchievementGoal.unlocked(metric->"uniqueTracks".equals(metric)?
-            org.happysanta.gd.Game.TrackHistoryKey.uniqueLowerBound(get("uniqueTracks"),get("geometryUniqueTracks")):get(metric));
-    }
-
     public synchronized long startAttempt(String trackKey) {
-        long before=achievementMask();
-        SharedPreferences.Editor editor = preferences.edit().putLong("attempts", get("attempts") + 1L);
-        if (trackKey != null) editor.putLong(trackKey + "attempts", get(trackKey + "attempts") + 1L);
+        Update update=new Update();
+        update.add("attempts",1);
+        if(trackKey!=null)update.add(trackKey+"attempts",1);
         // An interrupted process must not silently preserve an uncompleted streak.
-        editor.putLong("currentStreak",AchievementGoal.startingStreak(get("currentStreak"),
+        long current=get("currentStreak");
+        update.put("currentStreak",current,AchievementGoal.startingStreak(current,
                 preferences.getBoolean("streakAttemptPending",false)));
-        editor.putBoolean("streakAttemptPending",true);
-        editor.apply();
-        return AchievementGoal.newlyUnlocked(before,achievementMask());
+        update.editor.putBoolean("streakAttemptPending",true);
+        return update.apply();
     }
 
     public synchronized long endAttempt(Outcome outcome, long elapsedMillis, String trackKey,
                                          RaceTelemetry.Snapshot telemetry, boolean difficult) {
-        long before=achievementMask();
-        String key = outcome == Outcome.CRASH ? "crashes" :
-                outcome == Outcome.FINISH ? "finishes" : "abandoned";
-        long elapsed = Math.max(0L, elapsedMillis);
-        SharedPreferences.Editor editor = preferences.edit();
-        add(editor, key, 1);
-        add(editor, "raceMillis", elapsed);
-        long streak=AchievementGoal.nextStreak(get("currentStreak"),outcome==Outcome.FINISH);
-        editor.putLong("currentStreak",streak).putLong("bestStreak",Math.max(get("bestStreak"),streak))
-              .putBoolean("streakAttemptPending",false);
-        if (trackKey != null) {
-            add(editor, trackKey + key, 1);
-            add(editor, trackKey + "raceMillis", elapsed);
-            if (outcome == Outcome.FINISH && get(trackKey + "finishes") == 0)
-                add(editor, trackKey.startsWith("geom2_")?"geometryUniqueTracks":"uniqueTracks", 1);
+        String key=outcome==Outcome.CRASH?"crashes":outcome==Outcome.FINISH?"finishes":"abandoned";
+        long elapsed=Math.max(0L,elapsedMillis);
+        Update update=new Update();
+        update.add(key,1);
+        update.add("raceMillis",elapsed);
+        long current=get("currentStreak");
+        long streak=AchievementGoal.nextStreak(current,outcome==Outcome.FINISH);
+        update.put("currentStreak",current,streak);
+        update.max("bestStreak",streak);
+        update.editor.putBoolean("streakAttemptPending",false);
+        if(trackKey!=null){
+            long previous=get(trackKey+key);
+            update.put(trackKey+key,previous,previous+1);
+            update.add(trackKey+"raceMillis",elapsed);
+            if(outcome==Outcome.FINISH&&previous==0)
+                update.addUnique(trackKey.startsWith("geom2_"));
         }
-        if (outcome == Outcome.FINISH) {
-            minPositive(editor, "bestMillis", elapsed);
-            if (trackKey != null) minPositive(editor, trackKey + "bestMillis", elapsed);
-            if (difficult) add(editor, "difficultFinishes", 1);
+        if(outcome==Outcome.FINISH){
+            update.minPositive("bestMillis",elapsed);
+            if(trackKey!=null)update.minPositive(trackKey+"bestMillis",elapsed);
+            if(difficult)update.add("difficultFinishes",1);
         }
-        if (telemetry != null) {
-            add(editor, "distanceMilli", telemetry.distanceMilli);
-            max(editor, "maxSpeedMilli", telemetry.maxSpeedMilli);
-            max(editor, "longestJumpMilli", telemetry.longestJumpMilli);
-            add(editor, "airMillis", telemetry.airMillis);
-            add(editor, "wheelieMillis", telemetry.wheelieMillis);
-            add(editor, "jumps", telemetry.jumps);
-            add(editor, "wheelies", telemetry.wheelies);
-            add(editor, "flips", telemetry.flips);
-            add(editor, "frontLandings", telemetry.frontLandings);
-            add(editor, "rearLandings", telemetry.rearLandings);
+        if(telemetry!=null){
+            update.add("distanceMilli",telemetry.distanceMilli);
+            update.max("maxSpeedMilli",telemetry.maxSpeedMilli);
+            update.max("longestJumpMilli",telemetry.longestJumpMilli);
+            update.add("airMillis",telemetry.airMillis);
+            update.add("wheelieMillis",telemetry.wheelieMillis);
+            update.add("jumps",telemetry.jumps);
+            update.add("wheelies",telemetry.wheelies);
+            update.add("flips",telemetry.flips);
+            update.add("frontLandings",telemetry.frontLandings);
+            update.add("rearLandings",telemetry.rearLandings);
         }
-        editor.apply();
-        return AchievementGoal.newlyUnlocked(before,achievementMask());
+        return update.apply();
     }
 
-    private long get(String key) { return preferences.getLong(key, 0L); }
-    private void add(SharedPreferences.Editor editor, String key, long value) {
-        editor.putLong(key, get(key) + Math.max(0L, value));
-    }
-    private void max(SharedPreferences.Editor editor, String key, long value) {
-        editor.putLong(key, Math.max(get(key), value));
-    }
-    private void minPositive(SharedPreferences.Editor editor, String key, long value) {
-        if (value > 0 && (get(key) == 0 || value < get(key))) editor.putLong(key, value);
+    private long get(String key){return preferences.getLong(key,0L);}
+
+    /** One editor per event. Each changed metric is evaluated with its pre-write value.
+     * Each counter is updated at most once per event; no persistent cache across attempts.
+     */
+    private final class Update {
+        final SharedPreferences.Editor editor=preferences.edit();
+        long newly;
+        void put(String key,long previous,long next){
+            if(previous==next)return;
+            editor.putLong(key,next);
+            newly|=AchievementGoal.crossed(key,previous,next);
+        }
+        void add(String key,long value){
+            if(value<=0)return;
+            long previous=get(key);
+            put(key,previous,previous+value);
+        }
+        void max(String key,long value){
+            long previous=get(key);
+            put(key,previous,Math.max(previous,value));
+        }
+        void minPositive(String key,long value){
+            if(value<=0)return;
+            long previous=get(key);
+            if(previous==0||value<previous)put(key,previous,value);
+        }
+        void addUnique(boolean geometry){
+            String key=geometry?"geometryUniqueTracks":"uniqueTracks";
+            long previous=get(key),other=get(geometry?"uniqueTracks":"geometryUniqueTracks");
+            long next=previous+1;
+            // Do not announce a legacy/content threshold twice: their histories overlap.
+            editor.putLong(key,next);
+            newly|=AchievementGoal.crossed("uniqueTracks",
+                org.happysanta.gd.Game.TrackHistoryKey.uniqueLowerBound(previous,other),
+                org.happysanta.gd.Game.TrackHistoryKey.uniqueLowerBound(next,other));
+        }
+        long apply(){editor.apply();return newly;}
     }
 
     public synchronized java.util.Map<String, ?> catalogSnapshot() { return preferences.getAll(); }

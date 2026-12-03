@@ -124,6 +124,7 @@ public class GDActivity extends Activity implements Runnable {
 	private final FinishTransition finishTransition=new FinishTransition();
 	private final SlowFrameProbe physicsProbe=new SlowFrameProbe(30_000_000L,2_000_000_000L);
 	private final SlowFrameProbe outcomeProbe=new SlowFrameProbe(30_000_000L,2_000_000_000L);
+	private final SlowFrameProbe attemptStartProbe=new SlowFrameProbe(30_000_000L,2_000_000_000L);
 	private final Object ghostReadOwner=new Object(),libraryReadOwner=new Object();
 	private final java.util.concurrent.atomic.AtomicLong ghostGeneration=new java.util.concurrent.atomic.AtomicLong(),libraryGeneration=new java.util.concurrent.atomic.AtomicLong();
 	private ReplayIdentity activeReplayIdentity;
@@ -286,6 +287,7 @@ public class GDActivity extends Activity implements Runnable {
 	public org.happysanta.gd.Storage.ModeStatistics.Snapshot getModeStatistics(){return modeStatistics.snapshot();}
 
 	private synchronized void startStatisticsAttempt() {
+		long begin=System.nanoTime();
 		if(trainingAttempt.begin(trainingMode,isArcadeMode(),editorTest,isSpeedrunMode()))modeStatistics.startTraining();
 		if (!trainingMode && !isSpeedrunMode() && !statisticsAttemptActive) {
 			statisticsAttemptActive = true;
@@ -301,6 +303,9 @@ public class GDActivity extends Activity implements Runnable {
 			notifyAchievements(playerStatistics.startAttempt(statisticsTrackKey));
 			if(!editorTest&&!isArcadeMode())trackCatalogStore.markPlayedKey(statisticsTrackKey);
 		}
+		long end=System.nanoTime();
+		if(attemptStartProbe.shouldReport(end,end-begin))
+			android.util.Log.w("GDPerf","attempt start ms="+((end-begin)/1_000_000L));
 	}
 
 	private synchronized void sampleStatistics(long stepNs) {
@@ -315,13 +320,15 @@ public class GDActivity extends Activity implements Runnable {
 			long begin=System.nanoTime();
 			long elapsed = getRaceElapsedMillis();
 			storeAttemptReplay(outcome, elapsed);
+			long replayEnd=System.nanoTime();
 			notifyAchievements(playerStatistics.endAttempt(outcome, elapsed, statisticsTrackKey,
 					raceTelemetry == null ? null : raceTelemetry.snapshot(), statisticsDifficultTrack));
 			raceTelemetry = null;
 			statisticsTrackKey = null;
 			long end=System.nanoTime();
 			if(outcomeProbe.shouldReport(end,end-begin))
-				android.util.Log.w("GDPerf","outcome "+outcome+" ms="+((end-begin)/1_000_000L));
+				android.util.Log.w("GDPerf","outcome "+outcome+" ms="+((end-begin)/1_000_000L)
+					+" replay ms="+((replayEnd-begin)/1_000_000L)+" statistics ms="+((end-replayEnd)/1_000_000L));
 		}
 	}
 

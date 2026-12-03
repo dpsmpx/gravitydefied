@@ -32,6 +32,18 @@ public class AchievementGoalTest{
         metrics.put("airMillis",60000L);
         yes(AchievementGoal.AIR60.displayProgress(values)==60);
         yes((AchievementGoal.unlocked(values)&AchievementGoal.AIR60.bit())!=0);
+        // Compare direct threshold checks with full mask diffs over seeded changes.
+        java.util.Random random=new java.util.Random(47);
+        for(AchievementGoal g:AchievementGoal.values()){
+            for(int i=0;i<1000;i++){
+                long a=random.nextInt(200000)-100,b=random.nextInt(200000)-100;
+                long expected=AchievementGoal.newlyUnlocked(
+                    AchievementGoal.unlocked(k->k.equals(g.metric)?a:0),
+                    AchievementGoal.unlocked(k->k.equals(g.metric)?b:0));
+                yes(AchievementGoal.crossed(g.metric,a,b)==expected);
+            }
+            yes((AchievementGoal.crossed(g.metric,g.target-1,g.target)&g.bit())!=0);
+        }
         System.out.println("AchievementGoalTest PASS");
     }
 }

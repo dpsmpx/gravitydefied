@@ -191,6 +191,7 @@ jobs:
           mkdir -p /tmp/gd-tests
           javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Game/AchievementGoal.java tests/AchievementGoalTest.java
           java -cp /tmp/gd-tests AchievementGoalTest
+          python3 tests/player_statistics_test.py
 
       - name: Test ghost first passage and bounded multi-slot selection
         run: |

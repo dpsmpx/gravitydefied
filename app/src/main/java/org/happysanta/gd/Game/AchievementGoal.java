@@ -10,6 +10,7 @@ public enum AchievementGoal {
     JUMP100("jumps",100), FLIP25("flips",25),
     AIR60("airMillis",60000,1000), WHEELIE60("wheelieMillis",60000,1000);
 
+    private static final AchievementGoal[] GOALS=values();
     public interface Values {long get(String metric);}
     public final String metric;
     public final long target,divisor;
@@ -23,10 +24,18 @@ public enum AchievementGoal {
     public long bit(){return 1L<<ordinal();}
     public static long unlocked(Values values){
         long mask=0;
-        for(AchievementGoal goal:values())if(goal.progress(values)>=goal.target)mask|=goal.bit();
+        for(AchievementGoal goal:GOALS)if(goal.progress(values)>=goal.target)mask|=goal.bit();
         return mask;
     }
     public static long newlyUnlocked(long before,long after){return after&~before;}
+    /** Only thresholds crossed by a changed metric; equivalent to a full mask diff for that metric. */
+    public static long crossed(String metric,long before,long after){
+        if(after<=before)return 0;
+        long mask=0;
+        for(AchievementGoal goal:GOALS)
+            if(goal.metric.equals(metric)&&before<goal.target&&after>=goal.target)mask|=goal.bit();
+        return mask;
+    }
     public static long nextStreak(long current,boolean finish){
         if(!finish)return 0;
         current=Math.max(0,current);
