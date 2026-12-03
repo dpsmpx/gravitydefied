@@ -96,9 +96,11 @@ assert "restartApp()" not in select
 assert "completion.accept(true)" in select
 switch=menu_source.split("public void requestPackSwitch(",1)[1].split("private boolean canRefreshPresentation(",1)[0]
 assert switch.index("packSwitchInFlight=true")<switch.index("menuLoop.submit(")<switch.index("manager.prepareLivePack(")<switch.index("gd.runOnUiThread(")<switch.index("manager.activatePreparedPack(")<switch.index("gd.installLivePack(")
-assert "if(id!=manager.getCurrentId())saveProgressOrThrow();" in switch
+assert "if(id!=manager.getCurrentId()&&!packRecoveryRequired)saveProgressOrThrow();" in switch
 assert "restartApp(" not in switch and "for(int step=1;step<=4;step++)load(step)" in switch
-assert "if(!success&&level!=manager.getCurrentLevel())" in switch
+assert "packRecoveryRequired=!success&&(packRecoveryRequired||activated||level!=manager.getCurrentLevel())" in switch
+assert "catch(RuntimeException ex)" in switch and "if(packRecoveryRequired)" in switch
+assert "return packSwitchInFlight||packRecoveryRequired;" in menu_source
 assert "level!=manager.getCurrentLevel()" in menu_source.split("private synchronized void saveProgressOrThrow(",1)[1].split("public boolean isPackSwitchInFlight",1)[0]
 editor=(menu/"MapEditorController.java").read_text().split("private void savePack(",1)[1].split("private void usePack(",1)[0]
 assert "switchPackAsync(gd,savedId,null" in editor and "restartApp(" not in editor

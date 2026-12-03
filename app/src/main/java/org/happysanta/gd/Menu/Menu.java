@@ -177,7 +177,7 @@ public class Menu
 	// private AlertDialog alertDialog = null;
 	private Paint bgPaint;
 	private boolean rebuildingPresentation;
-	private volatile boolean packSwitchInFlight;
+	private volatile boolean packSwitchInFlight,packRecoveryRequired;
 	private boolean installingPackPresentation;
 	public MenuScreen managerScreen;
 	public InstalledLevelsMenuScreen managerInstalledScreen;
@@ -1234,7 +1234,7 @@ public class Menu
 				// Recheck lifecycle and screen before touching physics.
 				continue;
 			}
-			if(packSwitchInFlight){menuLoop.awaitChange(observed,250_000_000L);nextTick=System.nanoTime();continue;}
+			if(isPackSwitchInFlight()){menuLoop.awaitChange(observed,250_000_000L);nextTick=System.nanoTime();continue;}
 			if(gd.physEngine!=null&&gd.physEngine._gotovZ()){
 				long now=System.nanoTime();
 				long remaining=nextTick-now;
@@ -1288,7 +1288,7 @@ public class Menu
 	}
 
 	public void keyPressed(int k) {
-		if (currentMenu != null && !menuDisabled&&!packSwitchInFlight)
+		if (currentMenu != null && !menuDisabled&&!isPackSwitchInFlight())
 			switch (getGDView().getGameAction(k)) {
 				case MenuScreen.KEY_UP: // up
 					currentMenu.performAction(MenuScreen.KEY_UP);
@@ -1334,7 +1334,7 @@ public class Menu
 	}
 
 	public void back() {
-		if(packSwitchInFlight)return;
+		if(isPackSwitchInFlight())return;
 		cancelTrackStart();
 		if(currentMenu==editorTestPause){if(editorRestoreFailed)requestEditorReturn();else getGDActivity().menuToGame();return;}
 		if(currentMenu==editorTestResult){requestEditorReturn();return;}
@@ -1349,7 +1349,7 @@ public class Menu
 	}
 
 	public void ok() {
-		if(packSwitchInFlight)return;
+		if(isPackSwitchInFlight())return;
 		if (currentMenu != null) {
 			currentMenu.performAction(1);
 			return;
@@ -1361,7 +1361,7 @@ public class Menu
 	}
 
 	public void setCurrentMenu(MenuScreen newMenu, boolean flag) {
-		if(packSwitchInFlight&&!installingPackPresentation)return;
+		if(isPackSwitchInFlight()&&!installingPackPresentation)return;
 		if(arcadeOriginal!=null&&(newMenu==playMenu||newMenu==mainMenu)){
 			menuLoop.submit(()->restoreRandomArcade(newMenu));return;
 		}
@@ -1513,7 +1513,7 @@ public class Menu
 	}
 
 	public synchronized void saveAll() {
-		if(packSwitchInFlight||getGDActivity().isEditorTest()||getGDActivity().isArcadeMode())return;
+		if(isPackSwitchInFlight()||getGDActivity().isEditorTest()||getGDActivity().isArcadeMode())return;
 		try{saveProgressOrThrow();}
 		catch(Exception e){logDebug("saveAll exception: "+e);}
 	}
@@ -1532,7 +1532,7 @@ public class Menu
 		finally{reportFinishStage(progressWriteProbe,"progress write",progressBegin);}
 	}
 
-	public boolean isPackSwitchInFlight(){return packSwitchInFlight;}
+	public boolean isPackSwitchInFlight(){return packSwitchInFlight||packRecoveryRequired;}
 	/** Confirmed transition: menu worker prepares, UI publishes, game worker waits.
 	 * No Activity recreation and no UI wait on a worker Future. */
 	public void requestPackSwitch(GDActivity gd,long id,org.happysanta.gd.Game.TrackCatalog.Entry entry,
@@ -1550,7 +1550,7 @@ public class Menu
 			LevelsManager.PreparedPack prepared=null;
 			try{
 				if(gd.alive&&gd.menu==this&&gd.levelsManager==manager){
-					if(id!=manager.getCurrentId())saveProgressOrThrow();
+					if(id!=manager.getCurrentId()&&!packRecoveryRequired)saveProgressOrThrow();
 					prepared=manager.prepareLivePack(id,entry);
 				}
 			}catch(Exception ex){logDebug("Pack preparation failed: "+ex);}
@@ -1559,9 +1559,10 @@ public class Menu
 				if(!gd.alive||gd.isFinishing()||gd.isDestroyed()||gd.menu!=this||gd.levelsManager!=manager){
 					packSwitchInFlight=false;wakeLoop();return;
 				}
-				boolean success=false;
+				boolean success=false,activated=false;
 				try{
 					if(candidate!=null&&manager.activatePreparedPack(candidate)){
+						activated=true;
 						installingPackPresentation=true;
 						MapEditorController previousEditor=mapEditorController;
 						removeCommands();
@@ -1577,14 +1578,16 @@ public class Menu
 						gd.gameView.postInvalidateOnAnimation();
 						success=true;
 					}
-				}finally{
+				}catch(RuntimeException ex){logDebug("Pack publication failed: "+ex);}
+				finally{
+					packRecoveryRequired=!success&&(packRecoveryRequired||activated||level!=manager.getCurrentLevel());
 					installingPackPresentation=false;
 					packSwitchInFlight=false;
 					progress.dismiss();wakeLoop();
 				}
 				// If an active editor overwrite was saved but could not be reloaded,
 				// old selectors must not be used to start a race against the new file.
-				if(!success&&level!=manager.getCurrentLevel()){
+				if(packRecoveryRequired){
 					new AlertDialog.Builder(gd).setMessage(R.string.editor_reload_failed)
 						.setCancelable(false)
 						.setPositiveButton(R.string.ok,(d,w)->requestPackSwitch(gd,manager.getCurrentId(),null,completion))
@@ -1600,7 +1603,7 @@ public class Menu
 	 * physics, race clock, loader, replay state and statistics stay attached to this Menu. */
 	private boolean canRefreshPresentation(GDActivity gd){
 		return gd.alive&&!gd.isFinishing()&&!gd.isDestroyed()&&gd.isMenuShown()&&
-			gd.menu==this&&currentMenu==optionsMenu&&!rebuildingPresentation&&
+			gd.menu==this&&currentMenu==optionsMenu&&!rebuildingPresentation&&!isPackSwitchInFlight()&&
 			!gd.isEditorTest()&&!gd.isArcadeMode()&&!gd.isSpeedrunMode()&&!gd.isTrainingMode();
 	}
 	private void rebuildPresentation(GDActivity gd,boolean languageChanged){
@@ -1642,7 +1645,7 @@ public class Menu
 	}
 
 	public void handleAction(MenuElement item) {
-		if(packSwitchInFlight)return;
+		if(isPackSwitchInFlight())return;
 		cancelTrackStart();
 		final GDActivity gd = getGDActivity();
 

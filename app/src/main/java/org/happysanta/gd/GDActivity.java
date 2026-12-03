@@ -1276,9 +1276,10 @@ public class GDActivity extends Activity implements Runnable {
 		ReplayStore.cancelReads(ghostReadOwner);ReplayStore.cancelReads(libraryReadOwner);
 		gameView.setGhosts(null);
 		int sprites=physEngine._bytevI();
+		Physics next=new Physics(candidate);
 		levelLoader=candidate;
-		physEngine=new Physics(candidate);
-		gameView.setPhysicsEngine(physEngine);
+		physEngine=next;
+		gameView.setPhysicsEngine(next);
 		setMode(1);
 		physEngine.setLeague(league);
 		physEngine._doIV(sprites);

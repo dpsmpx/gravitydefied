@@ -21,7 +21,7 @@ assert "frameKeyboardOffset=viewport.toWorld(gd.getButtonsLayoutHeight()/2);" in
 assert "canvas.drawText(hudTimer.buffer(),hudTimer.start(),hudTimer.length()" in v
 menu=(root.parent/"Menu/Menu.java").read_text()
 rebuild=menu.split("private void rebuildPresentation(",1)[1].split("public void handleAction(",1)[0]
-assert "load(4)" in rebuild and "if(!rebuildingPresentation)setCurrentMenu(mainMenu, false)" in menu
+assert "load(4)" in rebuild and "if(!rebuildingPresentation&&!installingPackPresentation)setCurrentMenu(mainMenu, false)" in menu
 assert "optionsMenu.setNavTarget(ingameScreen)" in rebuild
 assert "mapEditorController.retainDraftFrom(previousEditor)" in rebuild
 assert "selectedTrack[group]=selected" in rebuild and "selectedLeague=leagueSelector.getSelectedOption()" in rebuild
