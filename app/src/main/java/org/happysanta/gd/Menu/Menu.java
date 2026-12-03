@@ -27,7 +27,7 @@ import org.happysanta.gd.Storage.Level;
 import org.happysanta.gd.Storage.LevelsManager;
 
 import java.io.File;
-import java.io.UnsupportedEncodingException;
+import java.nio.charset.StandardCharsets;
 
 import static org.happysanta.gd.Helpers.*;
 import static org.happysanta.gd.Helpers.logDebug;
@@ -147,6 +147,7 @@ public class Menu
 	private ActionMenuElement nextAction;
 	// private ActionMenuElement okAction;
 	private ActionMenuElement nameAction;
+	private ActionMenuElement finishConfirmAction;
 	private long lastTrackTime;
 	private int m_ajI;
 	private int m_atI;
@@ -183,7 +184,7 @@ public class Menu
 	// private AlertDialog alertDialog = null;
 	private Paint bgPaint;
 	private boolean rebuildingPresentation;
-	private volatile boolean packSwitchInFlight,packRecoveryRequired,scoreClearInFlight;
+	private volatile boolean packSwitchInFlight,packRecoveryRequired,scoreClearInFlight,scoreSaveInFlight;
 	private boolean installingPackPresentation;
 	public MenuScreen managerScreen;
 	public InstalledLevelsMenuScreen managerInstalledScreen;
@@ -735,24 +736,52 @@ public class Menu
 		}
 	}
 
-	private void saveCompletedTrack() {
-		// ATTENTION!!!
-		// WHEN CHANGING THIS CODE, COPY-PASTE TO startTrack() !!!
-
-		LevelsManager levelsManager = getLevelsManager();
-
-		try {
-			if(currentScores.getPlace(leagueSelector.getSelectedOption(),lastTrackTime)<3){
-				String name=new String(nameChars,"UTF-8");
+	/** Only the exact confirmation action for this finish may enqueue a score write. */
+	private void requestFinishScore(GDActivity gd,ActionMenuElement confirmed){
+		gd.runOnUiThread(()->{
+			if(!gd.alive||gd.isFinishing()||gd.isDestroyed()||gd.menu!=this||
+					!gd.isMenuShown()||currentMenu!=finishedMenu||isPackSwitchInFlight()||
+					confirmed!=finishConfirmAction||currentScores==null)return;
+			final LevelsManager manager=gd.levelsManager;
+			final HighScores displayed=currentScores;
+			final int league=leagueSelector.getSelectedOption();
+			final long time=lastTrackTime;
+			if(displayed.getLevelId()!=manager.getCurrentId()||displayed.getLevel()!=levelIndex||
+					displayed.getTrack()!=track||displayed.getPlace(league,time)>=3)return;
+			final String name=new String(nameChars,StandardCharsets.UTF_8);
+			final ProgressDialog progress=ProgressDialog.show(gd,getString(R.string.highscores),
+					getString(R.string.please_wait),true,false);
+			scoreSaveInFlight=true;
+			cancelTrackStart();invalidateMenuReads();
+			menuLoop.submit(()->{
+				HighScores saved=null;
 				long begin=System.nanoTime();
-				try{currentScores=levelsManager.recordHighScore(currentScores,leagueSelector.getSelectedOption(),name,lastTrackTime);}
+				try{
+					if(gd.alive&&gd.menu==this&&gd.levelsManager==manager&&currentMenu==finishedMenu&&
+							finishConfirmAction==confirmed&&manager.getCurrentId()==displayed.getLevelId())
+						saved=manager.recordHighScore(displayed,league,name,time);
+				}catch(RuntimeException e){logDebug("Finish score write failed");}
 				finally{reportFinishStage(scoreWriteProbe,"score write",begin);}
-			}
-		} catch (UnsupportedEncodingException e) {
-			e.printStackTrace();
-			showAlert(getString(R.string.error), e.getMessage(), null);
-		}
+				final HighScores result=saved;
+				gd.runOnUiThread(()->{
+					scoreSaveInFlight=false;wakeLoop();
+					if(!gd.alive||gd.isFinishing()||gd.isDestroyed()||gd.menu!=this||gd.levelsManager!=manager)return;
+					progress.dismiss();
+					if(currentMenu!=finishedMenu||finishConfirmAction!=confirmed||currentScores!=displayed)return;
+					if(result==null){
+						showAlert(getString(R.string.error),getString(R.string.score_save_failed),null);
+						return;
+					}
+					finishConfirmAction=null;
+					currentScores=result;
+					saveCompletedTrack();
+				});
+			});
+		});
+	}
 
+	/** Apply the existing unlock and result presentation once; no score I/O here. */
+	private void saveCompletedTrack() {
 		leagueCompleted = false;
 
 		finishedMenu.clear();
@@ -1177,6 +1206,7 @@ public class Menu
 				break;
 
 			case 2: // Finished
+				finishConfirmAction=null;
 				// finishTime = System.currentTimeMillis();
 				finishedMenu.clear();
 
@@ -1203,7 +1233,8 @@ public class Menu
 					finishedMenu.addItem(h2);
 
 					// finishedMenu.addItem(createEmptyLine(true));
-					finishedMenu.addItem(createAction(ActionMenuElement.OK));
+					finishConfirmAction=createAction(ActionMenuElement.OK);
+					finishedMenu.addItem(finishConfirmAction);
 					finishedMenu.addItem(nameAction);
 
 					setCurrentMenu(finishedMenu, false);
@@ -1563,7 +1594,7 @@ public class Menu
 		finally{reportFinishStage(progressWriteProbe,"progress write",progressBegin);}
 	}
 
-	public boolean isPackSwitchInFlight(){return packSwitchInFlight||packRecoveryRequired||scoreClearInFlight;}
+	public boolean isPackSwitchInFlight(){return packSwitchInFlight||packRecoveryRequired||scoreClearInFlight||scoreSaveInFlight;}
 	/** Confirmed transition: menu worker prepares, UI publishes, game worker waits.
 	 * No Activity recreation and no UI wait on a worker Future. */
 	public void requestPackSwitch(GDActivity gd,long id,org.happysanta.gd.Game.TrackCatalog.Entry entry,
@@ -1574,7 +1605,7 @@ public class Menu
 			boolean reset,java.util.function.Consumer<Boolean> completion){
 		final LevelsManager manager=gd.levelsManager;
 		if(!gd.alive||gd.isFinishing()||gd.isDestroyed()||gd.menu!=this||!gd.isMenuShown()||
-				currentMenu==null||packSwitchInFlight||scoreClearInFlight||rebuildingPresentation||gd.isEditorTest()||
+				currentMenu==null||packSwitchInFlight||scoreClearInFlight||scoreSaveInFlight||rebuildingPresentation||gd.isEditorTest()||
 				gd.isArcadeMode()||gd.isTrainingMode()||gd.isSpeedrunMode()){
 			completion.accept(false);return;
 		}
@@ -1957,7 +1988,7 @@ public class Menu
 					return;
 				}
 				if (item instanceof ActionMenuElement && ((ActionMenuElement) item).getActionValue() == ActionMenuElement.OK) {
-					saveCompletedTrack();
+					requestFinishScore(gd,(ActionMenuElement)item);
 					return;
 				}
 				if (item == trackSelector) {

@@ -36,6 +36,7 @@ Only allowlisted timing labels and numeric aggregates are printed. Do not send u
 | RESET-02 | Interrupt confirmed reset by force-stopping disposable profile; reopen | Pending reset resumes if persisted, no old progress rewritten |
 | MODE-01 | Training checkpoint, arcade/random arcade, editor test, speedrun | No classic records or unlock contamination |
 | READ-01 | Open track statistics, high scores and achievements; navigate away quickly and start a race or switch packs | No obsolete results, latest screen loads, game-thread mailbox is not occupied by browsing; storage lock contention may remain |
+| FIN-04 | Confirm a qualifying result repeatedly, including name changes and Home/resume; on a disposable fault-injected build fail score storage once and retry | Exactly one accepted record per confirmation, no premature unlock or result navigation on write failure, result available after successful retry |
 | SCORE-01 | In a disposable profile confirm score deletion for one custom pack, repeat input, background/resume, then inspect other packs | Only confirmed pack's classic scores cleared; no repeated action, false success, lost progress or replay deletion |
 | LIFE-01 | Home/resume, screen off/on, repeated transitions | No crashes, stuck modal, or stale controls |
 

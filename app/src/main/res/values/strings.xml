@@ -563,4 +563,5 @@
     <string name="tilt_steering">Tilt steering</string>
     <string name="tilt_hint">Hold the device steady in a comfortable upright position when entering or resuming a race. Tilt left or right to lean; use the normal keys for throttle and brake. Touch and gamepad controls remain available.</string>
     <string name="tilt_unavailable">No gravity or accelerometer sensor is available.</string>
+    <string name="score_save_failed">Could not save the score. Confirm again to retry.</string>
 </resources>
