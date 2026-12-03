@@ -55,6 +55,9 @@ public class Menu
 	private Command backCommand;
 	private MenuScreen mainMenu;
 	private MenuScreen statisticsMenu;
+	private MenuScreen trainingPauseMenu, trainingResultMenu;
+	private ActionMenuElement trainingStart, trainingSave, trainingRetry, trainingRestart, trainingResultRetry, trainingResultRestart;
+	private TextMenuElement trainingResultTime;
 	private MenuScreen playMenu;
 	private MenuScreen optionsMenu;
 	private MenuScreen aboutScreen;
@@ -344,6 +347,8 @@ public class Menu
 				highScoreMenu = new MenuScreen(getString(R.string.highscores), playMenu);
 				finishedMenu = new MenuScreen(getString(R.string.finished), playMenu);
 				ingameScreen = new MenuScreen(getString(R.string.ingame), playMenu);
+				trainingPauseMenu = new MenuScreen(getString(R.string.training_mode), playMenu);
+				trainingResultMenu = new MenuScreen(getString(R.string.training_finished), playMenu);
 				nameScreen = new NameInputMenuScreen(getString(R.string.enter_name), finishedMenu, nameChars);
 				eraseScreen = new MenuScreen(getString(R.string.confirm_clear), optionsMenu);
 				resetScreen = new MenuScreen(getString(R.string.confirm_reset), eraseScreen);
@@ -380,6 +385,8 @@ public class Menu
 				highScoreMenu.addItem(createAction(ActionMenuElement.BACK));
 				startItem = new ActionMenuElement(getString(R.string.start) + ">", this);
 				playMenu.addItem(startItem);
+				trainingStart = new ActionMenuElement(getString(R.string.training_mode) + ">", this);
+				playMenu.addItem(trainingStart);
 				playMenu.addItem(levelSelector);
 				playMenu.addItem(trackSelector);
 				playMenu.addItem(leagueSelector);
@@ -473,6 +480,23 @@ public class Menu
 				ingameScreen.addItem(new SimpleMenuElementNew(getString(R.string.options), optionsMenu, this));
 				ingameScreen.addItem(new SimpleMenuElementNew(getString(R.string.help), helpMenu, this));
 				ingameScreen.addItem(createAction(ActionMenuElement.PLAY_MENU));
+				trainingSave = new ActionMenuElement(getString(R.string.checkpoint_save), this);
+				trainingRetry = new ActionMenuElement(getString(R.string.checkpoint_retry), this);
+				trainingRestart = new ActionMenuElement(getString(R.string.training_restart), this);
+				trainingPauseMenu.addItem(new TextMenuElement(getString(R.string.training_notice)));
+				trainingPauseMenu.addItem(new ActionMenuElement(getString(R.string._continue), ActionMenuElement.CONTINUE, this));
+				trainingPauseMenu.addItem(trainingSave);
+				trainingPauseMenu.addItem(trainingRetry);
+				trainingPauseMenu.addItem(trainingRestart);
+				trainingPauseMenu.addItem(createAction(ActionMenuElement.PLAY_MENU));
+				trainingResultTime = new TextMenuElement("");
+				trainingResultRetry = new ActionMenuElement(getString(R.string.checkpoint_retry), this);
+				trainingResultRestart = new ActionMenuElement(getString(R.string.training_restart), this);
+				trainingResultMenu.addItem(trainingResultTime);
+				trainingResultMenu.addItem(new TextMenuElement(getString(R.string.training_notice)));
+				trainingResultMenu.addItem(trainingResultRetry);
+				trainingResultMenu.addItem(trainingResultRestart);
+				trainingResultMenu.addItem(createAction(ActionMenuElement.PLAY_MENU));
 				nameAction = new ActionMenuElement(getString(R.string.name) + " - " + new String(nameChars), 0, this);
 				okCommand = new Command(getString(R.string.ok), 4, 1);
 				backCommand = new Command(getString(R.string.back), 2, 1);
@@ -793,7 +817,7 @@ public class Menu
 				ingameRestartAction.setText(getString(R.string.restart) + ": " + loader.getLevelName(levelIndex, track));
 				m_SZ = false;
 				ingameScreen.resetHighlighted();
-				setCurrentMenu(ingameScreen, false);
+				setCurrentMenu(gd.isTrainingMode() ? trainingPauseMenu : ingameScreen, false);
 				break;
 
 			case 2: // Finished
@@ -828,6 +852,13 @@ public class Menu
 				} else {
 					saveCompletedTrack();
 				}
+				break;
+
+			case 3: // Training finish: no score or unlock writes.
+				levelIndex = levelSelector.getSelectedOption();
+				track = trackSelector.getSelectedOption();
+				trainingResultTime.setText(getString(R.string.time) + ": " + getDurationString(lastTrackTime));
+				setCurrentMenu(trainingResultMenu, false);
 				break;
 
 			default:
@@ -976,7 +1007,7 @@ public class Menu
 	}
 
 	public void back() {
-		if (currentMenu == ingameScreen) {
+		if (currentMenu == ingameScreen || currentMenu == trainingPauseMenu) {
 			getGDActivity().menuToGame();
 			return;
 		}
@@ -1029,8 +1060,10 @@ public class Menu
 			trackSelector.setUnlockedCount(level.getUnlocked(levelSelector.getSelectedOption()));
 			trackSelector.setSelectedOption(selectedTrack[levelSelector.getSelectedOption()]);
 		}
-		if (newMenu == mainMenu || newMenu == playMenu && gd.physEngine != null)
-			gd.physEngine._casevV();
+		if (newMenu == mainMenu || newMenu == playMenu) {
+			if (gd.isTrainingMode()) gd.setTrainingMode(false);
+			if (gd.physEngine != null) gd.physEngine._casevV();
+		}
 
 		if (currentMenu != null)
 			currentMenu.onHide(newMenu);
@@ -1123,11 +1156,55 @@ public class Menu
 			return;
 		}
 
+		if (item == trainingSave || item == trainingRetry || item == trainingResultRetry) {
+			if (!gd.isTrainingMode()) return;
+			boolean retry = item != trainingSave;
+			if (retry && !gd.hasTrainingCheckpoint()) {
+				showAlert(getString(R.string.training_mode), getString(R.string.checkpoint_unavailable), null);
+				return;
+			}
+			gd.requestTrainingCheckpoint(retry);
+			gd.menuToGame();
+			return;
+		}
+		if (item == trainingRestart || item == trainingResultRestart) {
+			if (!gd.isTrainingMode()) return;
+			m_SZ = true;
+			gd.menuToGame();
+			return;
+		}
+		if (item instanceof ActionMenuElement && currentMenu == trainingPauseMenu &&
+				((ActionMenuElement) item).getActionValue() == ActionMenuElement.CONTINUE) {
+			gd.menuToGame();
+			return;
+		}
+		if (item == trainingStart) {
+			if (levelSelector.getSelectedOption() > levelSelector.getUnlockedCount() ||
+					trackSelector.getSelectedOption() > trackSelector.getUnlockedCount() ||
+					leagueSelector.getSelectedOption() > leagueSelector.getUnlockedCount()) {
+				showAlert(getString(R.string.app_name), getString(R.string.complete_to_unlock), null);
+				return;
+			}
+			try {
+				getLevelLoader()._doIII(levelSelector.getSelectedOption(), trackSelector.getSelectedOption());
+			} catch (InvalidTrackException e) {
+				showAlert(getString(R.string.oops), getString(R.string.e_level_damaged), null);
+				return;
+			}
+			gd.setTrainingMode(true);
+			gd.physEngine._avV();
+			gd.physEngine.setLeague(leagueSelector.getSelectedOption());
+			m_SZ = true;
+			gd.menuToGame();
+			return;
+		}
+
 		if (item == startItem)
 			if (levelSelector.getSelectedOption() > levelSelector.getUnlockedCount() || trackSelector.getSelectedOption() > trackSelector.getUnlockedCount() || leagueSelector.getSelectedOption() > leagueSelector.getUnlockedCount()) {
 				showAlert(getString(R.string.app_name), getString(R.string.complete_to_unlock), null);
 				return;
 			} else {
+				gd.setTrainingMode(false);
 				gd.physEngine._avV();
 				startTrack(levelSelector.getSelectedOption(), trackSelector.getSelectedOption());
 				gd.physEngine.setLeague(leagueSelector.getSelectedOption());

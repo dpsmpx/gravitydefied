@@ -1048,6 +1048,150 @@ public class Physics {
 		}
 	}
 
+    /**
+     * In-memory training checkpoint (2026-12-03). No serialization or replay pose
+     * approximation: copy every integration buffer and mutable body parameter.
+     * Rendering preferences remain live; held inputs are deliberately released.
+     */
+    public static final class Checkpoint {
+        private final Object track;
+        private final int[] collision;
+        private final int[][] bodies = new int[6][4];
+        private final boolean[] bodyFlags = new boolean[6];
+        private final int[][][] states = new int[6][6][9];
+        private final int[][] constraints = new int[10][9];
+        private final int m_vaI;
+        private final int m_waI;
+        private final int m_xaI;
+        private final int m_cI;
+        private final int m_EI;
+        private final int m_CI;
+        private final int m_lastNX;
+        private final int m_lastNY;
+        private final int m_penetrationI;
+        private final int m_TI;
+        private final int m_kI;
+        private final int m_tI;
+        private final int m_oI;
+        private final int m_nI;
+        private final boolean m_bZ;
+        private final boolean m_NZ;
+        private final boolean m_IZ;
+        private final boolean m_mZ;
+        private final boolean m_vZ;
+        private final boolean m_afZ;
+        private final boolean m_dZ;
+        private final boolean m_FZ;
+        private final boolean m_XZ;
+        private final boolean m_wZ;
+        private final boolean m_RZ;
+
+        private Checkpoint(Physics engine) {
+            track = engine.m_lf.levels;
+            collision = engine.m_lf.captureCollisionState();
+            m_vaI = engine.m_vaI;
+            m_waI = engine.m_waI;
+            m_xaI = engine.m_xaI;
+            m_cI = engine.m_cI;
+            m_EI = engine.m_EI;
+            m_CI = engine.m_CI;
+            m_lastNX = engine.m_lastNX;
+            m_lastNY = engine.m_lastNY;
+            m_penetrationI = engine.m_penetrationI;
+            m_TI = engine.m_TI;
+            m_kI = engine.m_kI;
+            m_tI = engine.m_tI;
+            m_oI = engine.m_oI;
+            m_nI = engine.m_nI;
+            m_bZ = engine.m_bZ;
+            m_NZ = engine.m_NZ;
+            m_IZ = engine.m_IZ;
+            m_mZ = engine.m_mZ;
+            m_vZ = engine.m_vZ;
+            m_afZ = engine.m_afZ;
+            m_dZ = engine.m_dZ;
+            m_FZ = engine.m_FZ;
+            m_XZ = engine.m_XZ;
+            m_wZ = engine.m_wZ;
+            m_RZ = engine.m_RZ;
+            for (int i = 0; i < 6; i++) {
+                k body = engine.m_Hak[i];
+                bodies[i] = new int[]{body.m_aI, body.m_intI, body.m_forI, body.m_newI};
+                bodyFlags[i] = body.m_doZ;
+                for (int j = 0; j < 6; j++) states[i][j] = capturePart(body.m_ifan[j]);
+            }
+            for (int i = 0; i < 10; i++) constraints[i] = capturePart(engine.m_ian[i]);
+        }
+    }
+
+    private static int[] capturePart(SimpleMenuElement part) {
+        return new int[]{part.x, part.y, part.m_bI, part.m_eI, part.m_dI, part.m_gotoI, part.m_nullI, part.m_longI, part.m_fI};
+    }
+
+    private static void restorePart(SimpleMenuElement part, int[] values) {
+        part.x = values[0];
+        part.y = values[1];
+        part.m_bI = values[2];
+        part.m_eI = values[3];
+        part.m_dI = values[4];
+        part.m_gotoI = values[5];
+        part.m_nullI = values[6];
+        part.m_longI = values[7];
+        part.m_fI = values[8];
+    }
+
+    public synchronized Checkpoint captureCheckpoint() {
+        if (m_IZ || m_mZ || m_RZ || m_vZ || _newvZ()) return null;
+        synchronized (m_Hak) {
+            return new Checkpoint(this);
+        }
+    }
+
+    public synchronized boolean restoreCheckpoint(Checkpoint checkpoint) {
+        if (checkpoint == null || checkpoint.track != m_lf.levels) return false;
+        synchronized (m_Hak) {
+            m_vaI = checkpoint.m_vaI;
+            m_waI = checkpoint.m_waI;
+            m_xaI = checkpoint.m_xaI;
+            m_cI = checkpoint.m_cI;
+            m_EI = checkpoint.m_EI;
+            m_CI = checkpoint.m_CI;
+            m_lastNX = checkpoint.m_lastNX;
+            m_lastNY = checkpoint.m_lastNY;
+            m_penetrationI = checkpoint.m_penetrationI;
+            m_TI = checkpoint.m_TI;
+            m_kI = checkpoint.m_kI;
+            m_tI = checkpoint.m_tI;
+            m_oI = checkpoint.m_oI;
+            m_nI = checkpoint.m_nI;
+            m_bZ = checkpoint.m_bZ;
+            m_NZ = checkpoint.m_NZ;
+            m_IZ = checkpoint.m_IZ;
+            m_mZ = checkpoint.m_mZ;
+            m_vZ = checkpoint.m_vZ;
+            m_afZ = checkpoint.m_afZ;
+            m_dZ = checkpoint.m_dZ;
+            m_FZ = checkpoint.m_FZ;
+            m_XZ = checkpoint.m_XZ;
+            m_wZ = checkpoint.m_wZ;
+            m_RZ = checkpoint.m_RZ;
+            for (int i = 0; i < 6; i++) {
+                k body = m_Hak[i];
+                body.m_aI = checkpoint.bodies[i][0];
+                body.m_intI = checkpoint.bodies[i][1];
+                body.m_forI = checkpoint.bodies[i][2];
+                body.m_newI = checkpoint.bodies[i][3];
+                body.m_doZ = checkpoint.bodyFlags[i];
+                for (int j = 0; j < 6; j++) restorePart(body.m_ifan[j], checkpoint.states[i][j]);
+            }
+            for (int i = 0; i < 10; i++) restorePart(m_ian[i], checkpoint.constraints[i]);
+            m_lf.restoreCollisionState(checkpoint.collision);
+            _nullvV();
+            _charvV();
+        }
+        return true;
+    }
+
 	public int getReplayInputX() {
 		return replayInputX;
 	}

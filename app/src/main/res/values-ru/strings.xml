@@ -307,4 +307,13 @@
     <string name="stats_abandoned">Прерванные попытки</string>
     <string name="stats_race_time">Общее время заездов</string>
     <string name="stats_best_time">Лучшее время финиша</string>
+    <string name="training_mode">Тренировка</string>
+    <string name="training_finished">Тренировка завершена</string>
+    <string name="training_notice">Тренировка не сохраняет рекорды, призраков и не открывает трассы.</string>
+    <string name="training_restart">Начать трассу заново</string>
+    <string name="checkpoint_save">Поставить контрольную точку</string>
+    <string name="checkpoint_retry">Вернуться к контрольной точке</string>
+    <string name="checkpoint_saved">Контрольная точка сохранена</string>
+    <string name="checkpoint_restored">Контрольная точка восстановлена</string>
+    <string name="checkpoint_unavailable">Контрольная точка недоступна. Установите её во время заезда.</string>
 </resources>

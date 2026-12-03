@@ -106,13 +106,65 @@ public class GDActivity extends Activity implements Runnable {
 	private Replay ghostReplay;
 	private PlayerStatistics playerStatistics;
 	private boolean statisticsAttemptActive;
+	private volatile boolean trainingMode;
+	private volatile Physics.Checkpoint trainingCheckpoint;
+	private volatile int trainingRequest;
+	private static final int CAPTURE_CHECKPOINT = 1;
+	private static final int RETRY_CHECKPOINT = 2;
+
+	public boolean isTrainingMode() { return trainingMode; }
+	public boolean hasTrainingCheckpoint() { return trainingCheckpoint != null; }
+
+	public void setTrainingMode(boolean enabled) {
+		if (enabled != trainingMode) endStatisticsAttempt(PlayerStatistics.Outcome.ABANDONED);
+		trainingMode = enabled;
+		trainingCheckpoint = null;
+		trainingRequest = 0;
+	}
+
+	public void requestTrainingCheckpoint(boolean retry) {
+		if (trainingMode) trainingRequest = retry ? RETRY_CHECKPOINT : CAPTURE_CHECKPOINT;
+	}
+
+	private void processTrainingRequest() {
+		int request = trainingRequest;
+		trainingRequest = 0;
+		if (!trainingMode) return;
+		if (request == CAPTURE_CHECKPOINT) {
+			Physics.Checkpoint checkpoint = startedTime > 0L && m_byteJ == 0L
+					? physEngine.captureCheckpoint() : null;
+			if (checkpoint != null) {
+				trainingCheckpoint = checkpoint;
+				gameView.showInfoMessage(getString(R.string.checkpoint_saved), 1500);
+			} else {
+				gameView.showInfoMessage(getString(R.string.checkpoint_unavailable), 1500);
+			}
+		} else if (request == RETRY_CHECKPOINT) {
+			if (!restoreTrainingCheckpoint()) restart(true);
+		}
+	}
+
+	private boolean restoreTrainingCheckpoint() {
+		if (!trainingMode || !physEngine.restoreCheckpoint(trainingCheckpoint)) return false;
+		replayRecorder.cancel();
+		gameView._casevV();
+		startedTime = System.currentTimeMillis();
+		m_forJ = startedTime;
+		finishedTime = pausedTime = pausedTimeStarted = m_byteJ = 0L;
+		gameView.showInfoMessage(getString(R.string.checkpoint_restored), 1500);
+		return true;
+	}
+
+	private void restartAfterCrash() {
+		if (!restoreTrainingCheckpoint()) restart(true);
+	}
 
 	public PlayerStatistics.Snapshot getPlayerStatistics() {
 		return playerStatistics.snapshot();
 	}
 
 	private void startStatisticsAttempt() {
-		if (!statisticsAttemptActive) {
+		if (!trainingMode && !statisticsAttemptActive) {
 			statisticsAttemptActive = true;
 			playerStatistics.startAttempt();
 		}
@@ -631,6 +683,7 @@ public class GDActivity extends Activity implements Runnable {
 				menu.showMenu(1);
 				if (menu.canStartTrack())
 					restart(true);
+				else processTrainingRequest();
 			}
 
 			long nowPhysicsNanos = System.nanoTime();
@@ -654,7 +707,7 @@ public class GDActivity extends Activity implements Runnable {
 				if (k != 4 && startedTime == 0L) {
 					startedTime = System.currentTimeMillis();
 					pausedTimeStarted = 0L;
-					replayRecorder.start();
+					if (!trainingMode) replayRecorder.start();
 					startStatisticsAttempt();
 				}
 
@@ -666,8 +719,11 @@ public class GDActivity extends Activity implements Runnable {
 					m_byteJ = System.currentTimeMillis() + 3000L;
 					gameView.showInfoMessage(getString(R.string.crashed), 3000);
 				}
-				if (m_byteJ != 0L && m_byteJ < System.currentTimeMillis())
-					restart(true);
+				if (m_byteJ != 0L && m_byteJ < System.currentTimeMillis()) {
+					restartAfterCrash();
+					physicsAccumulatorNanos = 0L;
+					break;
+				}
 				if (k == 5) {
 					endStatisticsAttempt(PlayerStatistics.Outcome.CRASH);
 					finishedTime = System.currentTimeMillis();
@@ -680,7 +736,7 @@ public class GDActivity extends Activity implements Runnable {
 							Thread.sleep(l2);
 					} catch (InterruptedException _ex) {
 					}
-					restart(true);
+					restartAfterCrash();
 					physicsAccumulatorNanos = 0L;
 				} else if (k == 4) {
 					endStatisticsAttempt(PlayerStatistics.Outcome.ABANDONED);
@@ -693,13 +749,15 @@ public class GDActivity extends Activity implements Runnable {
 					endStatisticsAttempt(PlayerStatistics.Outcome.FINISH);
 					finishedTime = System.currentTimeMillis();
 					long completedTimeCs = (finishedTime - startedTime - pausedTime) / 10L;
-					saveBestReplay(completedTimeCs);
+					if (!trainingMode) saveBestReplay(completedTimeCs);
 					goalLoop();
 					menu.setLastTrackTime(completedTimeCs);
-					menu.showMenu(2);
+					menu.showMenu(trainingMode ? 3 : 2);
 
 					if (menu.canStartTrack())
 						restart(true);
+					else processTrainingRequest();
+					physicsAccumulatorNanos = 0L;
 					if (!alive) {
 						Helpers.logDebug("!alive (2)");
 						break;
@@ -891,6 +949,8 @@ public class GDActivity extends Activity implements Runnable {
 		}
 
 		endStatisticsAttempt(PlayerStatistics.Outcome.ABANDONED);
+		trainingCheckpoint = null;
+		trainingRequest = 0;
 		replayRecorder.cancel();
 		loadBestReplay();
 
@@ -911,7 +971,7 @@ public class GDActivity extends Activity implements Runnable {
 	}
 
 	private void loadBestReplay() {
-		if (gameView == null || levelsManager == null || menu == null) {
+		if (trainingMode || gameView == null || levelsManager == null || menu == null) {
 			ghostReplay = null;
 			if (gameView != null)
 				gameView.setGhostReplay(null);

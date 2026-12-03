@@ -512,6 +512,21 @@ public class Loader {
 		return byte1;
 	}
 
+	// Training checkpoints: collision search window, not the immutable track geometry.
+	public int[] captureCollisionState() {
+		return new int[]{m_eaI, m_faI, m_aI, m_kI, m_eI, m_dI, m_distanceI};
+	}
+
+	public void restoreCollisionState(int[] state) {
+		m_eaI = state[0];
+		m_faI = state[1];
+		m_aI = state[2];
+		m_kI = state[3];
+		m_eI = state[4];
+		m_dI = state[5];
+		m_distanceI = state[6];
+	}
+
 	public boolean isShadowsEnabled() {
 		return shadowsEnabled;
 	}

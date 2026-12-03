@@ -7,7 +7,8 @@ This roadmap concerns the independent dpsmpx Android fork. Preserve the classic 
 ## Phase 1 — Local gameplay and progression
 - [x] Persistent local player statistics v1: attempts, crashes, finishes, abandoned attempts, elapsed racing time and best completed time; English/Russian statistics screen.
 - [ ] Statistics v2: per-track/per-mode breakdowns, unique tracks completed, distance, airtime, longest jump, maximum speed, wheelies, flips and landing metrics.
-- [ ] Training mode: capture and restore a complete physics checkpoint; retry difficult sections, clear checkpoints on track/league change, show training status, exclude training runs from standard records, unlocks and best ghosts.
+- [x] Training mode v1: one replaceable in-memory physics checkpoint, manual/automatic retry, full restart, dedicated result screen and visible training status; unlocked tracks/leagues only, no standard records, unlocks, ghosts or competitive statistics.
+- [ ] Training device regression: verify checkpoint round-trip on jumps, slopes, wheelies, crashes, pause/resume and track/league changes; consider multiple checkpoints and training-only statistics.
 - [ ] Speedrun: sequential pack runs, cumulative real race time, splits, crash handling, restart/abort and dedicated records; categories Any%, completion and no-crash.
 - [ ] Achievements: local, event-based, versioned progress, including finishes, no-crash runs, wheelies, jumps and difficult tracks. Clearly define thresholds and distinguish training from competitive runs.
 

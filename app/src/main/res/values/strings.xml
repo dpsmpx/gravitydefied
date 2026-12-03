@@ -303,4 +303,13 @@
     <string name="stats_abandoned">Abandoned attempts</string>
     <string name="stats_race_time">Total race time</string>
     <string name="stats_best_time">Fastest finish</string>
+    <string name="training_mode">Training</string>
+    <string name="training_finished">Training finished</string>
+    <string name="training_notice">Training does not save records, ghosts or unlock tracks.</string>
+    <string name="training_restart">Restart from start</string>
+    <string name="checkpoint_save">Set checkpoint</string>
+    <string name="checkpoint_retry">Retry checkpoint</string>
+    <string name="checkpoint_saved">Checkpoint saved</string>
+    <string name="checkpoint_restored">Checkpoint restored</string>
+    <string name="checkpoint_unavailable">Checkpoint unavailable. Set it during a live run.</string>
 </resources>

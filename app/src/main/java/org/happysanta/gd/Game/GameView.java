@@ -761,6 +761,11 @@ public class GameView extends View {
 					time = (finished - gd.startedTime - gd.pausedTime) / 10;
 				}
 				drawTimer(time);
+				if (gd.isTrainingMode()) {
+					String label = gd.getString(R.string.training_mode);
+					canvas.drawText(label, getScaledWidth() - timerFont.measureText(label) - 12,
+							-infoFont.ascent() + 17, timerFont);
+				}
 			}
 			if (infoMessage != null) {
 				setColor(0, 0, 0);

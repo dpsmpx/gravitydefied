@@ -19,6 +19,8 @@ This repository is based on the Android port created and maintained by Gregory K
 * **Impossible track:** added a final **Impossible** track that combines sections from the original track sets and includes start/finish boundary extensions to keep the course playable.
 * **Full track editor:** integrated an in-game editor for creating and editing tracks and level packs.
 
+* **Training mode:** practice unlocked courses with a replaceable checkpoint and automatic retry; training does not affect regular records, ghosts or progress.
+
 ### Android and user interface
 * **Russian localization:** added a complete Russian translation alongside English, with an in-game language selector and persistent language preference.
 * **Perspective rendering fixes and improvements:** corrected perspective track alignment and vertical positioning so the bike is displayed between the perspective track lines.
