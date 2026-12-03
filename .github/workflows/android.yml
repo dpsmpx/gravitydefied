@@ -195,6 +195,9 @@ jobs:
           javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Storage/Replay.java tests/ReplayPoseTest.java
           java -cp /tmp/gd-tests ReplayPoseTest
           python3 tests/ghost_render_test.py
+          python3 tests/render_snapshot_test.py
+          javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Game/HudTimerText.java tests/HudTimerTextTest.java
+          java -cp /tmp/gd-tests HudTimerTextTest
 
       - name: Test analog stick hysteresis and neutral re-arm
         run: |
