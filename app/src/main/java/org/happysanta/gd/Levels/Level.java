@@ -19,6 +19,8 @@ public class Level {
 	public int m_intI;
 	public int points[][];
 	public String levelName;
+	private String sourceGeometry;
+	public String getSourceGeometry(){return sourceGeometry;}
 	private int m_aI;
 	private int m_dI;
 	private int m_eI;
@@ -41,6 +43,7 @@ public class Level {
 	}
 
 	public void clear() {
+		sourceGeometry=null;
 		startX = 0;
 		startY = 0;
 		finishX = 0xc80000;
@@ -177,6 +180,7 @@ public class Level {
 			int firstPointY = in.readInt();
 			int k1 = firstPointX;
 			int l1 = firstPointY;
+			boolean valid=pointsCount>=2&&k1>=-32768&&k1<=32767&&l1>=-32768&&l1<=32767;
 			unpackInt(k1, l1);
 			for (int i = 1; i < pointsCount; i++) {
 				int x;
@@ -192,8 +196,11 @@ public class Level {
 				}
 				k1 += x;
 				l1 += y;
+				valid=valid&&k1>=-32768&&k1<=32767&&l1>=-32768&&l1<=32767;
 				unpackInt(k1, l1);
 			}
+
+			if(valid)sourceGeometry=MrgValidator.loadedGeometryHash(startX,startY,finishX,finishY,points,this.pointsCount);
 
 			/*logDebug("Points: ");
 			for (int[] point: points) {

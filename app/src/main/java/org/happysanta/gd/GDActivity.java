@@ -250,14 +250,20 @@ public class GDActivity extends Activity implements Runnable {
 	}
 
 	public PlayerStatistics.Snapshot getSelectedTrackStatistics() {
-		return playerStatistics.snapshot(PlayerStatistics.trackKey(levelsManager.getCurrentId(),
-				menu.getSelectedLevel(), menu.getSelectedTrack()));
+		try{
+			int g=menu.getSelectedLevel(),t=menu.getSelectedTrack();
+			org.happysanta.gd.Levels.Level selected=levelLoader.readReplayTrack(g,t);
+			return playerStatistics.snapshot(PlayerStatistics.geometryKey(levelsManager.getCurrentId(),g,selected.getSourceGeometry()));
+		}catch(Exception e){return playerStatistics.snapshot((String)null);}
+	}
+	public PlayerStatistics.Snapshot getLegacySelectedTrackStatistics(){
+		return playerStatistics.snapshot(PlayerStatistics.trackKey(levelsManager.getCurrentId(),menu.getSelectedLevel(),menu.getSelectedTrack()));
 	}
 
 	private synchronized void startStatisticsAttempt() {
 		if (!trainingMode && !isSpeedrunMode() && !statisticsAttemptActive) {
 			statisticsAttemptActive = true;
-			statisticsTrackKey = PlayerStatistics.trackKey(levelsManager.getCurrentId(), levelLoader.m_nullI, levelLoader.m_fI);
+			statisticsTrackKey = PlayerStatistics.geometryKey(levelsManager.getCurrentId(),levelLoader.m_nullI,levelLoader.levels.getSourceGeometry());
 			statisticsDifficultTrack = levelLoader.m_nullI >= 2;
 			raceTelemetry = new RaceTelemetry();
 			activeReplayIdentity = currentReplayIdentity();
@@ -863,8 +869,7 @@ public class GDActivity extends Activity implements Runnable {
 					pausedTimeStarted = 0L;
 					if (!trainingMode && !isSpeedrunMode()) replayRecorder.start();
 					startStatisticsAttempt();
-					if (!editorTest && !isArcadeMode()) new TrackCatalogStore(this).markPlayed(levelsManager.getCurrentId(), levelLoader.m_nullI,
-							levelLoader.m_fI, levelLoader.getLevelName(levelLoader.m_nullI, levelLoader.m_fI));
+					if (!editorTest && !isArcadeMode()) new TrackCatalogStore(this).markPlayed(levelsManager.getCurrentId(),levelLoader.m_nullI,levelLoader.levels.getSourceGeometry());
 				}
 
 				if (k == 0 || k == 1 || k == 2) sampleStatistics(PHYSICS_STEP_NANOS);
