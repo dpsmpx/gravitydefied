@@ -97,6 +97,11 @@ assert "completion.accept(true)" in select
 switch=menu_source.split("public void requestPackSwitch(",1)[1].split("private boolean canRefreshPresentation(",1)[0]
 assert switch.index("packSwitchInFlight=true")<switch.index("menuLoop.submit(")<switch.index("manager.prepareLivePack(")<switch.index("gd.runOnUiThread(")<switch.index("manager.activatePreparedPack(")<switch.index("gd.installLivePack(")
 assert "if(id!=manager.getCurrentId()&&!packRecoveryRequired)saveProgressOrThrow();" in switch
+assert "if(reset){packRecoveryRequired=true;gd.fullResetting=true;}" in switch
+assert switch.index("gd.abandonStatisticsAttempt()")<switch.index("manager.prepareResetPack()")
+assert "setCurrentMenu(reset?mainMenu:playMenu,false)" in switch
+assert "if(reset)gd.fullResetting=false;" in switch
+assert "requestPackTransition(gd,manager.getCurrentId(),null,reset,completion)" in switch
 assert "restartApp(" not in switch and "for(int step=1;step<=4;step++)load(step)" in switch
 assert "packRecoveryRequired=!success&&(packRecoveryRequired||activated||level!=manager.getCurrentLevel())" in switch
 assert "catch(RuntimeException ex)" in switch and "if(packRecoveryRequired)" in switch
@@ -104,4 +109,32 @@ assert "return packSwitchInFlight||packRecoveryRequired;" in menu_source
 assert "level!=manager.getCurrentLevel()" in menu_source.split("private synchronized void saveProgressOrThrow(",1)[1].split("public boolean isPackSwitchInFlight",1)[0]
 editor=(menu/"MapEditorController.java").read_text().split("private void savePack(",1)[1].split("private void usePack(",1)[0]
 assert "switchPackAsync(gd,savedId,null" in editor and "restartApp(" not in editor
-print("Pack archive SQL, list rendering, asynchronous operations and hot pack switch contracts PASS")
+reset=manager.split("public synchronized void completeFullReset()",1)[1].split("public synchronized PreparedPack prepareResetPack()",1)[0]
+assert reset.index("Settings.setFullResetPending(true)")<reset.index("edited.delete()")<reset.index("ReplayStore.deleteForLevelChecked(1)")<reset.index("dataSource.resetClassicProgress()")<reset.index("Settings.resetAll()")<reset.index("Settings.setFullResetPending(false)")
+assert "ReplayStore.deleteAll()" not in reset
+transaction=source.split("public synchronized void resetClassicProgress()",1)[1].split("public synchronized boolean updatePackLabels",1)[0]
+assert transaction.index("db.beginTransaction()")<transaction.index("resetAllLevelsSettings()")<transaction.index("clearHighScores(0)")<transaction.index("updateLevelMetadata(original)")<transaction.index("db.setTransactionSuccessful()")<transaction.index("db.endTransaction()")
+assert "finally{db.endTransaction();}" in transaction
+settings=(root.parent/"Settings.java").read_text()
+assert "preferences.edit().putBoolean(RESET_PENDING,pending).commit()" in settings
+activity=(root.parent/"GDActivity.java").read_text()
+assert activity.index("if(Settings.isFullResetPending())")<activity.index("levelLoader = new Loader(levelsManager.getCurrentLevelsFile())")
+assert "levelsManager.completeFullReset()" in activity
+full=menu_source.split("private void resetAll()",1)[1].split("public void removeCommands()",1)[0]
+assert "requestPackTransition(" in full and "destroyApp(" not in full
+# SQLite rollback must preserve archived progress and scores when a later reset step fails.
+db.commit()
+db.execute("BEGIN")
+db.execute("UPDATE levels SET unlocked_easy=0")
+db.execute("DELETE FROM highscores")
+db.rollback()
+assert db.execute("SELECT unlocked_easy FROM levels WHERE _id=2").fetchone()==(9,)
+assert db.execute("SELECT time FROM highscores WHERE level_id=2").fetchone()==(1234,)
+db.execute("BEGIN")
+db.execute("UPDATE levels SET unlocked_easy=0")
+db.execute("DELETE FROM highscores")
+db.commit()
+assert db.execute("SELECT COUNT(*) FROM levels").fetchone()==(3,)
+assert db.execute("SELECT COUNT(*) FROM highscores").fetchone()==(0,)
+assert db.execute("SELECT unlocked_easy FROM levels WHERE _id=2").fetchone()==(0,)
+print("Pack archive SQL, hot pack switch and full reset contracts PASS")

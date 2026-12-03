@@ -141,6 +141,18 @@ public final class ReplayStore {
         if (files == null) return;
         for (File f : files) if (f.isFile() && f.getName().startsWith(levelId + "_")) f.delete();
     }
+    /** Reset must not silently report successful deletion when storage fails. */
+    public static synchronized void deleteForLevelChecked(long levelId)throws IOException{
+        if(levelId<=0)throw new IOException("Invalid pack ID");
+        File dir=directory();
+        QUEUE.cancelPack(dir.getAbsolutePath(),levelId);
+        if(!dir.exists())return;
+        File[] files=dir.listFiles();
+        if(files==null)throw new IOException("Unable to list replay files");
+        for(File f:files)
+            if(f.isFile()&&f.getName().startsWith(levelId+"_")&&!f.delete())
+                throw new IOException("Unable to delete pack replay");
+    }
     public static synchronized void deleteAll() {
         File dir=directory();
         QUEUE.cancelPack(dir.getAbsolutePath(),0);

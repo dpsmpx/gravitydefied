@@ -769,29 +769,26 @@ public class LevelsManager {
 		dataSource.clearHighScores(0);
 	}
 
-	public void resetAllLevelsSettings() {
-		dataSource.resetAllLevelsSettings();
-		ReplayStore.deleteForLevel(1);
-		deleteDefaultEditedLevels();
-
-		Level defaultLevel = dataSource.getLevel(1);
-		if (defaultLevel != null) {
-			defaultLevel.setName("GDTR original");
-			defaultLevel.setAuthor("Codebrew Software");
-			defaultLevel.setCount(10, 10, 10, 1);
-			defaultLevel.setSize(8105);
-			dataSource.updateLevelMetadata(defaultLevel);
-			dataSource.updateLevel(defaultLevel);
-		}
-
-		logDebug("All levels now: " + dataSource.getAllLevels());
-		logDebug("Level#1: " + dataSource.getLevel(1));
+	/** Idempotent storage reset. Call only while gameplay and old menu saves are blocked.
+	 * The marker spans SQLite, files and preferences, which cannot share a transaction. */
+	public synchronized void completeFullReset()throws IOException{
+		Settings.setFullResetPending(true);
+		File edited=getDefaultEditedLevelsFile();
+		if(edited.exists()&&!edited.delete())throw new IOException("Unable to remove edited original");
+		ReplayStore.deleteForLevelChecked(1);
+		dataSource.resetClassicProgress();
+		Settings.resetAll();
+		Settings.setFullResetPending(false);
 	}
 
-	private void deleteDefaultEditedLevels() {
-		File file = getDefaultEditedLevelsFile();
-		if (file.isFile() && !file.delete()) {
-			logDebug("LevelsManager: unable to delete default edited level file");
+	/** Retain the selected installed pack when valid; otherwise use bundled original. */
+	public synchronized PreparedPack prepareResetPack()throws Exception{
+		long selected=getCurrentId();
+		completeFullReset();
+		try{return prepareLivePack(selected,null);}
+		catch(Exception ex){
+			if(selected==1)throw ex;
+			return prepareLivePack(1,null);
 		}
 	}
 

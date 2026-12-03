@@ -55,6 +55,14 @@ public class Settings {
 		preferences = getGDActivity().getSharedPreferences("GDSettings", Context.MODE_PRIVATE);
 	}
 
+	// Durable intent: an interrupted destructive reset is retried before gameplay on startup.
+	private static final String RESET_PENDING="full_reset_pending_v1";
+	public static boolean isFullResetPending(){return preferences.getBoolean(RESET_PENDING,false);}
+	public static void setFullResetPending(boolean pending)throws java.io.IOException{
+		if(!preferences.edit().putBoolean(RESET_PENDING,pending).commit())
+			throw new java.io.IOException("Unable to persist reset intent");
+	}
+
 	public static void resetAll() {
 		setLanguage(LANGUAGE_DEFAULT);
 		setPerspectiveEnabled(PERSPECTIVE_ENABLED_DEFAULT);

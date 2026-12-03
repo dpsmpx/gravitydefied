@@ -755,6 +755,30 @@ public class GDActivity extends Activity implements Runnable {
 				MenuHelmetView.clearStaticFields();
 
 				levelsManager = new LevelsManager();
+				// Finish an interrupted confirmed reset before creating any live loader or menu.
+				if(Settings.isFullResetPending()){
+					try{
+						levelsManager.completeFullReset();
+						levelsManager.reload();
+						// The game worker may wait for UI; the UI never waits for this worker.
+						java.util.concurrent.CountDownLatch applied=new java.util.concurrent.CountDownLatch(1);
+						runOnUiThread(()->{
+							try{if(alive&&!isFinishing()&&!isDestroyed())applyLivePresentation(true);}
+							finally{applied.countDown();}
+						});
+						if(!applied.await(5,java.util.concurrent.TimeUnit.SECONDS)||!alive)
+							throw new IOException("Reset presentation unavailable");
+					}catch(Exception failure){
+						logDebug("Interrupted reset recovery failed: "+failure);
+						fullResetting=true;
+						runOnUiThread(()->{
+							if(!alive||isFinishing()||isDestroyed())return;
+							new AlertDialog.Builder(this).setMessage(R.string.reset_startup_failed).setCancelable(false)
+								.setPositiveButton(R.string.exit,(dialog,which)->{exiting=true;destroyApp(false);}).show();
+						});
+						return;
+					}
+				}
 				try {
 					levelLoader = new Loader(levelsManager.getCurrentLevelsFile());
 				} catch (IOException e) {

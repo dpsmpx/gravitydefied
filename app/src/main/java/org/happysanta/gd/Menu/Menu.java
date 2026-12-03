@@ -1537,6 +1537,10 @@ public class Menu
 	 * No Activity recreation and no UI wait on a worker Future. */
 	public void requestPackSwitch(GDActivity gd,long id,org.happysanta.gd.Game.TrackCatalog.Entry entry,
 			java.util.function.Consumer<Boolean> completion){
+		requestPackTransition(gd,id,entry,false,completion);
+	}
+	private void requestPackTransition(GDActivity gd,long id,org.happysanta.gd.Game.TrackCatalog.Entry entry,
+			boolean reset,java.util.function.Consumer<Boolean> completion){
 		final LevelsManager manager=gd.levelsManager;
 		if(!gd.alive||gd.isFinishing()||gd.isDestroyed()||gd.menu!=this||!gd.isMenuShown()||
 				currentMenu==null||packSwitchInFlight||rebuildingPresentation||gd.isEditorTest()||
@@ -1544,14 +1548,20 @@ public class Menu
 			completion.accept(false);return;
 		}
 		packSwitchInFlight=true;
+		if(reset){packRecoveryRequired=true;gd.fullResetting=true;}
 		cancelTrackStart();trackStatsGeneration.incrementAndGet();
-		final ProgressDialog progress=ProgressDialog.show(gd,getString(R.string.mods),getString(R.string.please_wait),true,false);
+		final ProgressDialog progress=ProgressDialog.show(gd,getString(reset?R.string.full_reset:R.string.mods),getString(R.string.please_wait),true,false);
 		menuLoop.submit(()->{
 			LevelsManager.PreparedPack prepared=null;
 			try{
 				if(gd.alive&&gd.menu==this&&gd.levelsManager==manager){
-					if(id!=manager.getCurrentId()&&!packRecoveryRequired)saveProgressOrThrow();
-					prepared=manager.prepareLivePack(id,entry);
+					if(reset){
+						gd.abandonStatisticsAttempt();
+						prepared=manager.prepareResetPack();
+					}else{
+						if(id!=manager.getCurrentId()&&!packRecoveryRequired)saveProgressOrThrow();
+						prepared=manager.prepareLivePack(id,entry);
+					}
 				}
 			}catch(Exception ex){logDebug("Pack preparation failed: "+ex);}
 			final LevelsManager.PreparedPack candidate=prepared;
@@ -1566,14 +1576,21 @@ public class Menu
 						installingPackPresentation=true;
 						MapEditorController previousEditor=mapEditorController;
 						removeCommands();
+						if(reset){
+							gd.applyLivePresentation(true);
+							bgPaint.setColor(gd.palette().menuOverlay);
+						}
 						gd.installLivePack(candidate.loader,candidate.level.getSelectedLeague());
 						java.util.Arrays.fill(selectedTrack,0);
 						m_SZ=false;
 						currentScores=null;browsingScores=null;
 						levelSelectorCurrentMenu=null;trackSelectorCurrentMenu=null;leagueSelectorCurrentMenu=null;
 						for(int step=1;step<=4;step++)load(step);
-						mapEditorController.retainDraftFrom(previousEditor);
-						setCurrentMenu(playMenu,false);
+						// A full reset discards the old in-memory draft, as the old restart did.
+						if(!reset)mapEditorController.retainDraftFrom(previousEditor);
+						if(reset)gd.physEngine._doIV(_jvI());
+						setCurrentMenu(reset?mainMenu:playMenu,false);
+						if(reset)gd.fullResetting=false;
 						addCommands();gd.invalidateOptionsMenu();
 						gd.gameView.postInvalidateOnAnimation();
 						success=true;
@@ -1588,9 +1605,9 @@ public class Menu
 				// If an active editor overwrite was saved but could not be reloaded,
 				// old selectors must not be used to start a race against the new file.
 				if(packRecoveryRequired){
-					new AlertDialog.Builder(gd).setMessage(R.string.editor_reload_failed)
+					new AlertDialog.Builder(gd).setMessage(reset?R.string.reset_failed:R.string.editor_reload_failed)
 						.setCancelable(false)
-						.setPositiveButton(R.string.ok,(d,w)->requestPackSwitch(gd,manager.getCurrentId(),null,completion))
+						.setPositiveButton(R.string.ok,(d,w)->requestPackTransition(gd,manager.getCurrentId(),null,reset,completion))
 						.setNegativeButton(R.string.exit,(d,w)->{gd.exiting=true;gd.destroyApp(false);}).show();
 					return;
 				}
@@ -2450,12 +2467,10 @@ public class Menu
 	}*/
 
 	private void resetAll() {
-		Settings.resetAll();
-		getLevelsManager().resetAllLevelsSettings();
-		getLevelsManager().clearAllHighScores();
-
-		getGDActivity().fullResetting = true;
-		getGDActivity().destroyApp(true);
+		GDActivity gd=getGDActivity();
+		gd.runOnUiThread(()->requestPackTransition(gd,getLevelsManager().getCurrentId(),null,true,success->{
+			if(!success)showAlert(getString(R.string.error),getString(R.string.reset_failed),null);
+		}));
 	}
 
 	public void removeCommands() {
