@@ -18,8 +18,16 @@ case=source.split("case 2: // Finished",1)[1].split("case 3: // Training finish"
 assert "finishConfirmAction=null;" in case and "finishConfirmAction=createAction(ActionMenuElement.OK);" in case
 assert "else {\n\t\t\t\t\tsaveCompletedTrack();" in case
 assert "recordHighScore(" not in case
-assert "saveAll();" in finish and "level.setUnlocked(" in finish
-assert "setCurrentMenu(finishedMenu, false);" in finish
+assert "saveAll();" not in finish and "level.setUnlocked(" in finish
+assert finish.count("captureFinishProgress()")==1
+assert finish.index("finishProgressInFlight=true;")<finish.index("setCurrentMenuInternal(finishedMenu,false,true);")<finish.index("captureFinishProgress()")<finish.index("gd.runOnUiThread(")
+persist=source.split("private void persistFinishProgress(",1)[1].split("//public void _hvV()",1)[0]
+assert persist.index("menuLoop.submit(")<persist.index("manager.persistFinishProgress(expected,snapshot)")<persist.index("final boolean saved=success")<persist.index("gd.runOnUiThread(")
+assert "saveCompletedTrack(" not in persist and "recordHighScore(" not in persist
+assert "if(!saved)" in persist and "finish_progress_failed" in persist
+assert "persistFinishProgress(gd,manager,expected,snapshot,playerName,unlockedLeague)" in persist
+assert persist.index("if(!saved)")<persist.index("finishProgressInFlight=false;")<persist.index("showAlert(")
+assert "finishPublication&&finishProgressInFlight&&newMenu==finishedMenu" in source
 for label in ("score read","score write","progress write"):
     assert f'"{label}"' in source
 for label in ("reset prepare","pack prepare","reset publish","pack publish","language publish","palette publish"):
