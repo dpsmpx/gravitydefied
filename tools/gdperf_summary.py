@@ -11,7 +11,7 @@ PREFIX = re.compile(r"^\s*(?:(?:\d{4}-)?\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\.\d{3,6}
                     r"\s+\d+\s+\d+\s+[VDIWEF]\s+|[VDIWEF]/)?"
                     r"GDPerf(?:\s*\(\s*\d+\s*\))?\s*:\s*")
 STAGE = re.compile(r"^(physics step|game frame gap|game draw|menu frame gap|menu draw|"
-                   r"attempt start|speedrun next transition|score read|score write|"
+                   r"attempt start|speedrun next transition|score read|score write|score clear|"
                    r"progress write|arcade restore|editor restore|pack prepare|pack publish|"
                    r"reset prepare|reset publish|language publish|palette publish|"
                    r"menu prepare type=([0-4])|outcome (FINISH|CRASH|ABANDONED)) ms=(\d{1,12})"

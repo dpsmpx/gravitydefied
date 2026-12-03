@@ -129,7 +129,7 @@ assert "requestPackTransition(gd,manager.getCurrentId(),null,reset,completion)" 
 assert "restartApp(" not in switch and "for(int step=1;step<=4;step++)load(step)" in switch
 assert "packRecoveryRequired=!success&&(packRecoveryRequired||activated||level!=manager.getCurrentLevel())" in switch
 assert "catch(RuntimeException ex)" in switch and "if(packRecoveryRequired)" in switch
-assert "return packSwitchInFlight||packRecoveryRequired;" in menu_source
+assert "return packSwitchInFlight||packRecoveryRequired||scoreClearInFlight;" in menu_source
 assert "level!=manager.getCurrentLevel()" in menu_source.split("private synchronized void saveProgressOrThrow(",1)[1].split("public boolean isPackSwitchInFlight",1)[0]
 editor=(menu/"MapEditorController.java").read_text().split("private void savePack(",1)[1].split("private void usePack(",1)[0]
 assert "switchPackAsync(gd,savedId,null" in editor and "restartApp(" not in editor
