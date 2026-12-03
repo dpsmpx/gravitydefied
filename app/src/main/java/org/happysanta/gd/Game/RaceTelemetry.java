@@ -15,8 +15,9 @@ public final class RaceTelemetry {
 
     public void sample(double nextX, double nextY, double nextAngle,
                        boolean frontNear, boolean rearNear, boolean frontHigher, long stepNs) {
-        if (stepNs <= 0 || !Double.isFinite(nextX) || !Double.isFinite(nextY)
-                || !Double.isFinite(nextAngle)) return;
+        if (stepNs <= 0 || Double.isNaN(nextX) || Double.isInfinite(nextX)
+                || Double.isNaN(nextY) || Double.isInfinite(nextY)
+                || Double.isNaN(nextAngle) || Double.isInfinite(nextAngle)) return;
         if (!sampled) {
             sampled = true;
             x = nextX; y = nextY; angle = nextAngle;

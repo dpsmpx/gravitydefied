@@ -41,15 +41,29 @@ public final class TrackCatalog {
             if (filter == Filter.NOT_COMPLETED && e.completed) continue;
             result.add(e);
         }
-        Comparator<Entry> order = Comparator.comparingInt((Entry e) -> e.group).thenComparingInt(e -> e.track);
-        Comparator<Entry> chosen;
-        switch (sort) {
-            case NAME: chosen = Comparator.comparing(e -> e.name.toLowerCase(Locale.ROOT)); break;
-            case RECENT: chosen = Comparator.comparingLong((Entry e) -> e.lastPlayed).reversed(); break;
-            case BEST_TIME: chosen = Comparator.comparingLong(e -> e.bestMillis > 0 ? e.bestMillis : Long.MAX_VALUE); break;
-            default: chosen = order;
-        }
-        Collections.sort(result, chosen.thenComparing(order));
+        Comparator<Entry> order = (a, b) -> {
+            int c = Integer.compare(a.group, b.group);
+            return c != 0 ? c : Integer.compare(a.track, b.track);
+        };
+        // Do not call Java 8 Comparator factory/default methods on Android API 21–23.
+        Collections.sort(result, (a, b) -> {
+            int c;
+            switch (sort) {
+                case NAME:
+                    c = a.name.toLowerCase(Locale.ROOT).compareTo(b.name.toLowerCase(Locale.ROOT));
+                    break;
+                case RECENT:
+                    c = Long.compare(b.lastPlayed, a.lastPlayed);
+                    break;
+                case BEST_TIME:
+                    c = Long.compare(a.bestMillis > 0 ? a.bestMillis : Long.MAX_VALUE,
+                            b.bestMillis > 0 ? b.bestMillis : Long.MAX_VALUE);
+                    break;
+                default:
+                    c = 0;
+            }
+            return c != 0 ? c : order.compare(a, b);
+        });
         return result;
     }
 
