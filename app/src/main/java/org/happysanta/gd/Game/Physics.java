@@ -171,6 +171,10 @@ public class Physics {
 	final SimpleMenuElement m_aaan[];
 	// UI-thread-only scratch pose, never published as the player's state.
 	private final SimpleMenuElement[] ghostState=new SimpleMenuElement[6];
+	// Published under the same lock as integration buffer 5; frame fields are UI-owned.
+	private boolean publishedCrash,frameCrash,frameBikeSprite,frameRiderSprite;
+	private int publishedLean=32768,publishedLeague,publishedRadius;
+	private int frameLean=32768,frameLeague,frameRadius;
 	private int m_vaI;
 	private int m_waI;
 	private int m_xaI;
@@ -289,12 +293,10 @@ public class Physics {
 	}
 
 	public void _doIV(int j) {
-		m_elseZ = false;
-		m_UZ = false;
-		if ((j & 2) != 0)
-			m_elseZ = true;
-		if ((j & 1) != 0)
-			m_UZ = true;
+		synchronized(m_Hak){
+			m_elseZ=(j&2)!=0;
+			m_UZ=(j&1)!=0;
+		}
 	}
 
 	public void _byteIV(int j) {
@@ -310,7 +312,7 @@ public class Physics {
 		_doZV(true);
 	}
 
-	public void setLeague(int j) {
+	public synchronized void setLeague(int j) {
 		m_hI = j;
 		m_gI = 45875;
 		m_fI = 13107;
@@ -375,7 +377,9 @@ public class Physics {
 		_doZV(true);
 	}
 
-	public void _doZV(boolean flag) {
+	public synchronized void _doZV(boolean flag) {
+		if(m_Hak==null)m_Hak=new k[6];
+		synchronized(m_Hak){
 		m_tI = 0;
 		_iIIV(m_lf._newvI(), m_lf._avI());
 		m_cI = 0;
@@ -391,15 +395,18 @@ public class Physics {
 		m_bZ = false;
 		m_afZ = false;
 		m_lf.levels._aIIV((m_Hak[2].m_ifan[5].x + 0x18000) - m_foraI[0], (m_Hak[1].m_ifan[5].x - 0x18000) + m_foraI[0]);
+		publishRenderMetadata();
+		}
 	}
 
-	public void _aZV(boolean flag) {
+	public synchronized void _aZV(boolean flag) {
+		synchronized(m_Hak){
 		int j = (flag ? 0x10000 : 0xffff0000) << 1;
 		for (int i1 = 0; i1 < 6; i1++) {
 			for (int j1 = 0; j1 < 6; j1++)
 				m_Hak[i1].m_ifan[j1].y += j;
 		}
-
+		}
 	}
 
 	private void _iIIV(int j, int i1) {
@@ -1028,13 +1035,13 @@ public class Physics {
 
 	public int _tryvI() {
 		int j = m_aaan[1].x >= m_aaan[2].x ? m_aaan[1].x : m_aaan[2].x;
-		if (m_IZ)
+		if (frameCrash)
 			return m_lf._aII(m_aaan[0].x);
 		else
 			return m_lf._aII(j);
 	}
 
-	public void _charvV() {
+	public synchronized void _charvV() {
 		synchronized (m_Hak) {
 			for (int j = 0; j < 6; j++) {
 				m_Hak[j].m_ifan[5].x = m_Hak[j].m_ifan[m_vaI].x;
@@ -1045,7 +1052,15 @@ public class Physics {
 			m_Hak[0].m_ifan[5].m_eI = m_Hak[0].m_ifan[m_vaI].m_eI;
 			m_Hak[0].m_ifan[5].m_dI = m_Hak[0].m_ifan[m_vaI].m_dI;
 			m_Hak[2].m_ifan[5].m_gotoI = m_Hak[2].m_ifan[m_vaI].m_gotoI;
+			publishRenderMetadata();
 		}
+	}
+
+	private void publishRenderMetadata(){
+		publishedCrash=m_IZ;
+		publishedLean=m_TI;
+		publishedLeague=m_hI;
+		publishedRadius=m_Hak[1].m_aI;
 	}
 
     /**
@@ -1237,6 +1252,12 @@ public class Physics {
 			m_aaan[0].m_eI = m_Hak[0].m_ifan[5].m_eI;
 			m_aaan[0].m_dI = m_Hak[0].m_ifan[5].m_dI;
 			m_aaan[2].m_gotoI = m_Hak[2].m_ifan[5].m_gotoI;
+			frameCrash=publishedCrash;
+			frameLean=publishedLean;
+			frameLeague=publishedLeague;
+			frameRadius=publishedRadius;
+			frameBikeSprite=m_UZ;
+			frameRiderSprite=m_elseZ;
 		}
 	}
 
@@ -1265,7 +1286,7 @@ public class Physics {
 	private void _aiV(GameView gameView, SimpleMenuElement[] pose) {
 		int i1 = 1;
 		int j1 = 1;
-		switch (m_hI) {
+		switch (frameLeague) {
 			case 2: // '\002'
 			case 3: // '\003'
 				i1 = j1 = 0;
@@ -1281,7 +1302,7 @@ public class Physics {
 
 	private void _doiV(GameView gameView, SimpleMenuElement[] pose) {
 		int i1;
-		int j1 = (int) ((long) (i1 = m_Hak[1].m_aI) * 58982L >> 16);
+		int j1 = (int) ((long) (i1 = frameRadius) * 58982L >> 16);
 		int k1 = (int) ((long) i1 * 45875L >> 16);
 		gameView.setColor(0, 0, 0);
 		if (getGDActivity().isMenuShown()) {
@@ -1328,9 +1349,9 @@ public class Physics {
 			i2 = (int) ((long) l2 * (long) j3 >> 16) + (int) ((long) k2 * (long) i2 >> 16);
 		}
 
-		if (m_hI > 0) {
+		if (frameLeague > 0) {
 			gameView.setColor(255, 0, 0);
-			if (m_hI > 2)
+			if (frameLeague > 2)
 				gameView.setColor(100, 100, 255);
 			gameView.drawLineWheel((pose[2].x << 2) / (float) 0xFFFF /*>> 16*/, (pose[2].y << 2) / (float) 0xFFFF /*>> 16*/, 4);
 			gameView.drawLineWheel((pose[1].x << 2) / (float) 0xFFFF /*>> 16*/, (pose[1].y << 2) / (float) 0xFFFF /*>> 16*/, 4);
@@ -1361,28 +1382,28 @@ public class Physics {
 		int ai[][] = (int[][]) null;
 		int ai1[][] = (int[][]) null;
 		int ai2[][] = (int[][]) null;
-		if (m_elseZ) {
-			if (m_TI < 32768) {
+		if (frameRiderSprite) {
+			if (frameLean < 32768) {
 				ai1 = m_ucaaI;
 				ai2 = m_KaaI;
-				j2 = (int) ((long) m_TI * 0x20000L >> 16);
-			} else if (m_TI > 32768) {
+				j2 = (int) ((long) frameLean * 0x20000L >> 16);
+			} else if (frameLean > 32768) {
 				i2 = 1;
 				ai1 = m_KaaI;
 				ai2 = m_SaaI;
-				j2 = (int) ((long) (m_TI - 32768) * 0x20000L >> 16);
+				j2 = (int) ((long) (frameLean - 32768) * 0x20000L >> 16);
 			} else {
 				ai = m_KaaI;
 			}
-		} else if (m_TI < 32768) {
+		} else if (frameLean < 32768) {
 			ai1 = m_DaaI;
 			ai2 = m_wcaaI;
-			j2 = (int) ((long) m_TI * 0x20000L >> 16);
-		} else if (m_TI > 32768) {
+			j2 = (int) ((long) frameLean * 0x20000L >> 16);
+		} else if (frameLean > 32768) {
 			i2 = 1;
 			ai1 = m_wcaaI;
 			ai2 = m_MaaI;
-			j2 = (int) ((long) (m_TI - 32768) * 0x20000L >> 16);
+			j2 = (int) ((long) (frameLean - 32768) * 0x20000L >> 16);
 		} else {
 			ai = m_wcaaI;
 		}
@@ -1442,13 +1463,13 @@ public class Physics {
 		}
 
 		int i7 = (int) ((long) m_JaaI[i2][0] * (long) (0x10000 - j2) >> 16) + (int) ((long) m_JaaI[i2 + 1][0] * (long) j2 >> 16);
-		if (m_elseZ) {
+		if (frameRiderSprite) {
 			j._aIIIV(k3 << 2, l3 << 2, k4 << 2, l4 << 2, 1);
 			j._aIIIV(k4 << 2, l4 << 2, i5 << 2, j5 << 2, 1);
 			j.drawBikerPart(i5 << 2, j5 << 2, k5 << 2, l5 << 2, 2, i7);
 			j._aIIIV(k5 << 2, l5 << 2, k6 << 2, l6 << 2, 0);
 			int k7 = FPMath._ifIII(i1, j1);
-			if (m_TI > 32768)
+			if (frameLean > 32768)
 				k7 += 20588;
 			j.drawHelmet((i6 << 2) / (float) 0xFFFF /*>> 16*/, (j6 << 2) / (float) 0xFFFF /*>> 16*/, k7);
 		} else {
@@ -1525,7 +1546,7 @@ public class Physics {
 			int eyeX=m_aaan[0].x,eyeY=m_aaan[0].y-0x20000;
 			m_lf._aiIV(j,eyeX,eyeY);
 			int left,right;
-			if(m_IZ){
+			if(frameCrash){
 				left=Math.min(m_aaan[3].x,m_aaan[4].x);
 				right=Math.max(m_aaan[3].x,m_aaan[4].x);
 			}else{
@@ -1536,7 +1557,7 @@ public class Physics {
 			}
 			m_lf.levels.drawPerspectiveShadow(j,left>>1,right>>1,m_aaan[5].y>>1,eyeX>>1,eyeY>>1);
 		}
-		drawBike(j,m_aaan,m_IZ,m_UZ);
+		drawBike(j,m_aaan,frameCrash,frameBikeSprite);
 		m_lf._aiV(j);
 	}
 
@@ -1557,7 +1578,7 @@ public class Physics {
 		drawBike(j,ghostState,false,false);
 	}
 
-	private void drawBike(GameView j,SimpleMenuElement[] pose,boolean crashed,boolean finished) {
+	private void drawBike(GameView j,SimpleMenuElement[] pose,boolean crashed,boolean bikeSprite) {
 		int perspectiveOffsetY = 0;
 		if (getLevelLoader() != null && getLevelLoader().isPerspectiveEnabled()) {
 			perspectiveOffsetY = getLevelLoader().getPerspectiveMidpointOffsetY(
@@ -1569,13 +1590,13 @@ public class Physics {
 		if (perspectiveOffsetY != 0)
 			j.translateCanvas(0, perspectiveOffsetY);
 		try {
-			drawBikeInternal(j,pose,crashed,finished);
+			drawBikeInternal(j,pose,crashed,bikeSprite);
 		} finally {
 			j.restoreCanvas(canvasSave);
 		}
 	}
 
-	private void drawBikeInternal(GameView j,SimpleMenuElement[] pose,boolean crashed,boolean finished) {
+	private void drawBikeInternal(GameView j,SimpleMenuElement[] pose,boolean crashed,boolean bikeSprite) {
 		int i1 = pose[3].x - pose[4].x;
 		int j1 = pose[3].y - pose[4].y;
 		int k1;
@@ -1586,12 +1607,12 @@ public class Physics {
 		int l1 = -j1;
 		int i2 = i1;
 
-		if (finished)
+		if (bikeSprite)
 			_aiIV(j,pose,i1,j1);
 		if (!getGDActivity().isMenuShown())
 			_aiV(j,pose);
 		_doiV(j,pose);
-		if (finished)
+		if (bikeSprite)
 			j.setColor(170, 0, 0);
 		else
 			j.setColor(50, 50, 50);
@@ -1599,7 +1620,7 @@ public class Physics {
 		if (!crashed)
 			_laiV(j,pose);
 		_ifiIIV(j,pose,i1,j1,l1,i2);
-		if (!finished)
+		if (!bikeSprite)
 			_aiIIV(j,pose,crashed,i1,j1,l1,i2);
 	}
 

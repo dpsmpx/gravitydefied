@@ -41,6 +41,8 @@ public class GameView extends View {
 	int m_gI;
 	private Canvas canvas;
 	private CameraViewport worldViewport;
+	private float frameKeyboardOffset;
+	private final HudTimerText hudTimer=new HudTimerText();
 	private final CameraViewport.Cache viewportCache=new CameraViewport.Cache();
 	// Canvas drawing is owned by the UI thread; reuse the sprite destination bounds.
 	private final RectF bitmapBounds=new RectF();
@@ -512,8 +514,8 @@ public class GameView extends View {
 	}
 
 	private float offsetY(float j) {
-		int keyboardOffset = getGDActivity().getButtonsLayoutHeight() / 2;
-		return -j + m_BI - (worldViewport == null ? keyboardOffset : worldViewport.toWorld(keyboardOffset));
+		float keyboardOffset=worldViewport==null?getGDActivity().getButtonsLayoutHeight()/2:frameKeyboardOffset;
+		return -j + m_BI - keyboardOffset;
 	}
 
 	public void _newvV() {
@@ -628,10 +630,8 @@ public class GameView extends View {
 	}
 
 	public void drawTimer(long l) {
-		// logDebug("Timer: " + l);
-		String txt = String.format("%d:%02d:%02d", l / 6000, (l / 100) % 60, l % 100);
-		// logDebug("drawTimter: long = " + l + ", string = " + txt);
-		canvas.drawText(txt, 18, -infoFont.ascent() + 17, timerFont);
+		hudTimer.set(l);
+		canvas.drawText(hudTimer.buffer(),hudTimer.start(),hudTimer.length(),18,-infoFont.ascent()+17,timerFont);
 	}
 
 	public synchronized void showInfoMessage(String s, int j) {
@@ -787,6 +787,7 @@ public class GameView extends View {
 			CameraViewport viewport = viewportCache.get(Settings.getCameraViewport(), m_abI, m_dI);
 			int worldSave = canvas.save();
 			worldViewport = viewport;
+			frameKeyboardOffset=viewport.toWorld(gd.getButtonsLayoutHeight()/2);
 			try {
 				canvas.scale(viewport.scale, viewport.scale);
 				_doIIV(-physEngine._elsevI() + m_TI + viewport.width / 2,
@@ -798,7 +799,7 @@ public class GameView extends View {
 				canvas.restoreToCount(worldSave);
 			}
 			if (drawTimer) {
-				long time = Math.max(0,gd.getRaceElapsedMillis()) / 10;
+				long time = Math.max(0,ghostElapsed) / 10;
 				SpeedrunSession speedrun = gd.getSpeedrun();
 				if (speedrun != null) time = speedrun.elapsed(GDActivity.speedrunNow()) / 10;
 				drawTimer(time);
