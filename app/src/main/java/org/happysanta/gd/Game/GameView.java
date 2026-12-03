@@ -49,6 +49,7 @@ public class GameView extends View {
 	private Physics physEngine;
 	private volatile GhostSet ghosts;
 	private GhostSet observedGhosts;
+	private final Replay.Pose ghostPose=new Replay.Pose();
 	private final GhostProgress.Tracker ghostTracker=new GhostProgress.Tracker();
 	private final Paint ghostPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
 	private static final int[] GHOST_COLORS={0xff168cff,0xffe98a24,0xffa969e0};
@@ -408,12 +409,12 @@ public class GameView extends View {
 	public Replay getGhostReplay(){
 		GhostSet value=ghosts;return value==null||value.referenceSlot<0?null:value.get(value.referenceSlot);
 	}
-	private Replay.Frame ghostFrame(Replay replay,long elapsed){
+	private Replay.Pose ghostFrame(Replay replay,long elapsed){
 		if(replay==null||replay.isEmpty()||elapsed<0||
 			elapsed>replay.frames.get(replay.frames.size()-1).timeMs+250L)return null;
-		return replay.getFrameAt(elapsed);
+		return replay.samplePoseAt(elapsed,ghostPose)?ghostPose:null;
 	}
-	private void drawGhostOutline(Replay.Frame frame,int color){
+	private void drawGhostOutline(Replay.Pose frame,int color){
 		if(frame==null)return;
 		int offset=0;
 		if(getLevelLoader()!=null)offset=getLevelLoader().getPerspectiveMidpointOffsetY(
@@ -426,7 +427,7 @@ public class GameView extends View {
 		ghostLine(frame,3,4,offset);ghostLine(frame,4,2,offset);ghostLine(frame,3,5,offset);ghostLine(frame,4,5,offset);
 		canvas.drawCircle(offsetX(frame.x[5]/16384f),offsetY(frame.y[5]/16384f)+offset,3,ghostPaint);
 	}
-	private void ghostLine(Replay.Frame f,int a,int b,int shift){
+	private void ghostLine(Replay.Pose f,int a,int b,int shift){
 		canvas.drawLine(offsetX(f.x[a]/16384f),offsetY(f.y[a]/16384f)+shift,
 			offsetX(f.x[b]/16384f),offsetY(f.y[b]/16384f)+shift,ghostPaint);
 	}
@@ -434,7 +435,7 @@ public class GameView extends View {
 		if(value==null)return;
 		boolean multi=Settings.getGhostMode()==4;
 		for(int slot=0;slot<3;slot++){
-			Replay.Frame frame=ghostFrame(value.get(slot),elapsed);
+			Replay.Pose frame=ghostFrame(value.get(slot),elapsed);
 			if(multi)drawGhostOutline(frame,GHOST_COLORS[slot]);
 			else drawGhost(frame);
 		}
@@ -461,7 +462,7 @@ public class GameView extends View {
 		timerFont.setTextSize(size);
 	}
 
-	private void drawGhost(Replay.Frame frame) {
+	private void drawGhost(Replay.Pose frame) {
 		if (frame == null || canvas == null || physEngine == null) {
 			return;
 		}
@@ -472,13 +473,15 @@ public class GameView extends View {
 		float previousStrokeWidth = paint.getStrokeWidth();
 		int saveCount = canvas.saveLayerAlpha(0, 0, canvas.getWidth(), canvas.getHeight(), 82);
 
-		physEngine.drawReplayGhost(this, frame);
-
-		canvas.restoreToCount(saveCount);
-		paint.setColor(previousColor);
-		paint.setAlpha(previousAlpha);
-		paint.setStyle(previousStyle);
-		paint.setStrokeWidth(previousStrokeWidth);
+		try{
+			physEngine.drawReplayGhost(this,frame.x,frame.y,frame.angle);
+		}finally{
+			canvas.restoreToCount(saveCount);
+			paint.setColor(previousColor);
+			paint.setAlpha(previousAlpha);
+			paint.setStyle(previousStyle);
+			paint.setStrokeWidth(previousStrokeWidth);
+		}
 	}
 
 	public void setMenu(Menu menu) {
