@@ -319,7 +319,8 @@
     <string name="speedrun_mode">Спидран</string>
     <string name="speedrun_result">Результат спидрана</string>
     <string name="speedrun_abort">Прервать спидран</string>
-    <string name="speedrun_notice">Все трассы группы; отдельные рекорды. Аварии учитываются в общем времени.</string>
+    <string name="speedrun_notice">У каждой категории свои рекорды. Аварии и загрузка во время заезда учитываются в общем времени.</string>
+    <string name="speedrun_loading_next">Загрузка следующей трассы…</string>
     <string name="speedrun_progress">Пройдено трасс</string>
     <string name="speedrun_completed">Спидран завершён</string>
     <string name="speedrun_failed">Спидран прерван: рекорд не сохранён</string>

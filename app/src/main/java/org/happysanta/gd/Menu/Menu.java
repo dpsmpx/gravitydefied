@@ -1130,16 +1130,20 @@ public class Menu
 			case 1: // Ingame
 				if(gd.isEditorTest()){m_SZ=false;setCurrentMenu(editorTestPause,false);break;}
 				if(gd.isArcadeMode()){m_SZ=false;arcadePauseInfo.setText(arcadeSummary());setCurrentMenu(arcadePause,false);break;}
+				SpeedrunSession pausedRun=gd.getSpeedrun();
+				if(pausedRun!=null){
+					m_SZ=false;
+					pausedRun.pause(GDActivity.speedrunNow());
+					speedrunPauseInfo.setText(speedrunSummary(pausedRun, false));
+					setCurrentMenu(speedrunPauseMenu, false);
+					break;
+				}
 				levelIndex = levelSelector.getSelectedOption();
 				track = trackSelector.getSelectedOption();
 				ingameRestartAction.setText(getString(R.string.restart) + ": " + loader.getLevelName(levelIndex, track));
 				m_SZ = false;
 				ingameScreen.resetHighlighted();
-				if (gd.isSpeedrunMode()) {
-					gd.getSpeedrun().pause(GDActivity.speedrunNow());
-					speedrunPauseInfo.setText(speedrunSummary(gd.getSpeedrun(), false));
-					setCurrentMenu(speedrunPauseMenu, false);
-				} else setCurrentMenu(gd.isTrainingMode() ? trainingPauseMenu : ingameScreen, false);
+				setCurrentMenu(gd.isTrainingMode() ? trainingPauseMenu : ingameScreen, false);
 				break;
 
 			case 2: // Finished
@@ -2007,6 +2011,8 @@ public class Menu
 		if(session.noCrash&&session.isAborted()&&session.crashes()>0)
 			text.append(getString(R.string.speedrun_crash_failed)).append("<br>");
 		text.append(getString(R.string.speedrun_notice)).append("<br>");
+		if(!result&&getGDActivity().isSpeedrunTransitionPending())
+			text.append(getString(R.string.speedrun_loading_next)).append("<br>");
 		text.append(getString(R.string.speedrun_progress)).append(": ").append(session.completed()).append("/").append(session.trackCount).append("<br>");
 		text.append(getString(R.string.time)).append(": ").append(formatStatisticsTime(session.elapsed(GDActivity.speedrunNow()))).append("<br>");
 		text.append(getString(R.string.stats_crashes)).append(": ").append(session.crashes()).append("<br>");
