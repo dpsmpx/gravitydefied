@@ -70,8 +70,14 @@ public class Menu
 	private volatile boolean arcadeRestoreFailed;
 	private TextMenuElement arcadePauseInfo,arcadeResultInfo;
 	private final MenuLoopSignal menuLoop=new MenuLoopSignal();
+	private final MenuReadWorker menuReads=new MenuReadWorker();
 	private final java.util.concurrent.atomic.AtomicLong trackStartGeneration=new java.util.concurrent.atomic.AtomicLong();
 	private final java.util.concurrent.atomic.AtomicLong trackStatsGeneration=new java.util.concurrent.atomic.AtomicLong();
+	private long invalidateMenuReads(){
+		long generation=trackStatsGeneration.incrementAndGet();
+		menuReads.invalidate(generation);
+		return generation;
+	}
 	public void cancelTrackStart(){trackStartGeneration.incrementAndGet();}
 	public void wakeLoop(){menuLoop.signal();}
 	private volatile Loader.RestorePoint editorOriginal;
@@ -1429,7 +1435,7 @@ public class Menu
 		}
 
 		trackStartGeneration.incrementAndGet();
-		final long statsGeneration=trackStatsGeneration.incrementAndGet();
+		final long statsGeneration=invalidateMenuReads();
 		if(newMenu!=highScoreMenu){browsingScores=null;browsingScoreName=null;browsingScoreFailed=false;}
 		currentMenu = newMenu;
 		wakeLoop();
@@ -1461,10 +1467,10 @@ public class Menu
 		final Loader loader=getLevelLoader();
 		final long packId=getLevelsManager().getCurrentId(),revision=loader.getSelectionRevision();
 		final int group=getSelectedLevel(),track=getSelectedTrack();
-		menuLoop.submit(()->{
+		menuReads.submit(generation,()->{
 			if(!currentHighScores(gd,loader,packId,revision,generation,group,track))return;
 			HighScores loaded;
-			try{loaded=getLevelsManager().getHighScoresForPack(packId,group,track);}
+			try{loaded=gd.levelsManager.getHighScoresForPack(packId,group,track);}
 			catch(RuntimeException e){logDebug("High score read failed: "+e);loaded=null;}
 			final HighScores result=loaded;
 			gd.runOnUiThread(()->{
@@ -1530,7 +1536,8 @@ public class Menu
 		retirePackLists();
 		trackStartGeneration.incrementAndGet();
 		currentMenu = null;
-		trackStatsGeneration.incrementAndGet();
+		invalidateMenuReads();
+		menuReads.close();
 		browsingScores=null;
 		menuLoop.close();
 	}
@@ -1572,7 +1579,7 @@ public class Menu
 		}
 		packSwitchInFlight=true;
 		if(reset){packRecoveryRequired=true;gd.fullResetting=true;}
-		cancelTrackStart();trackStatsGeneration.incrementAndGet();
+		cancelTrackStart();invalidateMenuReads();
 		final ProgressDialog progress=ProgressDialog.show(gd,getString(reset?R.string.full_reset:R.string.mods),getString(R.string.please_wait),true,false);
 		menuLoop.submit(()->{
 			long prepareBegin=System.nanoTime();
@@ -1665,7 +1672,7 @@ public class Menu
 		selectedTrack[group]=selected;
 		MapEditorController previousEditor=mapEditorController;
 		cancelTrackStart();
-		trackStatsGeneration.incrementAndGet();
+		invalidateMenuReads();
 		removeCommands();
 		rebuildingPresentation=true;
 		try{
@@ -2301,7 +2308,7 @@ public class Menu
 	}
 	private void requestSummary(MenuScreen screen,long generation){
 		final GDActivity gd=getGDActivity();
-		menuLoop.submit(()->{
+		menuReads.submit(generation,()->{
 			if(!currentSummary(gd,screen,generation))return;
 			PlayerStatistics.Snapshot player=null;
 			org.happysanta.gd.Storage.ModeStatistics.Snapshot modes=null;
@@ -2416,10 +2423,13 @@ public class Menu
 		final int group=getSelectedLevel(),track=getSelectedTrack();
 		final String name=loader.getLevelName(group,track);
 		// Read-only request survives an Activity pause when the same screen remains open.
-		menuLoop.submit(()->{
+		menuReads.submit(generation,()->{
 			if(!currentTrackStats(gd,loader,packId,revision,generation,group,track))return;
 			PlayerStatistics.Snapshot stats=gd.getTrackStatistics(loader,packId,group,track);
-			PlayerStatistics.Snapshot legacy=gd.getLegacyTrackStatistics(packId,group,track);
+			PlayerStatistics.Snapshot legacyResult=null;
+			try{legacyResult=gd.getLegacyTrackStatistics(packId,group,track);}
+			catch(RuntimeException e){logDebug("Legacy statistics read failed: "+e);}
+			final PlayerStatistics.Snapshot legacy=legacyResult;
 			gd.runOnUiThread(()->{
 				if(!currentTrackStats(gd,loader,packId,revision,generation,group,track))return;
 				renderTrackStatistics(name,stats,legacy);
@@ -2439,7 +2449,10 @@ public class Menu
 		trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_best_time) + ": " +
 				(stats.bestMillis > 0 ? formatStatisticsTime(stats.bestMillis) : "—")));
 		}
-		if(legacy.attempts>0||legacy.finishes>0||legacy.crashes>0||legacy.abandoned>0){
+		if(legacy==null){
+			trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_legacy_warning)));
+			trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.error)));
+		}else if(legacy.attempts>0||legacy.finishes>0||legacy.crashes>0||legacy.abandoned>0){
 			trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_legacy_warning)));
 			trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_attempts)+": "+legacy.attempts));
 			trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_crashes)+": "+legacy.crashes));

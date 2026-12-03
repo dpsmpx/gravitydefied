@@ -227,6 +227,8 @@ jobs:
           python3 tests/gdperf_summary_test.py
           javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Menu/MenuLoopSignal.java tests/MenuLoopSignalTest.java
           java -cp /tmp/gd-tests MenuLoopSignalTest
+          javac -cp /tmp/gd-tests -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Menu/MenuReadWorker.java tests/MenuReadWorkerTest.java
+          java -cp /tmp/gd-tests MenuReadWorkerTest
           python3 tests/menu_loop_test.py
           python3 tests/highscore_storage_test.py
           python3 tests/menu_progress_test.py
