@@ -27,7 +27,9 @@ This roadmap concerns the independent dpsmpx Android fork. Preserve the classic 
 - [x] Touch control editor v1: gameplay-only size, opacity, width and horizontal alignment; classic/compact/left-aligned presets, transactional preview and versioned persistence. Menu keyboard unchanged.
 - [x] Touch control editor v2: visual spacing, vertical lift, individual visibility with active invisible hit zones, v1-to-v2 profile migration and preview. Existing global vibration switch retained.
 - [ ] Touch control editor device regression: verify hit alignment, invisible zones and menu navigation on phones/tablets. Separate portrait/landscape profiles deferred until landscape support is validated (manifest is portrait-only).
-- [ ] Additional control options: accelerometer (optional), physical keyboard/gamepad mapping where feasible.
+- [x] Digital physical keyboard/gamepad v1: number row/numpad, arrows/WASD, space/enter and digital controller buttons; shared touch/hardware ownership, device removal and focus cleanup, host regression test. Mapping follows selected classic keyset.
+- [ ] Physical controls device regression: real keyboard, gamepad D-pad/buttons, simultaneous touch and disconnect; analog sticks and configurable bindings remain optional future work.
+- [ ] Additional control options: accelerometer (optional).
 - [ ] Classic viewport: optional fixed reference camera scale and look-ahead; preserve screen aspect and existing perspective modes.
 - [ ] Dark theme and coherent theme presets.
 

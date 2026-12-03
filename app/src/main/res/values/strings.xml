@@ -379,7 +379,7 @@
     <string name="replay_pause">Pause</string>
     <string name="replay_speed">Playback speed</string>
     <string name="touch_layout">Touch layout</string>
-    <string name="touch_layout_hint">Gameplay only. Menu controls stay classic. Save with OK; Cancel discards changes.</string>
+    <string name="touch_layout_hint">Gameplay only. Menu controls stay classic. Save with OK; Cancel discards changes. Physical keyboard: 1–9, arrows/WASD, Space/Enter. Gamepad: D-pad, A/B/X/Y and L1/R1. Mappings use the selected classic keyset.</string>
     <string name="touch_alignment">Horizontal alignment</string>
     <string name="touch_left">Left</string>
     <string name="touch_center">Center</string>

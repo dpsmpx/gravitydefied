@@ -99,6 +99,12 @@ public class GDActivity extends Activity implements Runnable {
 	private FrameLayout frame;
 	private MenuLinearLayout menuLayout;
 	private KeyboardController keyboardController;
+	private android.hardware.input.InputManager hardwareInputManager;
+	private final android.hardware.input.InputManager.InputDeviceListener hardwareDevices = new android.hardware.input.InputManager.InputDeviceListener() {
+		@Override public void onInputDeviceAdded(int id) {}
+		@Override public void onInputDeviceChanged(int id) { if (keyboardController != null) keyboardController.releaseHardwareDevice(id); }
+		@Override public void onInputDeviceRemoved(int id) { if (keyboardController != null) keyboardController.releaseHardwareDevice(id); }
+	};
 	private boolean isNormalAndroid = true;
 	private boolean buttonCoordsCalculated = false;
 	public TextView menuTitleTextView;
@@ -882,6 +888,8 @@ public class GDActivity extends Activity implements Runnable {
 	protected void onResume() {
 		Helpers.logDebug("@@@ [GDActivity \"+hashCode()+\"] onResume()");
 		super.onResume();
+		hardwareInputManager = (android.hardware.input.InputManager) getSystemService(Context.INPUT_SERVICE);
+		if (hardwareInputManager != null) hardwareInputManager.registerInputDeviceListener(hardwareDevices, new android.os.Handler(getMainLooper()));
 		Helpers.logDebug("[GDActivity \"+hashCode()+\"] onResume(), inited = " + inited);
 		if (wasPaused && wasStarted) {
 			// logDebug("onResume(): wasPaused && wasResumed");
@@ -894,8 +902,38 @@ public class GDActivity extends Activity implements Runnable {
 	}
 
 	@Override
+	public boolean dispatchKeyEvent(KeyEvent event) {
+		if (inited && keyboardController != null && gameView != null && hasWindowFocus()) {
+			int key = HardwareKeyMap.logicalKey(event.getKeyCode());
+			if (key >= 0 && (event.getAction() == KeyEvent.ACTION_DOWN || event.getAction() == KeyEvent.ACTION_UP)) {
+				if (event.getAction() == KeyEvent.ACTION_UP || event.isCanceled())
+					keyboardController.hardwareKey(event.getDeviceId(), event.getKeyCode(), key, false);
+				else if (event.getRepeatCount() == 0)
+					keyboardController.hardwareKey(event.getDeviceId(), event.getKeyCode(), key, true);
+				return true;
+			}
+			if (event.getKeyCode() == KeyEvent.KEYCODE_BUTTON_START && !menuShown
+					&& event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+				gameView.showMenu();
+				return true;
+			}
+		}
+		return super.dispatchKeyEvent(event);
+	}
+
+	@Override
+	public void onWindowFocusChanged(boolean hasFocus) {
+		super.onWindowFocusChanged(hasFocus);
+		if (!hasFocus && keyboardController != null) keyboardController.releaseAll();
+	}
+
+	@Override
 	protected void onPause() {
 		super.onPause();
+		if (hardwareInputManager != null) {
+			hardwareInputManager.unregisterInputDeviceListener(hardwareDevices);
+			hardwareInputManager = null;
+		}
 		if (keyboardController != null) keyboardController.releaseAll();
 
 		Helpers.logDebug("@@@ [GDActivity " + hashCode() + "] onPause()");

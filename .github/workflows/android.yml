@@ -79,6 +79,12 @@ jobs:
           javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/TouchLayoutProfile.java tests/TouchLayoutProfileTest.java
           java -cp /tmp/gd-tests TouchLayoutProfileTest
 
+      - name: Test mixed hardware and touch input
+        run: |
+          mkdir -p /tmp/gd-tests
+          javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/InputKeyMixer.java tests/InputKeyMixerTest.java
+          java -cp /tmp/gd-tests InputKeyMixerTest
+
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
 
