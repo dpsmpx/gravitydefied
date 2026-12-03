@@ -19,4 +19,26 @@ v=(root/"GameView.java").read_text()
 assert "long time = Math.max(0,ghostElapsed) / 10;" in v
 assert "frameKeyboardOffset=viewport.toWorld(gd.getButtonsLayoutHeight()/2);" in v
 assert "canvas.drawText(hudTimer.buffer(),hudTimer.start(),hudTimer.length()" in v
-print("Render snapshot source contract PASS")
+menu=(root.parent/"Menu/Menu.java").read_text()
+rebuild=menu.split("private void rebuildPresentation(",1)[1].split("public void handleAction(",1)[0]
+assert "load(4)" in rebuild and "if(!rebuildingPresentation)setCurrentMenu(mainMenu, false)" in menu
+assert "optionsMenu.setNavTarget(ingameScreen)" in rebuild
+assert "mapEditorController.retainDraftFrom(previousEditor)" in rebuild
+assert "selectedTrack[group]=selected" in rebuild and "selectedLeague=leagueSelector.getSelectedOption()" in rebuild
+assert "removeCommands()" in rebuild and "addCommands()" in rebuild
+assert "gd.applyLivePresentation(languageChanged)" in rebuild
+for forbidden in ("restartApp(", "destroyApp(", "saveAll(", "menuToGame(", "new Menu(", "load(1)", "load(2)", "load(3)"):
+    assert forbidden not in rebuild
+visual=menu.split("if (item == visualPresetAction)",1)[1].split("if (item == touchLayoutAction)",1)[0]
+language=menu.split("if (item == languageOptionItem)",1)[1].split("if (item == vibrateOnTouchOptionItem)",1)[0]
+assert "rebuildPresentation(gd,false)" in visual and "rebuildPresentation(gd,true)" in language
+assert "languageOptionItem._charvZ()" in language
+assert "restartApp(" not in visual+language
+activity=(root.parent/"GDActivity.java").read_text()
+apply=activity.split("public void applyLivePresentation(",1)[1].split("private void applyTouchLayout()",1)[0]
+assert "LanguageManager.applyTo(this,Settings.getLanguage())" in apply
+assert "palette=GamePalette.of(Settings.getVisualPreset())" in apply
+assert "gameView.refreshPresentationPalette()" in apply
+assert "setBackgroundResource(" in apply and "menuBtn.clearColorFilter()" in apply
+assert "restartApp(" not in apply and "recreate(" not in apply
+print("Render snapshot and live settings presentation contracts PASS")

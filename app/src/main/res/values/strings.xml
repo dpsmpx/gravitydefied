@@ -404,7 +404,7 @@
         <item>Fixed 400</item>
     </string-array>
     <string name="visual_preset">Visual preset</string>
-    <string name="visual_apply_restart">Apply and restart</string>
+    <string name="visual_apply">Apply</string>
     <string-array name="visual_presets">
         <item>Classic</item>
         <item>Dark</item>

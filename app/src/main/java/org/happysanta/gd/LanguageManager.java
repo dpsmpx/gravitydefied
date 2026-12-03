@@ -36,6 +36,17 @@ public final class LanguageManager {
                 .apply();
     }
 
+    /** Activity-local resource update. The Activity was attached to a configuration context. */
+    @SuppressWarnings("deprecation")
+    public static void applyTo(Context context,String language){
+        Locale locale=Locale.forLanguageTag(RUSSIAN.equals(language)?RUSSIAN:ENGLISH);
+        Locale.setDefault(locale);
+        android.content.res.Resources resources=context.getResources();
+        Configuration configuration=new Configuration(resources.getConfiguration());
+        configuration.setLocale(locale);
+        resources.updateConfiguration(configuration,resources.getDisplayMetrics());
+    }
+
     public static Context wrap(Context context) {
         String language = getLanguage(context);
         Locale locale = Locale.forLanguageTag(language);

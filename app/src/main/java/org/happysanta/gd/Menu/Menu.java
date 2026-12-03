@@ -176,6 +176,7 @@ public class Menu
 	// private EmptyLineMenuElement emptyLineBeforeAction;
 	// private AlertDialog alertDialog = null;
 	private Paint bgPaint;
+	private boolean rebuildingPresentation;
 	public MenuScreen managerScreen;
 	public InstalledLevelsMenuScreen managerInstalledScreen;
 	public DownloadLevelsMenuScreen managerDownloadScreen;
@@ -354,6 +355,7 @@ public class Menu
 				break;
 
 			case 4:
+				final int presentationGroup=rebuildingPresentation?levelSelector.getSelectedOption():level.getSelectedLevel();
 				mainMenu = new MenuScreen(getString(R.string.main), null);
 				statisticsMenu = new MenuScreen(getString(R.string.player_statistics), mainMenu);
 				achievementsMenu = new MenuScreen(getString(R.string.achievements), statisticsMenu);
@@ -409,11 +411,11 @@ public class Menu
 				}
 				mainMenu.addItem(createAction(ActionMenuElement.EXIT));
 
-				levelSelector = new OptionsMenuElement(getString(R.string.level), level.getSelectedLevel(), this, difficultyLevels, false, playMenu);
-				trackSelector = new OptionsMenuElement(getString(R.string.track), selectedTrack[level.getSelectedLevel()], this, trackNames[level.getSelectedLevel()], false, playMenu);
+				levelSelector = new OptionsMenuElement(getString(R.string.level), presentationGroup, this, difficultyLevels, false, playMenu);
+				trackSelector = new OptionsMenuElement(getString(R.string.track), selectedTrack[presentationGroup], this, trackNames[presentationGroup], false, playMenu);
 				leagueSelector = new OptionsMenuElement(getString(R.string.league), selectedLeague, this, leagues, false, playMenu);
 				try {
-					trackSelector.setUnlockedCount(level.getUnlocked(level.getSelectedLevel()));
+					trackSelector.setUnlockedCount(level.getUnlocked(presentationGroup));
 				} catch (ArrayIndexOutOfBoundsException _ex) {
 					trackSelector.setUnlockedCount(0);
 				}
@@ -599,7 +601,7 @@ public class Menu
 				nameAction = new ActionMenuElement(getString(R.string.name) + " - " + new String(nameChars), 0, this);
 				okCommand = new Command(getString(R.string.ok), 4, 1);
 				backCommand = new Command(getString(R.string.back), 2, 1);
-				setCurrentMenu(mainMenu, false);
+				if(!rebuildingPresentation)setCurrentMenu(mainMenu, false);
 
 				// LevelsManager
 				managerInstalledScreen = new InstalledLevelsMenuScreen(getString(R.string.installed_mods), managerScreen);
@@ -1530,6 +1532,51 @@ public class Menu
 		}
 	}
 
+	/** Only ordinary settings screens can rebuild their presentation. The game loop,
+	 * physics, race clock, loader, replay state and statistics stay attached to this Menu. */
+	private boolean canRefreshPresentation(GDActivity gd){
+		return gd.alive&&!gd.isFinishing()&&!gd.isDestroyed()&&gd.isMenuShown()&&
+			gd.menu==this&&currentMenu==optionsMenu&&!rebuildingPresentation&&
+			!gd.isEditorTest()&&!gd.isArcadeMode()&&!gd.isSpeedrunMode()&&!gd.isTrainingMode();
+	}
+	private void rebuildPresentation(GDActivity gd,boolean languageChanged){
+		if(!canRefreshPresentation(gd))return;
+		boolean fromPause=optionsMenu.getNavTarget()==ingameScreen;
+		int group=levelSelector.getSelectedOption(),selected=trackSelector.getSelectedOption();
+		int groupUnlocked=levelSelector.getUnlockedCount(),trackUnlocked=trackSelector.getUnlockedCount();
+		int leagueUnlocked=leagueSelector.getUnlockedCount();
+		selectedLeague=leagueSelector.getSelectedOption();
+		selectedTrack[group]=selected;
+		MapEditorController previousEditor=mapEditorController;
+		cancelTrackStart();
+		trackStatsGeneration.incrementAndGet();
+		removeCommands();
+		rebuildingPresentation=true;
+		try{
+			gd.applyLivePresentation(languageChanged);
+			bgPaint.setColor(gd.palette().menuOverlay);
+			onOffStrings=getStringArray(R.array.on_off);
+			keysetStrings=getStringArray(R.array.keyset);
+			difficultyLevels=getStringArray(R.array.difficulty);
+			fullLeaguesList=getStringArray(R.array.leagues_full);
+			leagues=leagueUnlocked<3?getStringArray(R.array.leagues):fullLeaguesList;
+			load(4);
+			mapEditorController.retainDraftFrom(previousEditor);
+			levelSelector.setUnlockedCount(groupUnlocked);
+			trackSelector.setUnlockedCount(trackUnlocked);
+			leagueSelector.setUnlockedCount(leagueUnlocked);
+			levelSelectorCurrentMenu=null;trackSelectorCurrentMenu=null;leagueSelectorCurrentMenu=null;
+			if(fromPause){
+				optionsMenu.setNavTarget(ingameScreen);
+				ingameRestartAction.setText(getString(R.string.restart)+": "+getLevelLoader().getLevelName(levelIndex,track));
+			}
+			setCurrentMenu(optionsMenu,false);
+			addCommands();
+			gd.invalidateOptionsMenu();
+			gd.gameView.postInvalidateOnAnimation();
+		}finally{rebuildingPresentation=false;}
+	}
+
 	public void handleAction(MenuElement item) {
 		cancelTrackStart();
 		final GDActivity gd = getGDActivity();
@@ -1545,11 +1592,10 @@ public class Menu
 				new android.app.AlertDialog.Builder(gd).setTitle(R.string.visual_preset)
 						.setSingleChoiceItems(R.array.visual_presets, selected[0], (dialog, index) -> selected[0] = index)
 						.setNegativeButton(android.R.string.cancel, null)
-						.setPositiveButton(R.string.visual_apply_restart, (dialog, which) -> {
-							if (selected[0] == Settings.getVisualPreset()) return;
+						.setPositiveButton(R.string.visual_apply, (dialog, which) -> {
+							if (selected[0] == Settings.getVisualPreset()||!canRefreshPresentation(gd)) return;
 							Settings.setVisualPreset(selected[0]);
-							saveAll();
-							gd.restartApp();
+							rebuildPresentation(gd,false);
 						}).show();
 			});
 			return;
@@ -1622,9 +1668,16 @@ public class Menu
 		}
 
 		if (item == languageOptionItem) {
-			Settings.setLanguage(languageOptionItem.getSelectedOption() == 1 ? LanguageManager.RUSSIAN : LanguageManager.ENGLISH);
-			saveAll();
-			gd.restartApp();
+			if(languageOptionItem._charvZ()){
+				setCurrentMenu(languageOptionItem.getCurrentMenu(),false);
+				return;
+			}
+			final String language=languageOptionItem.getSelectedOption()==1?LanguageManager.RUSSIAN:LanguageManager.ENGLISH;
+			gd.runOnUiThread(()->{
+				if(!canRefreshPresentation(gd)||language.equals(Settings.getLanguage()))return;
+				Settings.setLanguage(language);
+				rebuildPresentation(gd,true);
+			});
 			return;
 		}
 

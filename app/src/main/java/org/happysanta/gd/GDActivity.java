@@ -54,7 +54,8 @@ import static org.happysanta.gd.Helpers.logDebug;
 public class GDActivity extends Activity implements Runnable {
 
 	public static GDActivity shared = null;
-	private GamePalette palette = GamePalette.of(GamePalette.CLASSIC);
+	private volatile GamePalette palette = GamePalette.of(GamePalette.CLASSIC);
+	private static final String[] BUTTON_RESOURCES={"btn_br","btn_br","btn_b","btn_br","btn_br","btn_b","btn_r","btn_r","btn_n"};
 	public GamePalette palette() { return palette; }
 	public static final int MENU_TITLE_LAYOUT_TOP_PADDING = 25;
 	public static final int MENU_TITLE_LAYOUT_BOTTOM_PADDING = 13;
@@ -516,11 +517,6 @@ public class GDActivity extends Activity implements Runnable {
 			scrollView.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT, 1));
 
 			// Keyboard
-			String[] buttonResources = {
-					"btn_br", "btn_br", "btn_b",
-					"btn_br", "btn_br", "btn_b",
-					"btn_r", "btn_r", "btn_n"
-			};
 			if (getString(R.string.screen_type).equals("tablet")) {
 				buttonHeight = 85;
 			} else if (Global.density < 1.5) {
@@ -544,7 +540,7 @@ public class GDActivity extends Activity implements Runnable {
 					btnText.setTextColor(palette.text);
 					btnText.setTextSize(17);
 					if (palette.dark()) btn.setBackground(ThemeViews.key(palette));
-					else btn.setBackgroundResource(getResources().getIdentifier(buttonResources[i * 3 + j], "drawable", getPackageName()));
+					else btn.setBackgroundResource(getResources().getIdentifier(BUTTON_RESOURCES[i * 3 + j], "drawable", getPackageName()));
 					btn.addView(btnText, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 					btn.setGravity(Gravity.CENTER);
 					btn.setWeightSum(1);
@@ -1411,6 +1407,35 @@ public class GDActivity extends Activity implements Runnable {
 		}
 
 		if (levelsManager != null) levelsManager.closeDataSource();
+	}
+
+	/** Refresh only presentation on the UI thread, never the Activity or game resources. */
+	public void applyLivePresentation(boolean languageChanged){
+		if(languageChanged)LanguageManager.applyTo(this,Settings.getLanguage());
+		palette=GamePalette.of(Settings.getVisualPreset());
+		setTheme(palette.dark()?R.style.AppThemeDark:R.style.AppTheme);
+		frame.setBackgroundColor(palette.background);
+		menuTitleTextView.setTextColor(palette.text);
+		portedTextView.setText(Html.fromHtml(getString(R.string.ported_text)));
+		portedTextView.setTextColor(palette.text);
+		if(palette.dark())menuBtn.setColorFilter(palette.text);
+		else menuBtn.clearColorFilter();
+		if(Build.VERSION.SDK_INT>=21){
+			int bar=palette.dark()?palette.background:0xff000000;
+			getWindow().setStatusBarColor(bar);
+			getWindow().setNavigationBarColor(bar);
+		}
+		for(int i=0;i<keyboardLayout.getChildCount();i++){
+			LinearLayout row=(LinearLayout)keyboardLayout.getChildAt(i);
+			for(int j=0;j<row.getChildCount();j++){
+				LinearLayout btn=(LinearLayout)row.getChildAt(j);
+				((TextView)btn.getChildAt(0)).setTextColor(palette.text);
+				if(palette.dark())btn.setBackground(ThemeViews.key(palette));
+				else btn.setBackgroundResource(getResources().getIdentifier(BUTTON_RESOURCES[i*3+j],"drawable",getPackageName()));
+			}
+		}
+		applyTouchLayout();
+		gameView.refreshPresentationPalette();
 	}
 
 	/** Apply customization only during gameplay; preserve menu keyboard geometry. */

@@ -58,6 +58,17 @@ public class MapEditorController {
         buildHome();
     }
 
+    /** Preserve any in-memory draft model across a presentation-only rebuild. */
+    void retainDraftFrom(MapEditorController previous){
+        if(previous==null)return;
+        workingPack=previous.workingPack;
+        workingLevelId=previous.workingLevelId;
+        workingGroup=previous.workingGroup;
+        workingTrack=previous.workingTrack;
+        rangeClipboard=previous.rangeClipboard;
+        lastSearch=previous.lastSearch;
+    }
+
     private void buildHome() {
         home.clear();
         home.setTitle(getString(R.string.map_editor));
