@@ -8,7 +8,7 @@ public final class ReplayRecorder {
 
     private static final int MAX_FRAMES = 120000;
 
-    private final ArrayList<Replay.Frame> frames = new ArrayList<>();
+    private ArrayList<Replay.Frame> frames = new ArrayList<>();
     private boolean recording;
     private boolean truncated;
 
@@ -45,11 +45,10 @@ public final class ReplayRecorder {
         }
 
         recording = false;
-        ArrayList<Replay.Frame> copy = new ArrayList<>(frames.size());
-        for (Replay.Frame frame : frames) {
-            copy.add(frame.copy());
-        }
-        frames.clear();
-        return new Replay(levelId, level, track, timeCs, copy);
+        // Each frame was allocated and populated exactly once by record().
+        // Transfer ownership; subsequent attempts receive a new list.
+        ArrayList<Replay.Frame> completed=frames;
+        frames=new ArrayList<>();
+        return new Replay(levelId, level, track, timeCs, completed);
     }
 }

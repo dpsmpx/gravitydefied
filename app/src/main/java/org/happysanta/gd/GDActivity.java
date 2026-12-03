@@ -72,9 +72,9 @@ public class GDActivity extends Activity implements Runnable {
 	private boolean wasStarted = false;
 	private boolean wasDestroyed = false;
 	private boolean restartingStarted = false;
-	public boolean alive = false;
-	public boolean m_cZ = true;
-	private boolean menuShown = false;
+	public volatile boolean alive = false;
+	public volatile boolean m_cZ = true;
+	private volatile boolean menuShown = false;
 	public boolean fullResetting = false;
 	public boolean exiting = false;
 
@@ -87,10 +87,10 @@ public class GDActivity extends Activity implements Runnable {
 	public int m_nullI;
 	public long m_forJ;
 	// public long seconds;
-	public long startedTime = 0;
-	public long finishedTime = 0;
-	public long pausedTime = 0;
-	public long pausedTimeStarted = 0;
+	public volatile long startedTime = 0;
+	public volatile long finishedTime = 0;
+	public volatile long pausedTime = 0;
+	public volatile long pausedTimeStarted = 0;
 	public long m_byteJ;
 	public boolean inited = false;
 	public boolean m_ifZ;
@@ -118,6 +118,8 @@ public class GDActivity extends Activity implements Runnable {
 	private boolean touchLayoutReady;
 	public LevelsManager levelsManager;
 	private final ReplayRecorder replayRecorder = new ReplayRecorder();
+	private final FinishTransition finishTransition=new FinishTransition();
+	private volatile long frozenRaceElapsed=-1;
 	private Replay ghostReplay;
 	private ReplayIdentity activeReplayIdentity;
 	private PlayerStatistics playerStatistics;
@@ -152,7 +154,7 @@ public class GDActivity extends Activity implements Runnable {
 		Physics.Checkpoint candidate=arcadeOlder!=null?arcadeOlder:arcadeRecent;
 		clearArcadeSnapshots();arcadeCaptureAt=android.os.SystemClock.elapsedRealtime();
 		if(!physEngine.restoreCheckpoint(candidate))return false;
-		arcadeRecoveries++;m_byteJ=0L;finishedTime=0L;
+		arcadeRecoveries++;m_byteJ=0L;finishedTime=0L;frozenRaceElapsed=-1;
 		gameView._casevV();gameView.showInfoMessage(getString(R.string.arcade_recovered),1200);
 		return true;
 	}
@@ -231,6 +233,7 @@ public class GDActivity extends Activity implements Runnable {
 		startedTime = System.currentTimeMillis();
 		m_forJ = startedTime;
 		finishedTime = pausedTime = pausedTimeStarted = m_byteJ = 0L;
+		frozenRaceElapsed=-1;finishTransition.cancel();
 		gameView.showInfoMessage(getString(R.string.checkpoint_restored), 1500);
 		return true;
 	}
@@ -788,6 +791,27 @@ public class GDActivity extends Activity implements Runnable {
 		// try {
 		Helpers.logDebug("start main loop");
 		while (alive) {
+			if(finishTransition.active()){
+				FinishTransition.Action action=finishTransition.poll(System.nanoTime(),menuShown||m_cZ);
+				if(action==FinishTransition.Action.ANIMATE){
+					for(int j=0;j<m_nullI&&alive&&!menuShown;j++){
+						if(physEngine._dovI()==5){
+							action=finishTransition.poll(System.nanoTime(),true);break;
+						}
+					}
+					physEngine._charvV();
+					gameView.postInvalidateOnAnimation();
+				}
+				if(action==FinishTransition.Action.RESULT&&alive){
+					menu.setLastTrackTime(finishTransition.resultCs());
+					menu.showMenu(trainingMode ? 3 : 2);
+					if(menu.canStartTrack())restart(true);else processTrainingRequest();
+				}
+				// Time spent presenting results must never be fed back into the integrator.
+				lastPhysicsNanos=System.nanoTime();physicsAccumulatorNanos=0;
+				if(action==FinishTransition.Action.WAIT)java.util.concurrent.locks.LockSupport.parkNanos(1_000_000L);
+				continue;
+			}
 			if (physEngine._bytevI() != menu._jvI()) {
 				int j = gameView._intII(menu._jvI());
 				physEngine._doIV(j);
@@ -799,6 +823,7 @@ public class GDActivity extends Activity implements Runnable {
 				if (menu.canStartTrack())
 					restart(true);
 				else processTrainingRequest();
+				lastPhysicsNanos=System.nanoTime();physicsAccumulatorNanos=0;
 			}
 
 			long nowPhysicsNanos = System.nanoTime();
@@ -812,16 +837,18 @@ public class GDActivity extends Activity implements Runnable {
 			physicsAccumulatorNanos += elapsedNanos * simulationSpeed;
 
 			int physicsSteps = 0;
-			while (physicsAccumulatorNanos >= PHYSICS_STEP_NANOS && physicsSteps < m_nullI * simulationSpeed && alive) {
+			while (physicsAccumulatorNanos >= PHYSICS_STEP_NANOS && physicsSteps < m_nullI * simulationSpeed && alive && !menuShown) {
 				physicsAccumulatorNanos -= PHYSICS_STEP_NANOS;
 				physicsSteps++;
 
 				if (m_forJ == 0L)
 					m_forJ = System.currentTimeMillis();
 				int k = physEngine._dovI();
+				long stepWallTime=System.currentTimeMillis();
 
 				if (k != 4 && startedTime == 0L) {
-					startedTime = System.currentTimeMillis();
+					startedTime = stepWallTime;
+					frozenRaceElapsed=-1;
 					pausedTimeStarted = 0L;
 					if (!trainingMode && !isSpeedrunMode()) replayRecorder.start();
 					startStatisticsAttempt();
@@ -835,46 +862,43 @@ public class GDActivity extends Activity implements Runnable {
 					physicsAccumulatorNanos=0L;break;
 				}
 
+				if(k==1||k==2||k==5)freezeRaceClock(stepWallTime);
 				if (startedTime > 0L && replayRecorder.isRecording())
 					replayRecorder.record(physEngine, getRaceElapsedMillis());
 
 				if (k == 3 && m_byteJ == 0L) {
 					noteSpeedrunCrash();
 					endStatisticsAttempt(PlayerStatistics.Outcome.CRASH);
-					m_byteJ = System.currentTimeMillis() + 3000L;
+					m_byteJ = android.os.SystemClock.elapsedRealtime() + 3000L;
 					gameView.showInfoMessage(getString(R.string.crashed), 3000);
 				}
-				if (m_byteJ != 0L && m_byteJ < System.currentTimeMillis()) {
+				if (m_byteJ != 0L && m_byteJ <= android.os.SystemClock.elapsedRealtime()) {
 					restartAfterCrash();
 					physicsAccumulatorNanos = 0L;
+					lastPhysicsNanos=System.nanoTime();
 					break;
 				}
 				if (k == 5) {
 					noteSpeedrunCrash();
 					endStatisticsAttempt(PlayerStatistics.Outcome.CRASH);
-					finishedTime = System.currentTimeMillis();
-					gameView.showInfoMessage(getString(R.string.crashed), 3000);
-					try {
-						long l2 = 1000L;
-						if (m_byteJ > 0L)
-							l2 = Math.min(m_byteJ - System.currentTimeMillis(), 1000L);
-						if (l2 > 0L)
-							Thread.sleep(l2);
-					} catch (InterruptedException _ex) {
-					}
+					// Fatal collision: retry immediately, rather than sleeping on the game thread.
 					restartAfterCrash();
+					gameView.showInfoMessage(getString(R.string.crashed), 1000);
 					physicsAccumulatorNanos = 0L;
+					lastPhysicsNanos=System.nanoTime();
+					break;
 				} else if (k == 4) {
 					endStatisticsAttempt(PlayerStatistics.Outcome.ABANDONED);
 					m_forJ = 0;
 					startedTime = 0;
 					finishedTime = 0;
+					frozenRaceElapsed=-1;
 					pausedTime = 0;
 					replayRecorder.cancel();
 				} else if (k == 1 || k == 2) {
+					// The crossing clock is already frozen before the last replay frame.
+					long completedTimeCs = Math.max(0,getRaceElapsedMillis()) / 10L;
 					endStatisticsAttempt(PlayerStatistics.Outcome.FINISH);
-					finishedTime = System.currentTimeMillis();
-					long completedTimeCs = (finishedTime - startedTime - pausedTime) / 10L;
 					SpeedrunSession session = speedrun;
 					if (session != null) {
 						if (!session.finishTrack(speedrunNow())) {
@@ -894,20 +918,13 @@ public class GDActivity extends Activity implements Runnable {
 						menu.showMenu(4);
 						if (menu.canStartTrack()) restart(true);
 						physicsAccumulatorNanos = 0L;
+						lastPhysicsNanos=System.nanoTime();
 						break;
 					}
-					goalLoop();
-					menu.setLastTrackTime(completedTimeCs);
-					menu.showMenu(trainingMode ? 3 : 2);
-
-					if (menu.canStartTrack())
-						restart(true);
-					else processTrainingRequest();
-					physicsAccumulatorNanos = 0L;
-					if (!alive) {
-						Helpers.logDebug("!alive (2)");
-						break;
-					}
+					finishTransition.begin(System.nanoTime(),completedTimeCs);
+					gameView.showInfoMessage(getString(physEngine.m_NZ?R.string.finished1:R.string.wheelie),1000);
+					physicsAccumulatorNanos=0L;
+					break;
 				}
 
 				m_ifZ = k != 4;
@@ -1079,48 +1096,6 @@ public class GDActivity extends Activity implements Runnable {
 		});
 	}
 
-	public void goalLoop() {
-		if (!alive) {
-			return;
-		}
-
-		long l1 = 0L;
-		if (!physEngine.m_NZ)
-			gameView.showInfoMessage(getString(R.string.wheelie), 1000);
-		else
-			gameView.showInfoMessage(getString(R.string.finished1), 1000);
-		for (long l2 = System.currentTimeMillis() + 1000L; l2 > System.currentTimeMillis(); gameView.postInvalidate()) {
-			if (menuShown) {
-				//m_di.postInvalidate();
-				return;
-			}
-			for (int j = m_nullI; j > 0; j--)
-				if (physEngine._dovI() == 5)
-					try {
-						long l3;
-						if ((l3 = l2 - System.currentTimeMillis()) > 0L)
-							Thread.sleep(l3);
-						return;
-					} catch (InterruptedException _ex) {
-						return;
-					}
-
-			physEngine._charvV();
-			long l;
-			if ((l = System.currentTimeMillis()) - l1 < 30L) {
-				try {
-					synchronized (this) {
-						wait(Math.max(30L - (l - l1), 1L));
-					}
-				} catch (InterruptedException interruptedexception) {
-				}
-				l1 = System.currentTimeMillis();
-			} else {
-				l1 = l;
-			}
-		}
-	}
-
 	public void restart(boolean flag) {
 		// logDebug("[GDActivity] restart()");
 		if (!alive) {
@@ -1128,6 +1103,7 @@ public class GDActivity extends Activity implements Runnable {
 		}
 
 		endStatisticsAttempt(PlayerStatistics.Outcome.ABANDONED);
+		finishTransition.cancel();frozenRaceElapsed=-1;
 		trainingCheckpoint = null;
 		trainingRequest = 0;
 		clearArcadeSnapshots();
@@ -1194,18 +1170,15 @@ public class GDActivity extends Activity implements Runnable {
         } catch (Exception e) { logDebug("Replay save failed: " + e); }
     }
 
+	private void freezeRaceClock(long now){
+		if(frozenRaceElapsed>=0)return;
+		frozenRaceElapsed=Math.max(0,FinishTransition.elapsed(startedTime,pausedTime,pausedTimeStarted,now));
+		finishedTime=now;
+	}
 	public long getRaceElapsedMillis() {
-		if (startedTime <= 0L) {
-			return -1L;
-		}
-
-		long now = System.currentTimeMillis();
-		long currentPaused = pausedTime;
-		if (pausedTimeStarted > 0L) {
-			currentPaused += Math.max(0L, now - pausedTimeStarted);
-		}
-
-		return Math.max(0L, now - startedTime - currentPaused);
+		long frozen=frozenRaceElapsed;
+		if(frozen>=0)return frozen;
+		return FinishTransition.elapsed(startedTime,pausedTime,pausedTimeStarted,System.currentTimeMillis());
 	}
 
 	public void destroyApp(final boolean restart) {
