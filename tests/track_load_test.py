@@ -20,9 +20,18 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(["javac","-d",str(t),*sources,"tests/TrackLoadTest.java"],check=True)
     subprocess.run(["java","-cp",str(t),"TrackLoadTest"],check=True)
 menu=(root/"Menu/Menu.java").read_text()
-assert menu.count("if(!startTrack(levelSelector.getSelectedOption(), trackSelector.getSelectedOption()))return;")==2
-assert "protected boolean startTrack(" in menu
+assert "requestTrackStart(item==trainingStart,false);" in menu
+assert "requestTrackStart(false,true);" in menu
+request=menu.split("private void requestTrackStart(",1)[1].split("private void showDamagedTrack(",1)[0]
+assert request.index("menuLoop.submit(")<request.index("loader.prepareSelection(")
+assert request.index("if(!loader.commitSelection(prepared))return;")<request.index("gd.menuToGame();")
+assert request.count("validTrackStart(")==3
+assert "gd.runOnUiThread(" in request
+assert "trackStartGeneration.incrementAndGet();" in menu
+assert "public void back() {\n\t\tcancelTrackStart();" in menu
+assert "public void handleAction(MenuElement item) {\n\t\tcancelTrackStart();" in menu
 activity=(root/"GDActivity.java").read_text()
+assert "menu.cancelTrackStart();menu.wakeLoop();" in activity
 identity=activity.split("private ReplayIdentity currentReplayIdentity()",1)[1].split("private void loadBestReplay()",1)[0]
 assert "hashGeometry(" not in identity
 assert "track.getReplayGeometry()" in identity

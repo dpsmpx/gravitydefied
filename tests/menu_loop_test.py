@@ -8,7 +8,7 @@ assert loop.index("menuLoop.version()")<loop.index("if(!gd.isMenuShown()")<loop.
 assert "pending.run();" in loop and "continue;" in loop
 assert "nextTick=now+50_000_000L;" in loop
 assert "menuLoop.clear();" in loop
-assert "editorRequest" not in menu and menu.count("menuLoop.submit(")==9
+assert "editorRequest" not in menu and menu.count("menuLoop.submit(")==10
 assert "menuLoop.close();" in menu
 for marker in ("wasPaused = true;","wasDestroyed = true;","menuShown = true;","menuShown = false;"):
     assert "menu.wakeLoop();" in activity.split(marker)[-1][:300] or marker=="menuShown = false;"
