@@ -49,7 +49,8 @@ This roadmap concerns the independent dpsmpx Android fork. Preserve the classic 
 - [ ] Random arcade device regression: start/finish/crash/restart/exit, all three profiles, original pack restoration and actual rideability.
 
 ## Phase 4 — Optional community features
-- [ ] Reliable offline MRG import/export and local pack management first.
+- [x] Offline MRG transfer v1: bounded 16 MiB input, three/four-group header parser, offset/record/coordinate checks before install, raw byte-preserving SAF export for installed and bundled packs, localized result and filename prefill; host malformed-file regression.
+- [ ] Offline pack management v2: draft export, metadata-only editing, duplicate detection, safe delete/backup and device SAF/legacy compatibility regression.
 - [ ] Optional catalog of authorized community tracks, submission, moderation, provenance and versioning.
 - [ ] Optional leaderboards, shared replays, daily tracks and profiles; explicit opt-in, offline fallback, anti-cheat/replay verification, privacy and operating-cost review.
 - [ ] Consider asynchronous challenges and live 1v1 only after the offline and competitive foundations are stable.

@@ -104,19 +104,12 @@ public final class LevelPackEditor {
             throw new IOException("No level data");
         }
 
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        byte[] buffer = new byte[8192];
-        int count;
-        while ((count = input.read(buffer)) != -1) {
-            bytes.write(buffer, 0, count);
-        }
-
-        byte[] data = bytes.toByteArray();
+        byte[] data = MrgValidator.readBounded(input);
         if (data.length < 12) {
             throw new IOException("Level file is too small");
         }
 
-        LevelHeader header = Reader.readHeader(new ByteArrayInputStream(data));
+        LevelHeader header = MrgValidator.readHeader(data);
         Pack pack = new Pack();
         for (int group = 0; group < GROUPS; group++) {
             if (header.getCount(group) > MAX_TRACKS) {
