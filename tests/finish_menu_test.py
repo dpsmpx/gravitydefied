@@ -11,4 +11,10 @@ assert "saveAll();" in finish and "level.setUnlocked(" in finish
 assert "setCurrentMenu(finishedMenu, false);" in finish
 for label in ("score read","score write","progress write"):
     assert f'"{label}"' in source
-print("Finish menu source contract PASS")
+for label in ("reset prepare","pack prepare","reset publish","pack publish","language publish","palette publish"):
+    assert f'"{label}"' in source
+view=pathlib.Path("app/src/main/java/org/happysanta/gd/Game/GameView.java").read_text()
+assert "previousMenuFrame==menuFrame" in view
+assert "activity.inited&&!activity.m_cZ&&hasWindowFocus()" in view
+assert "menu frame gap ms=" in view and "menu draw ms=" in view
+print("Finish menu and live transition diagnostics source contract PASS")
