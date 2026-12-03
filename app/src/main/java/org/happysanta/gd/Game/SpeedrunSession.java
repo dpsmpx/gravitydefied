@@ -11,6 +11,8 @@ public final class SpeedrunSession {
     private int completed, crashes;
     private long elapsed, resumedAt;
     private boolean running, finished, aborted,summaryTaken;
+    private boolean stepActive;
+    private long stepElapsed,stepResumedAt,stepPauseAt;
 
     public SpeedrunSession(int group, int league, int count, String recordKey) {
         this(Route.single(group,count),league,false,recordKey,0,null);
@@ -65,10 +67,49 @@ public final class SpeedrunSession {
         if (!running && !finished && !aborted) { resumedAt = now; running = true; }
     }
     public synchronized void pause(long now) {
-        if (running) { elapsed += Math.max(0, now - resumedAt); running = false; }
+        if (running) {
+            if(stepActive)stepPauseAt=Math.min(stepPauseAt,now);
+            elapsed += Math.max(0, now - resumedAt); running = false;
+        }
     }
     public synchronized long elapsed(long now) {
         return elapsed + (running ? Math.max(0, now - resumedAt) : 0);
+    }
+    /** Admit a single game-thread step only while the session is running.
+     * Pause may arrive concurrently; the already admitted step can still report its outcome.
+     * No physics or I/O is performed under this monitor.
+     */
+    public synchronized boolean beginPhysicsStep(){
+        if(!running||finished||aborted||stepActive)return false;
+        stepActive=true;
+        stepElapsed=elapsed;
+        stepResumedAt=resumedAt;
+        stepPauseAt=Long.MAX_VALUE;
+        return true;
+    }
+    public enum StepOutcome { NONE, CROSSING, TERMINAL_CRASH }
+    public synchronized StepOutcome completePhysicsStep(int result,boolean countCrash,long now){
+        if(!stepActive)return StepOutcome.NONE;
+        stepActive=false;
+        if(finished||aborted)return StepOutcome.NONE;
+        // A step admitted before pause counts at its crossing, capped at the first pause.
+        long at=stepElapsed+Math.max(0,Math.min(now,stepPauseAt)-stepResumedAt);
+        if(result==1||result==2){
+            recordCrossing(at);
+            return StepOutcome.CROSSING;
+        }
+        if((result==3||result==5)&&countCrash){
+            crashes++;
+            if(noCrash){
+                elapsed=at;running=false;aborted=true;
+                return StepOutcome.TERMINAL_CRASH;
+            }
+        }
+        return StepOutcome.NONE;
+    }
+    private void recordCrossing(long at){
+        splits[completed++]=at;
+        if(completed==trackCount){elapsed=at;running=false;finished=true;}
     }
     /** Returns true when the crash ends a no-crash run. */
     public synchronized boolean crash(long now){
@@ -78,13 +119,12 @@ public final class SpeedrunSession {
         return false;
     }
     public synchronized boolean finishTrack(long now) {
-        if (!running || finished || aborted) return false;
-        splits[completed++] = elapsed(now);
-        if (completed == trackCount) { pause(now); finished = true; }
+        if (!running || finished || aborted || stepActive) return false;
+        recordCrossing(elapsed(now));
         return true;
     }
     public synchronized void abort(long now) {
-        if (!finished) { pause(now); aborted = true; }
+        if (!finished) { pause(now); aborted = true; stepActive=false; }
     }
     /** Exactly one terminal summary; completed sessions cannot later become aborted. */
     public synchronized Summary takeSummary(){

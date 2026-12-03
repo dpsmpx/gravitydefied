@@ -205,12 +205,6 @@ public class GDActivity extends Activity implements Runnable {
 		speedrun = null;
 	}
 
-	private boolean noteSpeedrunCrash(){
-		SpeedrunSession session=speedrun;
-		if(session==null||speedrunCrashCounted)return false;
-		speedrunCrashCounted=true;
-		return session.crash(speedrunNow());
-	}
 	private void showSpeedrunResult(SpeedrunSession session){
 		if(session==null||speedrun!=session||!alive)return;
 		speedrunTransition=null;
@@ -959,18 +953,28 @@ public class GDActivity extends Activity implements Runnable {
 			physicsAccumulatorNanos += elapsedNanos * simulationSpeed;
 
 			int physicsSteps = 0;
-			while (physicsAccumulatorNanos >= PHYSICS_STEP_NANOS && physicsSteps < m_nullI * simulationSpeed && alive && !menuShown) {
+			while (physicsAccumulatorNanos >= PHYSICS_STEP_NANOS && physicsSteps < m_nullI * simulationSpeed && alive && !menuShown && !m_cZ) {
 				physicsAccumulatorNanos -= PHYSICS_STEP_NANOS;
 				physicsSteps++;
 
 				if (m_forJ == 0L)
 					m_forJ = System.currentTimeMillis();
+				SpeedrunSession stepSession=speedrun;
+				if(stepSession!=null&&!stepSession.beginPhysicsStep()){
+					physicsAccumulatorNanos=0L;break;
+				}
 				long stepBegin=System.nanoTime();
 				int k = physEngine._dovI();
 				long stepEnd=System.nanoTime();
 				if(physicsProbe.shouldReport(stepEnd,stepEnd-stepBegin))
 					android.util.Log.w("GDPerf","physics step ms="+((stepEnd-stepBegin)/1_000_000L));
 				long stepTime=speedrunNow();
+				long crossing=stepTime;
+				boolean countCrash=stepSession!=null&&!speedrunCrashCounted&&(k==5||k==3&&m_byteJ==0L);
+				SpeedrunSession.StepOutcome stepOutcome=stepSession==null?SpeedrunSession.StepOutcome.NONE:
+					stepSession.completePhysicsStep(k,countCrash,crossing);
+				if(countCrash)speedrunCrashCounted=true;
+				if(stepSession!=speedrun){physicsAccumulatorNanos=0L;break;}
 
 				if (k != 4 && raceClock.startIfIdle(stepTime)) {
 					if (!trainingMode && !isSpeedrunMode()) replayRecorder.start();
@@ -988,10 +992,10 @@ public class GDActivity extends Activity implements Runnable {
 					replayRecorder.record(physEngine, getRaceElapsedMillis());
 
 				if (k == 3 && m_byteJ == 0L) {
-					boolean failed=noteSpeedrunCrash();
+					boolean failed=stepOutcome==SpeedrunSession.StepOutcome.TERMINAL_CRASH;
 					endStatisticsAttempt(PlayerStatistics.Outcome.CRASH);
 					if(failed){
-						raceClock.freeze(stepTime);showSpeedrunResult(speedrun);
+						raceClock.freeze(stepTime);showSpeedrunResult(stepSession);
 						physicsAccumulatorNanos=0;lastPhysicsNanos=System.nanoTime();break;
 					}
 					m_byteJ = android.os.SystemClock.elapsedRealtime() + 3000L;
@@ -1004,10 +1008,10 @@ public class GDActivity extends Activity implements Runnable {
 					break;
 				}
 				if (k == 5) {
-					boolean failed=noteSpeedrunCrash();
+					boolean failed=stepOutcome==SpeedrunSession.StepOutcome.TERMINAL_CRASH;
 					endStatisticsAttempt(PlayerStatistics.Outcome.CRASH);
 					if(failed){
-						showSpeedrunResult(speedrun);physicsAccumulatorNanos=0;
+						showSpeedrunResult(stepSession);physicsAccumulatorNanos=0;
 						lastPhysicsNanos=System.nanoTime();break;
 					}
 					// Fatal collision: retry immediately, rather than sleeping on the game thread.
@@ -1024,11 +1028,10 @@ public class GDActivity extends Activity implements Runnable {
 				} else if (k == 1 || k == 2) {
 					// The crossing clock is already frozen before the last replay frame.
 					long completedTimeCs = Math.max(0,getRaceElapsedMillis()) / 10L;
-					long crossing=stepTime;
 					endStatisticsAttempt(PlayerStatistics.Outcome.FINISH);
-					SpeedrunSession session = speedrun;
+					SpeedrunSession session = stepSession;
 					if (session != null) {
-						if (!session.finishTrack(crossing)) {
+						if (stepOutcome!=SpeedrunSession.StepOutcome.CROSSING) {
 							session.abort(speedrunNow());
 						} else if (!session.isFinished()) {
 							try {
