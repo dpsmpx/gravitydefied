@@ -1,7 +1,6 @@
 package org.happysanta.gd.Levels;
 
 import org.happysanta.gd.Game.GameView;
-import org.happysanta.gd.Game.Physics;
 
 import java.io.DataInputStream;
 
@@ -74,103 +73,46 @@ public class Level {
 		m_gI = i1;
 	}
 
-	public void _ifiIV(GameView view, int k, int i1) {
-		if (i1 <= pointsCount - 1) {
-			int j1 = m_gI - (points[k][1] + points[i1 + 1][1] >> 1) >= 0 ? m_gI - (points[k][1] + points[i1 + 1][1] >> 1) : 0;
-			if (m_gI <= points[k][1] || m_gI <= points[i1 + 1][1])
-				j1 = j1 >= 0x50000 ? 0x50000 : j1;
-			m_rI = (int) ((long) m_rI * 49152L >> 16) + (int) ((long) j1 * 16384L >> 16);
-			if (m_rI <= 0x88000) {
-				int k1 = (int) (0x190000L * (long) m_rI >> 16) >> 16;
-				view.setColor(k1, k1, k1);
-				int l1 = points[k][0] - points[k + 1][0];
-				int i2 = (int) (((long) (points[k][1] - points[k + 1][1]) << 32) / (long) l1 >> 16);
-				int j2 = points[k][1] - (int) ((long) points[k][0] * (long) i2 >> 16);
-				int k2 = (int) ((long) m_eI * (long) i2 >> 16) + j2;
-				l1 = points[i1][0] - points[i1 + 1][0];
-				i2 = (int) (((long) (points[i1][1] - points[i1 + 1][1]) << 32) / (long) l1 >> 16);
-				j2 = points[i1][1] - (int) ((long) points[i1][0] * (long) i2 >> 16);
-				int l2 = (int) ((long) m_bI * (long) i2 >> 16) + j2;
-				if (k == i1) {
-					view._aIIIV((m_eI << 3) >> 16, (k2 + 0x10000 << 3) >> 16, (m_bI << 3) >> 16, (l2 + 0x10000 << 3) >> 16);
-					return;
-				}
-				view._aIIIV((m_eI << 3) >> 16, (k2 + 0x10000 << 3) >> 16, (points[k + 1][0] << 3) >> 16, (points[k + 1][1] + 0x10000 << 3) >> 16);
-				for (int i3 = k + 1; i3 < i1; i3++)
-					view._aIIIV((points[i3][0] << 3) >> 16, (points[i3][1] + 0x10000 << 3) >> 16, (points[i3 + 1][0] << 3) >> 16, (points[i3 + 1][1] + 0x10000 << 3) >> 16);
+	/** Rendering-only footprint from the same pose used for the bike. */
+	public void drawPerspectiveShadow(GameView view,int left,int right,int height,int eyeX,int eyeY){
+		if(points==null||pointsCount<2||!getLevelLoader().isShadowsEnabled())return;
+		int from=Math.max(Math.min(left,right),points[0][0]);
+		int to=Math.min(Math.max(left,right),points[pointsCount-1][0]);
+		if(from>=to)return;
+		int a=PerspectiveProjection.segment(points,pointsCount,from),b=PerspectiveProjection.segment(points,pointsCount,to);
+		if(a<0||b<0)return;
+		long terrain=(PerspectiveProjection.surfaceY(points,a,from)+PerspectiveProjection.surfaceY(points,b,to))/2;
+		long distance=Math.max(0L,(long)height-terrain);
+		distance=Math.min(distance,0x1000000L);
+		m_rI=(int)((3L*m_rI+distance)/4);
+		if(m_rI>0x88000)return;
+		int shade=(int)(25L*m_rI>>16);
+		view.setColor(shade,shade,shade);
+		PerspectiveProjection.shadow(points,pointsCount,from,to,m_aI,m_dI,eyeX,eyeY,view::_aIIIV);
+	}
 
-				view._aIIIV((points[i1][0] << 3) >> 16, (points[i1][1] + 0x10000 << 3) >> 16, (m_bI << 3) >> 16, (l2 + 0x10000 << 3) >> 16);
-			}
+	public int getPerspectiveMidpointOffsetY(int x,int y,int cameraX,int cameraY){
+		return PerspectiveProjection.bikeOffsetY(x,y,cameraX,cameraY);
+	}
+
+	public synchronized void _aiIV(GameView view,int eyeX,int eyeY){
+		if(points==null||pointsCount<2)return;
+		int first=m_aI<=points[0][0]?0:m_aI>=points[pointsCount-1][0]?pointsCount-2:
+			PerspectiveProjection.segment(points,pointsCount,m_aI);
+		if(first<0)return;
+		view.setColor(0,170,0);
+		int x=points[first][0],y=points[first][1];
+		int bx=PerspectiveProjection.backX(x,y,eyeX,eyeY),by=PerspectiveProjection.backY(x,y,eyeX,eyeY);
+		for(int i=first;i<pointsCount;i++){
+			x=points[i][0];y=points[i][1];
+			view._aIIIV(PerspectiveProjection.screen(x),PerspectiveProjection.screen(y),bx,by);
+			if(i==m_gotoI){view.drawStartFlag(bx,by);view.setColor(0,170,0);}
+			if(i==m_forI){view.drawFinishFlag(bx,by);view.setColor(0,170,0);}
+			if(i==pointsCount-1||x>m_dI)break;
+			int nx=points[i+1][0],ny=points[i+1][1];
+			int nbx=PerspectiveProjection.backX(nx,ny,eyeX,eyeY),nby=PerspectiveProjection.backY(nx,ny,eyeX,eyeY);
+			view._aIIIV(bx,by,nbx,nby);bx=nbx;by=nby;
 		}
-	}
-
-	public int getPerspectiveMidpointOffsetY(int x, int y, int cameraX, int cameraY) {
-		if (points == null || pointsCount < 2)
-			return 0;
-
-		int dx = cameraX - x;
-		int dy = (cameraY + 0x320000) - y;
-		int distance = Physics._doIII(dx, dy);
-		if (distance < 4)
-			return 0;
-
-		int denominator = distance >> 1 >> 1;
-		if (denominator == 0)
-			return 0;
-		int perspectiveY = y + (int) (((long) dy << 32) / (long) denominator >> 16);
-		int normalScreenY = (y << 3) >> 16;
-		int perspectiveScreenY = (perspectiveY << 3) >> 16;
-		return (normalScreenY - perspectiveScreenY) / 2;
-	}
-
-	public synchronized void _aiIV(GameView view, int k, int i1) {
-		int k2 = 0;
-		int l2 = 0;
-		int j2;
-		for (j2 = 0; j2 < pointsCount - 1 && points[j2][0] <= m_aI; j2++) ;
-		if (j2 > 0)
-			j2--;
-		int i3 = k - points[j2][0];
-		int j3 = (i1 + 0x320000) - points[j2][1];
-		int k3 = Physics._doIII(i3, j3);
-		i3 = (int) (((long) i3 << 32) / (long) (k3 >> 1 >> 1) >> 16);
-		j3 = (int) (((long) j3 << 32) / (long) (k3 >> 1 >> 1) >> 16);
-		view.setColor(0, 170, 0);
-		do {
-			if (j2 >= pointsCount - 1)
-				break;
-			int j1 = i3;
-			int l1 = j3;
-			i3 = k - points[j2 + 1][0];
-			j3 = (i1 + 0x320000) - points[j2 + 1][1];
-			int l3 = Physics._doIII(i3, j3);
-			i3 = (int) (((long) i3 << 32) / (long) (l3 >> 1 >> 1) >> 16);
-			j3 = (int) (((long) j3 << 32) / (long) (l3 >> 1 >> 1) >> 16);
-			view._aIIIV((points[j2][0] + j1 << 3) >> 16, (points[j2][1] + l1 << 3) >> 16, (points[j2 + 1][0] + i3 << 3) >> 16, (points[j2 + 1][1] + j3 << 3) >> 16);
-			view._aIIIV((points[j2][0] << 3) >> 16, (points[j2][1] << 3) >> 16, (points[j2][0] + j1 << 3) >> 16, (points[j2][1] + l1 << 3) >> 16);
-			if (j2 > 1) {
-				if (points[j2][0] > m_eI && k2 == 0)
-					k2 = j2 - 1;
-				if (points[j2][0] > m_bI && l2 == 0)
-					l2 = j2 - 1;
-			}
-			if (m_gotoI == j2) {
-				view.drawStartFlag((points[m_gotoI][0] + j1 << 3) >> 16, (points[m_gotoI][1] + l1 << 3) >> 16);
-				view.setColor(0, 170, 0);
-			}
-			if (m_forI == j2) {
-				view.drawFinishFlag((points[m_forI][0] + j1 << 3) >> 16, (points[m_forI][1] + l1 << 3) >> 16);
-				view.setColor(0, 170, 0);
-			}
-			if (points[j2][0] > m_dI)
-				break;
-			j2++;
-		} while (true);
-		int k1 = i3;
-		int i2 = j3;
-		view._aIIIV((points[pointsCount - 1][0] << 3) >> 16, (points[pointsCount - 1][1] << 3) >> 16, (points[pointsCount - 1][0] + k1 << 3) >> 16, (points[pointsCount - 1][1] + i2 << 3) >> 16);
-		if (getLevelLoader().isShadowsEnabled())
-			_ifiIV(view, k2, l2);
 	}
 
 	public synchronized void _aiV(GameView view) {

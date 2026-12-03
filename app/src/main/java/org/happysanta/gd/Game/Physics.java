@@ -1532,18 +1532,21 @@ public class Physics {
 
 	public void _ifiV(GameView j) {
 		j._tryvV();
-		if (m_IZ) {
-			int k2 = m_aaan[4].x;
-			int j2;
-			if ((j2 = m_aaan[3].x) >= k2) {
-				int l2 = j2;
-				j2 = k2;
-				k2 = l2;
+		if (getLevelLoader() != null && getLevelLoader().isPerspectiveEnabled()){
+			int eyeX=m_aaan[0].x,eyeY=m_aaan[0].y-0x20000;
+			m_lf._aiIV(j,eyeX,eyeY);
+			int left,right;
+			if(m_IZ){
+				left=Math.min(m_aaan[3].x,m_aaan[4].x);
+				right=Math.max(m_aaan[3].x,m_aaan[4].x);
+			}else{
+				left=Math.min(m_aaan[5].x,Math.min(m_aaan[1].x,m_aaan[2].x));
+				right=Math.max(m_aaan[5].x,Math.max(m_aaan[1].x,m_aaan[2].x));
+				left=(int)Math.max(Integer.MIN_VALUE,(long)left-m_foraI[0]+0x18000L);
+				right=(int)Math.min(Integer.MAX_VALUE,(long)right+m_foraI[0]-0x18000L);
 			}
-			m_lf.levels._aIIV(j2, k2);
+			m_lf.levels.drawPerspectiveShadow(j,left>>1,right>>1,m_aaan[5].y>>1,eyeX>>1,eyeY>>1);
 		}
-		if (getLevelLoader() != null && getLevelLoader().isPerspectiveEnabled())
-			m_lf._aiIV(j, m_aaan[0].x, m_aaan[0].y - 0x20000);
 		drawBike(j);
 		m_lf._aiV(j);
 	}
