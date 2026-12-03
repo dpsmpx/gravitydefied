@@ -10,6 +10,10 @@ samples=[
     "W/GDPerf( 123): menu draw ms=32",
     "GDPerf: outcome FINISH ms=60 replay ms=15 statistics ms=45",
     "GDPerf: menu prepare type=2 ms=100",
+    "12-03 22:20:00.002 123 456 W GDPerf : menu prepare type=4 ms=75",
+    "GDPerf: menu prepare type=5 ms=999",
+    "12-03 22:20:00.003 123 456 W Other : GDPerf: game draw ms=999",
+    "Other: W/GDPerf(123): game draw ms=999",
     "GDPerf: reset publish ms=50",
     "GDPerf: game draw ms=40 user=private",
     "GDPerf: unexpected private text",
@@ -21,7 +25,8 @@ assert result=={
     "game draw":(2,65.0,90),"menu draw":(1,32.0,32),
     "outcome FINISH":(1,60.0,60),"outcome FINISH replay":(1,15.0,15),
     "outcome FINISH statistics":(1,45.0,45),
-    "menu prepare type=2":(1,100.0,100),"reset publish":(1,50.0,50),
+    "menu prepare type=2":(1,100.0,100),"menu prepare type=4":(1,75.0,75),
+    "reset publish":(1,50.0,50),
 }
 assert summarize([])=={}
 assert summarize(["GDPerf: game draw ms=12 replay ms=1 statistics ms=11"])=={}

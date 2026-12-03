@@ -5,12 +5,16 @@ import collections
 import re
 import sys
 
-PREFIX = re.compile(r"(?:^|\s|[VDIWEF]/)GDPerf(?:\s*\(\s*\d+\s*\))?\s*:\s*")
+# Accept the documented threadtime format, brief/tag formats and bare test samples.
+# Do not interpret text embedded in another tag's message as a GDPerf event.
+PREFIX = re.compile(r"^\s*(?:(?:\d{4}-)?\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\.\d{3,6}"
+                    r"\s+\d+\s+\d+\s+[VDIWEF]\s+|[VDIWEF]/)?"
+                    r"GDPerf(?:\s*\(\s*\d+\s*\))?\s*:\s*")
 STAGE = re.compile(r"^(physics step|game frame gap|game draw|menu frame gap|menu draw|"
                    r"attempt start|speedrun next transition|score read|score write|"
                    r"progress write|arcade restore|editor restore|pack prepare|pack publish|"
                    r"reset prepare|reset publish|language publish|palette publish|"
-                   r"menu prepare type=([0-3])|outcome (FINISH|CRASH|ABANDONED)) ms=(\d{1,12})"
+                   r"menu prepare type=([0-4])|outcome (FINISH|CRASH|ABANDONED)) ms=(\d{1,12})"
                    r"(?: replay ms=(\d{1,12}) statistics ms=(\d{1,12}))?\s*$")
 
 def summarize(lines):

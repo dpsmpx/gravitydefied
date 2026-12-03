@@ -124,7 +124,9 @@ public class GDActivity extends Activity implements Runnable {
 	private final ReplayRecorder replayRecorder = new ReplayRecorder();
 	private final FinishTransition finishTransition=new FinishTransition();
 	private final SlowFrameProbe physicsProbe=new SlowFrameProbe(30_000_000L,2_000_000_000L);
-	private final SlowFrameProbe outcomeProbe=new SlowFrameProbe(30_000_000L,2_000_000_000L);
+	private final SlowFrameProbe finishOutcomeProbe=new SlowFrameProbe(30_000_000L,2_000_000_000L);
+	private final SlowFrameProbe crashOutcomeProbe=new SlowFrameProbe(30_000_000L,2_000_000_000L);
+	private final SlowFrameProbe abandonOutcomeProbe=new SlowFrameProbe(30_000_000L,2_000_000_000L);
 	private final SlowFrameProbe attemptStartProbe=new SlowFrameProbe(30_000_000L,2_000_000_000L);
 	private final Object ghostReadOwner=new Object(),libraryReadOwner=new Object();
 	private final java.util.concurrent.atomic.AtomicLong ghostGeneration=new java.util.concurrent.atomic.AtomicLong(),libraryGeneration=new java.util.concurrent.atomic.AtomicLong();
@@ -330,6 +332,8 @@ public class GDActivity extends Activity implements Runnable {
 			raceTelemetry = null;
 			statisticsTrackKey = null;
 			long end=System.nanoTime();
+			SlowFrameProbe outcomeProbe=outcome==PlayerStatistics.Outcome.FINISH?finishOutcomeProbe:
+					outcome==PlayerStatistics.Outcome.CRASH?crashOutcomeProbe:abandonOutcomeProbe;
 			if(outcomeProbe.shouldReport(end,end-begin))
 				android.util.Log.w("GDPerf","outcome "+outcome+" ms="+((end-begin)/1_000_000L)
 					+" replay ms="+((replayEnd-begin)/1_000_000L)+" statistics ms="+((end-replayEnd)/1_000_000L));

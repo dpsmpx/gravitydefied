@@ -16,7 +16,7 @@ Stop with Ctrl+C after each scenario; keep files separately. Run:
 python3 tools/gdperf_summary.py gdperf.log
 ```
 
-Only allowlisted timing labels and numeric aggregates are printed. Do not send unfiltered logcat. Diagnostics report slow samples with per-stream rate limiting; no samples does not certify performance, and sample means are not full-frame averages. Menu/background focus boundaries are excluded from frame-gap sampling. Preparation timings cover work on the menu worker; publication timings cover main-thread replacement. They are not end-to-end tap latency.
+Only allowlisted timing labels and numeric aggregates are printed. Do not send unfiltered logcat. Diagnostics report slow samples with per-stream rate limiting; no samples does not certify performance, and sample means are not full-frame averages. Menu/background focus boundaries are excluded from frame-gap sampling. Preparation timings cover work on the menu worker; publication timings cover main-thread replacement. They are not end-to-end tap latency. Menu preparation types: 0 initial, 1 pause, 2 classic finish, 3 training/arcade/editor result, 4 Speedrun result. Each type, outcome, restore operation and pack/reset/settings transition has a separate rate-limit slot, so alternating operations do not suppress each other's first slow sample.
 
 ## Regression matrix
 
