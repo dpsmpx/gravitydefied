@@ -338,6 +338,22 @@ public class LevelsDataSource {
 		}
 	}
 
+	/** Score and all classic progression columns are committed or rolled back together.
+	 * A null name is an explicitly nonqualifying finish: no score write.
+	 */
+	public synchronized HighScores commitClassicFinish(Level snapshot,HighScores displayed,int league,String name,long time){
+		if(snapshot==null||displayed==null||snapshot.getId()<=0||displayed.getLevelId()!=snapshot.getId())
+			throw new IllegalArgumentException("Invalid finish scope");
+		db.beginTransaction();
+		try{
+			HighScores result=displayed;
+			if(name!=null)result=recordHighScore(snapshot.getId(),displayed.getLevel(),(int)displayed.getTrack(),league,name,time);
+			updateFinishProgress(snapshot);
+			db.setTransactionSuccessful();
+			return result;
+		}finally{db.endTransaction();}
+	}
+
 	private Level cursorToLevel(Cursor cursor) {
 		Level level = new Level();
 		level.setId(cursor.getLong(cursor.getColumnIndex(LevelsSQLiteOpenHelper.LEVELS_COLUMN_ID)));
