@@ -60,6 +60,12 @@ Releases of this fork are published here:
 
 Source code for the fork is available in this repository.
 
+### Signed builds
+
+Ordinary Android CI uploads a debug APK as an Actions artifact, not a public release. The **Signed Android release** workflow runs only on `master`. It builds an unsigned release, aligns and signs it with repository secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`, verifies the signature and alignment, and uploads only the signed APK and SHA-256 checksum. Signing credentials are confined to the signing step and the temporary keystore is removed on exit. Run the workflow manually on `master` with `publish` enabled to publish a signed prerelease; otherwise it only produces an artifact. The first merge/change of the signing workflow also runs an artifact-only verification.
+
+Android updates require the same application ID and signing certificate as the installed APK. Debug or upstream installations signed with a different certificate cannot be upgraded in place. Back up user data before any uninstall; versionCode is maintained separately in `app/build.gradle`.
+
 # Licensing, attribution and third-party rights
 
 ## Original Android port

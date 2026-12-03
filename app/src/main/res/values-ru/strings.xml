@@ -551,4 +551,7 @@
     <string name="ghost_best_short">ЛР</string>
     <string name="ghost_last_short">Посл.</string>
     <string name="ghost_imported_short">Имп.</string>
+    <string name="replay_previous_frame">Предыдущий кадр</string>
+    <string name="replay_next_frame">Следующий кадр</string>
+    <string name="replay_sprites">Оригинальные спрайты (приближённая поза)</string>
 </resources>

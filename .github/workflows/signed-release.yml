@@ -1,0 +1,109 @@
+name: Signed Android release
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish verified APK as GitHub prerelease
+        type: boolean
+        default: false
+  push:
+    branches: [master]
+    paths:
+      - '.github/workflows/signed-release.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signed-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  signed-apk:
+    # Never expose signing credentials to PR code or non-master branches.
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "9.6.0"
+          cache-provider: basic
+      - name: Build unsigned release APK
+        run: gradle --no-daemon :app:assembleRelease
+      - name: Sign and verify APK
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing required signing secret: $name"
+              exit 1
+            fi
+          done
+          work="$(mktemp -d "$RUNNER_TEMP/gd-sign.XXXXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$work/release.keystore"
+          unset KEYSTORE_BASE64
+          test -s "$work/release.keystore"
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          input="app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -s "$input"
+          mkdir -p artifacts
+          "$tools/zipalign" -P 16 -f 4 "$input" "$work/aligned.apk"
+          "$tools/apksigner" sign --ks "$work/release.keystore" \
+            --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD \
+            --key-pass env:KEY_PASSWORD --out artifacts/GravityDefied-release.apk "$work/aligned.apk"
+          unset KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD
+          "$tools/apksigner" verify --verbose artifacts/GravityDefied-release.apk
+          "$tools/zipalign" -c -P 16 4 artifacts/GravityDefied-release.apk
+          (cd artifacts && sha256sum GravityDefied-release.apk > GravityDefied-release.apk.sha256)
+      - name: Upload signed APK and checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: GravityDefied-Android-signed
+          path: |
+            artifacts/GravityDefied-release.apk
+            artifacts/GravityDefied-release.apk.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: signed-apk
+    if: github.ref == 'refs/heads/master' && github.event_name == 'workflow_dispatch' && inputs.publish == true
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: GravityDefied-Android-signed
+          path: artifacts
+      - name: Publish verified signed prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          (cd artifacts && sha256sum -c GravityDefied-release.apk.sha256)
+          tag="signed-android-$GITHUB_RUN_NUMBER"
+          gh release create "$tag" artifacts/GravityDefied-release.apk artifacts/GravityDefied-release.apk.sha256 \
+            --target "$GITHUB_SHA" --title "Gravity Defied signed build #$GITHUB_RUN_NUMBER" \
+            --prerelease --generate-notes

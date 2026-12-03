@@ -27,7 +27,7 @@ public final class ReplayPlayback {
     public void pause(long now) { position = current(now); playing = false; }
     public void seek(long value, long now) { position = Math.max(0, Math.min(duration, value)); anchor = now; }
     public void setSpeed(double value, long now) {
-        if (value != .5 && value != 1 && value != 2) throw new IllegalArgumentException("Invalid playback speed");
+        if (value != .25 && value != .5 && value != 1 && value != 1.5 && value != 2) throw new IllegalArgumentException("Invalid playback speed");
         position = current(now); anchor = now; speed = value;
     }
 }
