@@ -10,7 +10,7 @@ reset=p.split("public synchronized void _doZV(",1)[1].split("public synchronized
 assert "synchronized(m_Hak)" in reset and "publishRenderMetadata();" in reset
 read=p.split("public void _voidvV()",1)[1].split("private void _aiIV(",1)[0]
 assert "synchronized (m_Hak)" in read
-for field in ("Crash","Lean","League","Radius"):
+for field in ("Crash","Lean","League","Radius","Track"):
     assert f"frame{field}=published{field};" in read
 draw=p.split("private void _aiIV(GameView view,",1)[1]
 assert not re.search(r"\bm_(IZ|TI|UZ|elseZ|hI)\b",draw)

@@ -1242,13 +1242,14 @@ public class GDActivity extends Activity implements Runnable {
         view.setGhosts(null);
         final int mode=Settings.getGhostMode();
         if(trainingMode||isSpeedrunMode()||mode==0)return;
+        final org.happysanta.gd.Levels.Level ghostTrack=levelLoader.levels;
         ReplayIdentity identity=currentReplayIdentity();
-        if(identity==null)return;
+        if(identity==null||levelLoader.levels!=ghostTrack)return;
         boolean queued=ReplayStore.loadGhostsAsync(identity,mode,
                 ghostReadOwner,ghosts->runOnUiThread(()->{
                     if(alive&&!isFinishing()&&!isDestroyed()&&generation==ghostGeneration.get()
-                            &&gameView==view&&!trainingMode&&!isSpeedrunMode()&&Settings.getGhostMode()==mode)
-                        view.setGhosts(ghosts);
+                            &&gameView==view&&levelLoader.levels==ghostTrack&&!trainingMode&&!isSpeedrunMode()&&Settings.getGhostMode()==mode)
+                        view.setGhosts(ghosts,ghostTrack);
                 }));
         if(!queued)logDebug("Replay load skipped: I/O queue full");
     }

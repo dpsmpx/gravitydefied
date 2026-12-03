@@ -49,7 +49,12 @@ public class GameView extends View {
 	private int m_XI;
 	private int m_BI;
 	private Physics physEngine;
-	private volatile GhostSet ghosts;
+	private static final class TrackGhosts {
+		final org.happysanta.gd.Levels.Level track;
+		final GhostSet set;
+		TrackGhosts(org.happysanta.gd.Levels.Level track,GhostSet set){this.track=track;this.set=set;}
+	}
+	private volatile TrackGhosts ghosts;
 	private GhostSet observedGhosts;
 	private final Replay.Pose ghostPose=new Replay.Pose();
 	private final GhostProgress.Tracker ghostTracker=new GhostProgress.Tracker();
@@ -407,9 +412,12 @@ public class GameView extends View {
 		physEngine._caseIV(m_abI >= m_dI ? m_dI : m_abI);
 	}
 
-	public void setGhosts(GhostSet value){ghosts=value;}
+	public void setGhosts(GhostSet value){setGhosts(value,getLevelLoader()==null?null:getLevelLoader().levels);}
+	public void setGhosts(GhostSet value,org.happysanta.gd.Levels.Level track){ghosts=value==null?null:new TrackGhosts(track,value);}
 	public Replay getGhostReplay(){
-		GhostSet value=ghosts;return value==null||value.referenceSlot<0?null:value.get(value.referenceSlot);
+		TrackGhosts binding=ghosts;
+		GhostSet value=binding==null?null:binding.set;
+		return value==null||value.referenceSlot<0?null:value.get(value.referenceSlot);
 	}
 	private Replay.Pose ghostFrame(Replay replay,long elapsed){
 		if(replay==null||replay.isEmpty()||elapsed<0||
@@ -418,8 +426,7 @@ public class GameView extends View {
 	}
 	private void drawGhostOutline(Replay.Pose frame,int color){
 		if(frame==null)return;
-		int offset=0;
-		if(getLevelLoader()!=null)offset=getLevelLoader().getPerspectiveMidpointOffsetY(
+		int offset=physEngine.renderPerspectiveOffset(
 			frame.x[1],frame.y[1],frame.x[2],frame.y[2],physEngine.renderCenterX(),physEngine.renderCenterY()-0x20000);
 		ghostPaint.setColor(color);ghostPaint.setAlpha(150);ghostPaint.setStrokeWidth(1.7f);
 		ghostPaint.setStyle(Paint.Style.STROKE);
@@ -781,7 +788,8 @@ public class GameView extends View {
 			if (m_lI != getScaledHeight() || m_abI != getScaledWidth())
 				_ifvV();
 			physEngine._voidvV();
-			GhostSet frameGhosts=ghosts;
+			TrackGhosts binding=ghosts;
+			GhostSet frameGhosts=binding!=null&&binding.track==physEngine.renderTrack()?binding.set:null;
 			long ghostElapsed=gd.getRaceElapsedMillis();
 			// Scale the world (terrain, bike and ghost) only. HUD and menu remain at native view scale.
 			CameraViewport viewport = viewportCache.get(Settings.getCameraViewport(), m_abI, m_dI);

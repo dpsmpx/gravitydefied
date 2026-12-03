@@ -6,6 +6,7 @@ package org.happysanta.gd.Game;
 
 
 import org.happysanta.gd.Levels.Loader;
+import org.happysanta.gd.Levels.Level;
 import org.happysanta.gd.Menu.SimpleMenuElement;
 import org.happysanta.gd.Storage.Replay;
 
@@ -175,6 +176,9 @@ public class Physics {
 	private boolean publishedCrash,frameCrash,frameBikeSprite,frameRiderSprite;
 	private int publishedLean=32768,publishedLeague,publishedRadius;
 	private int frameLean=32768,frameLeague,frameRadius;
+	// Geometry identity travels with the pose, not with the live loader pointer.
+	private Level simulationTrack,publishedTrack,frameTrack;
+	private boolean framePerspective,frameShadows;
 	private int m_vaI;
 	private int m_waI;
 	private int m_xaI;
@@ -378,9 +382,11 @@ public class Physics {
 	}
 
 	public synchronized void _doZV(boolean flag) {
+		synchronized(m_lf){
 		if(m_Hak==null)m_Hak=new k[6];
 		synchronized(m_Hak){
 		m_tI = 0;
+		simulationTrack=m_lf.levels;
 		_iIIV(m_lf._newvI(), m_lf._avI());
 		m_cI = 0;
 		m_kI = 0;
@@ -396,6 +402,7 @@ public class Physics {
 		m_afZ = false;
 		m_lf.levels._aIIV((m_Hak[2].m_ifan[5].x + 0x18000) - m_foraI[0], (m_Hak[1].m_ifan[5].x - 0x18000) + m_foraI[0]);
 		publishRenderMetadata();
+		}
 		}
 	}
 
@@ -504,7 +511,7 @@ public class Physics {
 	}
 
 	public void _ifIIV(int j, int i1) {
-		m_lf._ifIIV(j, i1);
+		if(frameTrack!=null)frameTrack._ifIIV(j,i1);
 	}
 
 	public void _nullvV() {
@@ -664,6 +671,14 @@ public class Physics {
 	}
 
 	public synchronized int _dovI() {
+		synchronized(m_lf){
+			// Selection has been committed but reset has not yet installed its pose.
+			if(simulationTrack!=m_lf.levels)return 4;
+			return stepCurrentTrack();
+		}
+	}
+
+	private int stepCurrentTrack() {
 		m_dZ = m_ifZ;
 		m_FZ = m_sZ;
 		m_XZ = m_OZ;
@@ -1035,10 +1050,7 @@ public class Physics {
 
 	public int _tryvI() {
 		int j = m_aaan[1].x >= m_aaan[2].x ? m_aaan[1].x : m_aaan[2].x;
-		if (frameCrash)
-			return m_lf._aII(m_aaan[0].x);
-		else
-			return m_lf._aII(j);
+		return frameTrack==null?0:frameTrack._doII((frameCrash?m_aaan[0].x:j)>>1);
 	}
 
 	public synchronized void _charvV() {
@@ -1057,6 +1069,7 @@ public class Physics {
 	}
 
 	private void publishRenderMetadata(){
+		publishedTrack=simulationTrack;
 		publishedCrash=m_IZ;
 		publishedLean=m_TI;
 		publishedLeague=m_hI;
@@ -1252,6 +1265,9 @@ public class Physics {
 			m_aaan[0].m_eI = m_Hak[0].m_ifan[5].m_eI;
 			m_aaan[0].m_dI = m_Hak[0].m_ifan[5].m_dI;
 			m_aaan[2].m_gotoI = m_Hak[2].m_ifan[5].m_gotoI;
+			frameTrack=publishedTrack;
+			framePerspective=m_lf.isPerspectiveEnabled();
+			frameShadows=m_lf.isShadowsEnabled();
 			frameCrash=publishedCrash;
 			frameLean=publishedLean;
 			frameLeague=publishedLeague;
@@ -1542,9 +1558,10 @@ public class Physics {
 
 	public void _ifiV(GameView j) {
 		j._tryvV();
-		if (getLevelLoader() != null && getLevelLoader().isPerspectiveEnabled()){
+		if(frameTrack==null)return;
+		if(framePerspective){
 			int eyeX=m_aaan[0].x,eyeY=m_aaan[0].y-0x20000;
-			m_lf._aiIV(j,eyeX,eyeY);
+			frameTrack._aiIV(j,eyeX>>1,eyeY>>1);
 			int left,right;
 			if(frameCrash){
 				left=Math.min(m_aaan[3].x,m_aaan[4].x);
@@ -1555,12 +1572,19 @@ public class Physics {
 				left=(int)Math.max(Integer.MIN_VALUE,(long)left-m_foraI[0]+0x18000L);
 				right=(int)Math.min(Integer.MAX_VALUE,(long)right+m_foraI[0]-0x18000L);
 			}
-			m_lf.levels.drawPerspectiveShadow(j,left>>1,right>>1,m_aaan[5].y>>1,eyeX>>1,eyeY>>1);
+			frameTrack.drawPerspectiveShadow(j,left>>1,right>>1,m_aaan[5].y>>1,eyeX>>1,eyeY>>1,frameShadows);
 		}
 		drawBike(j,m_aaan,frameCrash,frameBikeSprite);
-		m_lf._aiV(j);
+		j.setColor(0,255,0);
+		frameTrack._aiV(j);
 	}
 
+	public Level renderTrack(){return frameTrack;}
+	public int renderPerspectiveOffset(int x1,int y1,int x2,int y2,int eyeX,int eyeY){
+		if(!framePerspective||frameTrack==null)return 0;
+		return (frameTrack.getPerspectiveMidpointOffsetY(x1>>1,y1>>1,eyeX>>1,eyeY>>1)
+			+frameTrack.getPerspectiveMidpointOffsetY(x2>>1,y2>>1,eyeX>>1,eyeY>>1))/2;
+	}
 	public int renderCenterX(){return m_aaan[0].x;}
 	public int renderCenterY(){return m_aaan[0].y;}
 
@@ -1579,13 +1603,7 @@ public class Physics {
 	}
 
 	private void drawBike(GameView j,SimpleMenuElement[] pose,boolean crashed,boolean bikeSprite) {
-		int perspectiveOffsetY = 0;
-		if (getLevelLoader() != null && getLevelLoader().isPerspectiveEnabled()) {
-			perspectiveOffsetY = getLevelLoader().getPerspectiveMidpointOffsetY(
-					pose[1].x, pose[1].y,
-					pose[2].x, pose[2].y,
-					pose[0].x, pose[0].y - 0x20000);
-		}
+		int perspectiveOffsetY=renderPerspectiveOffset(pose[1].x,pose[1].y,pose[2].x,pose[2].y,pose[0].x,pose[0].y-0x20000);
 		int canvasSave = j.saveCanvas();
 		if (perspectiveOffsetY != 0)
 			j.translateCanvas(0, perspectiveOffsetY);
