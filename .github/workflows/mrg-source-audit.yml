@@ -1,0 +1,23 @@
+name: MRG source availability audit
+on:
+  push:
+    branches: [audit/mrg-sources]
+    paths: [tools/mrg_source_audit.py, .github/workflows/mrg-source-audit.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+      - name: Fetch and validate real MRG samples from three sources
+        run: python3 tools/mrg_source_audit.py
+      - name: Upload source probe evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: mrg-source-probe
+          path: mrg-source-probe.json
+          if-no-files-found: warn

@@ -476,4 +476,11 @@
     <string name="mrg_mirror_retry">Попробовать зеркало</string>
     <string name="mrg_manual_source">Архив GDmod</string>
     <string name="mrg_manual_hint">Скачайте MRG из архива и импортируйте через меню модификаций.</string>
+    <string name="mrg_catalog_loading">Загрузка проверенного каталога</string>
+    <string name="mrg_catalog_unavailable">Проверенный индекс каталога отсутствует в этой сборке. Можно открыть исходный сетевой каталог.</string>
+    <string name="mrg_catalog_legacy">Исходный каталог</string>
+    <string name="mrg_catalog_search">Поиск пакетов по названию</string>
+    <string name="mrg_catalog_all">Все источники</string>
+    <string name="mrg_catalog_count">%1$d из %2$d уникальных пакетов</string>
+    <string name="mrg_catalog_duplicate_installed">Идентичный пакет уже установлен. Существующий прогресс сохранён.</string>
 </resources>

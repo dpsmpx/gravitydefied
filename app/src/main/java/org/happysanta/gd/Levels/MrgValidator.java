@@ -3,6 +3,11 @@ package org.happysanta.gd.Levels;
 import java.io.*;
 import java.nio.charset.Charset;
 import java.util.TreeSet;
+import java.util.HashMap;
+import java.util.Locale;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.nio.charset.StandardCharsets;
 
 /** Bounded, Android-independent parser for the legacy three/four-group MRG format. */
 public final class MrgValidator {
@@ -69,29 +74,66 @@ public final class MrgValidator {
         if(!h.value.isCountsOk())throw invalid("empty required group");
         for(int offset:h.offsets){
             Integer next=h.offsets.higher(offset);
-            validateTrack(new Cursor(data,offset,next==null?data.length:next));
+            validateTrack(new Cursor(data,offset,next==null?data.length:next),false);
         }
         return h.value;
     }
-    private static void validateTrack(Cursor c)throws IOException{
+    private static MessageDigest sha256(){
+        try{return MessageDigest.getInstance("SHA-256");}
+        catch(NoSuchAlgorithmException e){throw new IllegalStateException(e);}
+    }
+    private static void number(MessageDigest digest,int value){
+        digest.update((byte)(value>>>24));digest.update((byte)(value>>>16));
+        digest.update((byte)(value>>>8));digest.update((byte)value);
+    }
+    private static String hex(byte[] value){
+        StringBuilder out=new StringBuilder(value.length*2);
+        for(byte b:value)out.append(String.format(Locale.ROOT,"%02x",b&255));
+        return out.toString();
+    }
+    public static String sha256Hex(byte[] data){return hex(sha256().digest(data));}
+    /** Stable geometry identity, excluding names/record encodings; includes group/track order and markers. */
+    public static String geometryHash(byte[] data)throws IOException{
+        Header h=parse(data);
+        if(!h.value.isCountsOk())throw invalid("empty required group");
+        HashMap<Integer,byte[]> tracks=new HashMap<>();
+        for(int offset:h.offsets){
+            Integer next=h.offsets.higher(offset);
+            tracks.put(offset,validateTrack(new Cursor(data,offset,next==null?data.length:next),true));
+        }
+        MessageDigest digest=sha256();
+        digest.update("GD-MRG-GEOMETRY-v1".getBytes(StandardCharsets.US_ASCII));
+        for(int g=0;g<4;g++){
+            int count=h.value.getCount(g);number(digest,count);
+            for(int i=0;i<count;i++)digest.update(tracks.get(h.value.getPointers()[g][i]));
+        }
+        return hex(digest.digest());
+    }
+    private static byte[] validateTrack(Cursor c,boolean fingerprint)throws IOException{
         // The classic reader uses marker 50 for an extra 20-byte prefix.
         if(c.u8()==50)for(int i=0;i<20;i++)c.u8();
-        int start=c.i32();c.i32();int finish=c.i32();c.i32();
+        int start=c.i32(),startY=c.i32(),finish=c.i32(),finishY=c.i32();
         if(finish<=start)throw invalid("start/finish order");
         int count=c.u16();
         if(count<2||count>32767)throw invalid("point count");
         int x=c.i32(),y=c.i32();
         coordinate(x);coordinate(y);
         int last=x,usable=1;
+        int[] points=fingerprint?new int[count*2]:null;
+        if(points!=null){points[0]=x;points[1]=y;}
         for(int i=1;i<count;i++){
             int marker=c.u8();
             if(marker==255){x=c.i32();y=c.i32();}
             else{x+=(byte)marker;y+=(byte)c.u8();}
             coordinate(x);coordinate(y);
             // Match Level.addPoint: legacy non-increasing points are ignored.
-            if(x>last){usable++;last=x;}
+            if(x>last){if(points!=null){points[usable*2]=x;points[usable*2+1]=y;}usable++;last=x;}
         }
         if(usable<2)throw invalid("insufficient increasing points");
+        if(!fingerprint)return null;
+        MessageDigest digest=sha256();number(digest,start);number(digest,startY);number(digest,finish);number(digest,finishY);number(digest,usable);
+        for(int i=0;i<usable*2;i++)number(digest,points[i]);
+        return digest.digest();
     }
     private static void coordinate(int value)throws IOException{
         if(value<-32768||value>32767)throw invalid("raw coordinate overflow");

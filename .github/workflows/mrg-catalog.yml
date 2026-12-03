@@ -1,0 +1,65 @@
+name: Verified MRG catalog build
+on:
+  push:
+    branches: [feature/unified-mod-catalog]
+    paths:
+      - tools/build_mrg_catalog.py
+      - tools/mrg_source_audit.py
+      - .github/workflows/mrg-catalog.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: verified-mrg-catalog
+  cancel-in-progress: false
+jobs:
+  verify-catalog:
+    if: github.ref == 'refs/heads/feature/unified-mod-catalog'
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v6
+      - name: Discover and validate all candidate downloads
+        run: python3 tools/build_mrg_catalog.py
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Validate generated index and download protocol
+        run: |
+          mkdir -p /tmp/gd-catalog-tests
+          javac -d /tmp/gd-catalog-tests app/src/main/java/org/happysanta/gd/Levels/{LevelHeader,MrgValidator}.java app/src/main/java/org/happysanta/gd/API/{MrgDownload,MrgCatalog}.java tests/{MrgValidatorTest,MrgDownloadTest,MrgCatalogTest}.java
+          java -cp /tmp/gd-catalog-tests MrgValidatorTest app/src/main/assets/levels.mrg
+          java -cp /tmp/gd-catalog-tests MrgDownloadTest app/src/main/assets/mrg-mirror-index.tsv
+          java -cp /tmp/gd-catalog-tests MrgCatalogTest app/src/main/assets/mrg-catalog-v1.tsv
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '9.6.0'
+      - name: Build APK with verified index
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Upload verification report and APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verified-mrg-catalog
+          path: |
+            catalog-audit/
+            app/src/main/assets/mrg-catalog-v1.tsv
+            app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: warn
+      - name: Commit only validated metadata to feature branch
+        run: |
+          test -s app/src/main/assets/mrg-catalog-v1.tsv
+          test -s catalog-audit/report.json
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          cp catalog-audit/report.json tools/mrg-catalog-report.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/src/main/assets/mrg-catalog-v1.tsv tools/mrg-catalog-report.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Add source-verified deduplicated MRG catalog index"
+          git push origin HEAD:refs/heads/feature/unified-mod-catalog

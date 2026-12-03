@@ -10,6 +10,7 @@ import org.happysanta.gd.API.API;
 import org.happysanta.gd.API.DownloadFile;
 import org.happysanta.gd.API.DownloadHandler;
 import org.happysanta.gd.API.MrgDownload;
+import org.happysanta.gd.API.MrgCatalog;
 import org.happysanta.gd.Callback;
 import org.happysanta.gd.DoubleCallback;
 import org.happysanta.gd.GDActivity;
@@ -259,7 +260,7 @@ public class LevelsManager {
 		return dbOK;
 	}
 
-	public long install(File file, String name, String author, long apiId) throws Exception {
+	public synchronized long install(File file, String name, String author, long apiId) throws Exception {
 		if (file == null || !file.isFile() || !file.canRead()) {
 			throw new IOException("Unable to read " + (file == null ? "level file" : file.getAbsolutePath()));
 		}
@@ -453,6 +454,61 @@ public class LevelsManager {
 
 	public void updateLevelSettings() {
 		dataSource.updateLevel(currentLevel);
+	}
+
+	/** Read-only content comparison, not name or source-ID comparison. */
+	private long installedGeometry(String geometry){
+		for(Level level:getAllInstalledLevels()){
+			try(InputStream in=openPackBytes(level.getId())){
+				if(geometry.equals(MrgValidator.geometryHash(MrgValidator.readBounded(in))))return level.getId();
+			}catch(Exception ignored){}
+		}
+		return 0;
+	}
+	private synchronized long installCatalogFile(File file,MrgCatalog.Pack pack,MrgCatalog.FileRef source)throws Exception{
+		long found=installedGeometry(pack.geometry);
+		if(found>0)return -found;
+		return install(file,source.name,source.author,pack.originalApiId());
+	}
+	public void downloadVerifiedCatalog(MrgCatalog.Pack pack,MrgCatalog.FileRef source){
+		final GDActivity gd=getGDActivity();
+		gd.runOnUiThread(()->{
+			if(gd.isFinishing()||gd.isDestroyed())return;
+			ProgressDialog progress=new ProgressDialog(gd);
+			progress.setMessage(gd.getString(R.string.downloading));
+			progress.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
+			progress.setMax(100);progress.setIndeterminate(true);
+			java.util.concurrent.atomic.AtomicBoolean cancelled=new java.util.concurrent.atomic.AtomicBoolean(false);
+			progress.setCancelable(true);progress.setOnCancelListener(d->cancelled.set(true));progress.show();
+			new Thread(()->{
+				File temp=null;long result=0;Throwable failure=null;
+				try{
+					long found=installedGeometry(pack.geometry);
+					if(found>0)result=-found;
+					else{
+						if(cancelled.get())throw new java.io.InterruptedIOException("Cancelled");
+						byte[] bytes=MrgDownload.fetchVerified(source,u->(java.net.HttpURLConnection)u.openConnection(),
+							p->gd.runOnUiThread(()->{if(!cancelled.get()&&progress.isShowing()){progress.setIndeterminate(false);progress.setProgress(p);}}),cancelled::get);
+						if(cancelled.get())throw new java.io.InterruptedIOException("Cancelled");
+						temp=File.createTempFile("verified-mrg-", ".mrg",gd.getCacheDir());
+						try(FileOutputStream out=new FileOutputStream(temp)){out.write(bytes);}
+						if(cancelled.get())throw new java.io.InterruptedIOException("Cancelled");
+						gd.runOnUiThread(()->{if(progress.isShowing()){progress.setCancelable(false);progress.setMessage(gd.getString(R.string.installing));}});
+						result=installCatalogFile(temp,pack,source);
+					}
+				}catch(Exception e){failure=e;}
+				finally{if(temp!=null)temp.delete();}
+				final long installed=result;final Throwable error=failure;
+				gd.runOnUiThread(()->{
+					if(gd.isFinishing()||gd.isDestroyed())return;
+					progress.dismiss();
+					if(cancelled.get()&&installed==0)return;
+					if(error!=null)showAlert(getString(R.string.error),gd.getString(R.string.mrg_download_error,String.valueOf(error.getMessage())),null);
+					else if(installed<0)showAlert(getString(R.string.installed),getString(R.string.mrg_catalog_duplicate_installed),null);
+					else if(installed>0)showSuccessfullyInstalledDialog();
+				});
+			},"VerifiedMrgInstall").start();
+		});
 	}
 
 	public void downloadLevel(final Level level, final Callback successCallback) {

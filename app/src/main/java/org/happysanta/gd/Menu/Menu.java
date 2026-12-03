@@ -587,7 +587,7 @@ public class Menu
 				managerDownloadScreen.setIsLevelsList(true);*/
 
 				// LevelsManager
-				managerScreen.addItem(new SimpleMenuElementNew(getString(R.string.download_mods), managerDownloadScreen, this));
+				managerScreen.addItem(new EditorActionMenuElement(getString(R.string.download_mods), this::openModCatalog));
 				managerScreen.addItem(new SimpleMenuElementNew(getString(R.string.installed_mods), managerInstalledScreen, this));
 				managerScreen.addItem(createEmptyLine(true));
 				// managerScreen.addItem(new ActionMenuElement(getString(R.string.install_mrg), this));
@@ -2063,6 +2063,10 @@ public class Menu
 		getGDActivity().showKeyboardLayout();
 		// MenuScreen.setSize(getGDView().getScaledWidth(), getGDView().getScaledHeight() - getGDActivity().getButtonsLayoutHeight());
 	}*/
+
+	public void openModCatalog(){
+		MrgCatalogDialog.open(getGDActivity(),()->setCurrentMenu(managerDownloadScreen,false));
+	}
 
 	public void installFromFileBrowse() {
 		getGDActivity().openMrgFilePicker();
