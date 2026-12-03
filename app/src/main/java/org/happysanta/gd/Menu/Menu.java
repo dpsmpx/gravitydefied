@@ -1577,9 +1577,9 @@ public class Menu
 				showAlert(getString(R.string.app_name), getString(R.string.complete_to_unlock), null);
 				return;
 			} else {
+				if(!startTrack(levelSelector.getSelectedOption(), trackSelector.getSelectedOption()))return;
 				gd.setTrainingMode(false);
 				gd.physEngine._avV();
-				startTrack(levelSelector.getSelectedOption(), trackSelector.getSelectedOption());
 				gd.physEngine.setLeague(leagueSelector.getSelectedOption());
 				m_SZ = true;
 				gd.menuToGame();
@@ -1729,7 +1729,7 @@ public class Menu
 				if (item == nextAction) {
 					// if (!leagueCompleted)
 					//	trackSelector.performAction(MenuScreen.KEY_RIGHT);
-					startTrack(levelSelector.getSelectedOption(), trackSelector.getSelectedOption());
+					if(!startTrack(levelSelector.getSelectedOption(), trackSelector.getSelectedOption()))return;
 					gd.physEngine.setLeague(leagueSelector.getSelectedOption());
 					// saveAll();
 					// getLevelsManager().updateLevelSettings();
@@ -1784,7 +1784,7 @@ public class Menu
 		}
 	}
 
-	protected void startTrack(int levelIndex, int trackIndex) {
+	protected boolean startTrack(int levelIndex, int trackIndex) {
 		// ATTENTION!!!
 		// WHEN CHANGING THIS CODE, COPY-PASTE TO saveCompletedTrack() !!!
 
@@ -1793,6 +1793,7 @@ public class Menu
 
 		try {
 			getLevelLoader()._doIII(levelIndex, trackIndex);
+			return true;
 		} catch (InvalidTrackException e) {
 			showConfirm(getString(R.string.oops), getString(R.string.e_level_damaged), new Runnable() {
 				@Override
@@ -1837,6 +1838,7 @@ public class Menu
 					}
 				}
 			}, null);
+			return false;
 		}
 	}
 
