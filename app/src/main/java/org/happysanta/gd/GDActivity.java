@@ -87,10 +87,7 @@ public class GDActivity extends Activity implements Runnable {
 	public int m_nullI;
 	public long m_forJ;
 	// public long seconds;
-	public volatile long startedTime = 0;
-	public volatile long finishedTime = 0;
-	public volatile long pausedTime = 0;
-	public volatile long pausedTimeStarted = 0;
+	private final RaceClock raceClock=new RaceClock();
 	public long m_byteJ;
 	public boolean inited = false;
 	public boolean m_ifZ;
@@ -127,7 +124,6 @@ public class GDActivity extends Activity implements Runnable {
 	private final FinishTransition finishTransition=new FinishTransition();
 	private final SlowFrameProbe physicsProbe=new SlowFrameProbe(30_000_000L,2_000_000_000L);
 	private final SlowFrameProbe outcomeProbe=new SlowFrameProbe(30_000_000L,2_000_000_000L);
-	private volatile long frozenRaceElapsed=-1;
 	private final Object ghostReadOwner=new Object(),libraryReadOwner=new Object();
 	private final java.util.concurrent.atomic.AtomicLong ghostGeneration=new java.util.concurrent.atomic.AtomicLong(),libraryGeneration=new java.util.concurrent.atomic.AtomicLong();
 	private ReplayIdentity activeReplayIdentity;
@@ -152,7 +148,7 @@ public class GDActivity extends Activity implements Runnable {
 	private void clearArcadeSnapshots(){arcadeRecent=null;arcadeOlder=null;arcadeCaptureAt=0;}
 	private void sampleArcadeRecovery(){
 		org.happysanta.gd.Game.ArcadeRules rules=arcadeRules;
-		if(rules==null||!rules.recovery||startedTime<=0||m_byteJ!=0)return;
+		if(rules==null||!rules.recovery||!raceClock.isStarted()||m_byteJ!=0)return;
 		long now=android.os.SystemClock.elapsedRealtime();
 		if(now-arcadeCaptureAt<1500)return;
 		arcadeCaptureAt=now;
@@ -165,7 +161,7 @@ public class GDActivity extends Activity implements Runnable {
 		Physics.Checkpoint candidate=arcadeOlder!=null?arcadeOlder:arcadeRecent;
 		clearArcadeSnapshots();arcadeCaptureAt=android.os.SystemClock.elapsedRealtime();
 		if(!physEngine.restoreCheckpoint(candidate))return false;
-		arcadeRecoveries++;m_byteJ=0L;finishedTime=0L;frozenRaceElapsed=-1;
+		arcadeRecoveries++;m_byteJ=0L;raceClock.unfreeze();
 		gameView._casevV();gameView.showInfoMessage(getString(R.string.arcade_recovered),1200);
 		return true;
 	}
@@ -236,7 +232,7 @@ public class GDActivity extends Activity implements Runnable {
 		trainingRequest = 0;
 		if (!trainingMode) return;
 		if (request == CAPTURE_CHECKPOINT) {
-			Physics.Checkpoint checkpoint = startedTime > 0L && m_byteJ == 0L
+			Physics.Checkpoint checkpoint = raceClock.isStarted() && m_byteJ == 0L
 					? physEngine.captureCheckpoint() : null;
 			if (checkpoint != null) {
 				trainingCheckpoint = checkpoint;
@@ -255,10 +251,10 @@ public class GDActivity extends Activity implements Runnable {
 		endStatisticsAttempt(PlayerStatistics.Outcome.ABANDONED);
 		replayRecorder.cancel();
 		gameView._casevV();
-		startedTime = System.currentTimeMillis();
-		m_forJ = startedTime;
-		finishedTime = pausedTime = pausedTimeStarted = m_byteJ = 0L;
-		frozenRaceElapsed=-1;finishTransition.cancel();
+		raceClock.restartAt(speedrunNow(),menuShown);
+		m_forJ = System.currentTimeMillis(); // legacy menu bookkeeping, not race timing
+		m_byteJ = 0L;
+		finishTransition.cancel();
 		if(!editorTest&&!isArcadeMode()&&!isSpeedrunMode()){
 			modeStatistics.checkpoint(true);
 			startStatisticsAttempt();
@@ -909,12 +905,9 @@ public class GDActivity extends Activity implements Runnable {
 				long stepEnd=System.nanoTime();
 				if(physicsProbe.shouldReport(stepEnd,stepEnd-stepBegin))
 					android.util.Log.w("GDPerf","physics step ms="+((stepEnd-stepBegin)/1_000_000L));
-				long stepWallTime=System.currentTimeMillis();
+				long stepTime=speedrunNow();
 
-				if (k != 4 && startedTime == 0L) {
-					startedTime = stepWallTime;
-					frozenRaceElapsed=-1;
-					pausedTimeStarted = 0L;
+				if (k != 4 && raceClock.startIfIdle(stepTime)) {
 					if (!trainingMode && !isSpeedrunMode()) replayRecorder.start();
 					startStatisticsAttempt();
 					if (!trainingMode && !isSpeedrunMode() && !editorTest && !isArcadeMode()) new TrackCatalogStore(this).markPlayed(levelsManager.getCurrentId(),levelLoader.m_nullI,levelLoader.levels.getSourceGeometry());
@@ -926,15 +919,15 @@ public class GDActivity extends Activity implements Runnable {
 					physicsAccumulatorNanos=0L;break;
 				}
 
-				if(k==1||k==2||k==5)freezeRaceClock(stepWallTime);
-				if (startedTime > 0L && replayRecorder.isRecording())
+				if(k==1||k==2||k==5)raceClock.freeze(stepTime);
+				if (raceClock.isStarted() && replayRecorder.isRecording())
 					replayRecorder.record(physEngine, getRaceElapsedMillis());
 
 				if (k == 3 && m_byteJ == 0L) {
 					boolean failed=noteSpeedrunCrash();
 					endStatisticsAttempt(PlayerStatistics.Outcome.CRASH);
 					if(failed){
-						freezeRaceClock(stepWallTime);showSpeedrunResult(speedrun);
+						raceClock.freeze(stepTime);showSpeedrunResult(speedrun);
 						physicsAccumulatorNanos=0;lastPhysicsNanos=System.nanoTime();break;
 					}
 					m_byteJ = android.os.SystemClock.elapsedRealtime() + 3000L;
@@ -962,15 +955,12 @@ public class GDActivity extends Activity implements Runnable {
 				} else if (k == 4) {
 					endStatisticsAttempt(PlayerStatistics.Outcome.ABANDONED);
 					m_forJ = 0;
-					startedTime = 0;
-					finishedTime = 0;
-					frozenRaceElapsed=-1;
-					pausedTime = 0;
+					raceClock.reset(menuShown);
 					replayRecorder.cancel();
 				} else if (k == 1 || k == 2) {
 					// The crossing clock is already frozen before the last replay frame.
 					long completedTimeCs = Math.max(0,getRaceElapsedMillis()) / 10L;
-					long crossing=speedrunNow();
+					long crossing=stepTime;
 					endStatisticsAttempt(PlayerStatistics.Outcome.FINISH);
 					SpeedrunSession session = speedrun;
 					if (session != null) {
@@ -1208,7 +1198,7 @@ public class GDActivity extends Activity implements Runnable {
 		}
 
 		endStatisticsAttempt(PlayerStatistics.Outcome.ABANDONED);
-		finishTransition.cancel();frozenRaceElapsed=-1;
+		finishTransition.cancel();
 		trainingCheckpoint = null;
 		trainingRequest = 0;
 		clearArcadeSnapshots();
@@ -1221,10 +1211,7 @@ public class GDActivity extends Activity implements Runnable {
 		// logDebug("[GDActivity] restart(): 1");
 		m_forJ = 0;
 		// seconds = 0;
-		startedTime = 0;
-		finishedTime = 0;
-		pausedTime = 0;
-		pausedTimeStarted = 0;
+		raceClock.reset(menuShown);
 		m_byteJ = 0;
 		if (flag)
 			gameView.showInfoMessage(editorTest ? getString(R.string.editor_test) : isArcadeMode() ? levelLoader.levels.levelName : levelLoader.getLevelName(levelLoader.m_nullI, levelLoader.m_fI), 3000);
@@ -1283,15 +1270,8 @@ public class GDActivity extends Activity implements Runnable {
         } catch (Exception e) { logDebug("Replay save failed: " + e); }
     }
 
-	private void freezeRaceClock(long now){
-		if(frozenRaceElapsed>=0)return;
-		frozenRaceElapsed=Math.max(0,FinishTransition.elapsed(startedTime,pausedTime,pausedTimeStarted,now));
-		finishedTime=now;
-	}
 	public long getRaceElapsedMillis() {
-		long frozen=frozenRaceElapsed;
-		if(frozen>=0)return frozen;
-		return FinishTransition.elapsed(startedTime,pausedTime,pausedTimeStarted,System.currentTimeMillis());
+		return raceClock.elapsed(speedrunNow());
 	}
 
 	public void destroyApp(final boolean restart) {
@@ -1694,7 +1674,7 @@ public class GDActivity extends Activity implements Runnable {
 
 		SpeedrunSession session = speedrun;
 		if (session != null) session.pause(speedrunNow());
-		if (pausedTimeStarted == 0L) pausedTimeStarted = System.currentTimeMillis();
+		raceClock.pause(speedrunNow());
 
 		gameView.removeMenuCommand();
 		menuShown = true;
@@ -1730,10 +1710,7 @@ public class GDActivity extends Activity implements Runnable {
 		libraryGeneration.incrementAndGet();ReplayStore.cancelReads(libraryReadOwner);
 		Helpers.logDebug("menuToGame()");
 
-		if (pausedTimeStarted > 0 && startedTime > 0) {
-			pausedTime += (System.currentTimeMillis() - pausedTimeStarted);
-			pausedTimeStarted = 0;
-		}
+		raceClock.resume(speedrunNow());
 
 		if (menu != null) menu.removeCommands();
 		SpeedrunSession session = speedrun;
