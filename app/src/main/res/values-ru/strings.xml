@@ -468,4 +468,7 @@
         <item>Средний рельеф</item>
         <item>Сложный рельеф</item>
     </string-array>
+    <string name="mrg_export">Экспорт MRG-файла</string>
+    <string name="mrg_export_success">Экспорт MRG завершён. Данные пакета не изменены.</string>
+    <string name="mrg_export_failed">Не удалось экспортировать MRG. Проверьте выбранное место сохранения.</string>
 </resources>

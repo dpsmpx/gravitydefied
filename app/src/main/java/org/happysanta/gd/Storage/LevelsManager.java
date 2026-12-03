@@ -16,6 +16,7 @@ import org.happysanta.gd.Global;
 import org.happysanta.gd.Levels.LevelHeader;
 import org.happysanta.gd.Levels.LevelPackEditor;
 import org.happysanta.gd.Levels.Reader;
+import org.happysanta.gd.Levels.MrgValidator;
 import org.happysanta.gd.Menu.Menu;
 import org.happysanta.gd.Menu.MenuScreen;
 import org.happysanta.gd.R;
@@ -158,6 +159,15 @@ public class LevelsManager {
 		}
 	}
 
+	/** Read-only byte-for-byte export, including the unmodified bundled original. */
+	public InputStream openPackBytes(long id)throws IOException{
+		if(id<=0||getLeveL(id)==null)throw new IOException("Unknown pack");
+		File file=id==1?getDefaultEditedLevelsFile():getMrgFileById(id);
+		if(id==1&&!file.isFile())return getGDActivity().getAssets().open("levels.mrg");
+		if(!file.isFile()||!file.canRead())throw new IOException("Pack is not readable");
+		return new FileInputStream(file);
+	}
+
 	public long saveEditedPack(long levelId, LevelPackEditor.Pack pack) throws Exception {
 		if (levelId <= 0) {
 			File temp = File.createTempFile("gravitydefied-editor-", ".mrg", getGDActivity().getCacheDir());
@@ -256,16 +266,9 @@ public class LevelsManager {
 			throw new Exception(getString(R.string.e_no_space_left));
 		}
 
-		try (InputStream inputStream = new FileInputStream(file)) {
-			LevelHeader header = Reader.readHeader(inputStream);
-			if (!header.isCountsOk()) {
-				throw new IOException(file.getName() + " is not valid");
-			}
-		}
-
 		LevelHeader header;
 		try (InputStream inputStream = new FileInputStream(file)) {
-			header = Reader.readHeader(inputStream);
+			header = MrgValidator.validate(MrgValidator.readBounded(inputStream));
 		}
 		Level level = dataSource.createLevel(
 				name,
@@ -309,11 +312,7 @@ public class LevelsManager {
 				throw new IOException("Unable to open selected file");
 			}
 			try (InputStream in = input; OutputStream out = new FileOutputStream(temp)) {
-				byte[] buffer = new byte[8192];
-				int count;
-				while ((count = in.read(buffer)) != -1) {
-					out.write(buffer, 0, count);
-				}
+				MrgValidator.copyBounded(in,out);
 			}
 			return install(temp, name, author, apiId);
 		} finally {

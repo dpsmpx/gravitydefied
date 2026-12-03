@@ -1,0 +1,99 @@
+package org.happysanta.gd.Levels;
+
+import java.io.*;
+import java.nio.charset.Charset;
+import java.util.TreeSet;
+
+/** Bounded, Android-independent parser for the legacy three/four-group MRG format. */
+public final class MrgValidator {
+    public static final int MAX_BYTES=16*1024*1024;
+    private static final int MAX_TRACKS=16384;
+    private static final Charset CP1251=Charset.forName("windows-1251");
+    private MrgValidator(){}
+    public static long copyBounded(InputStream in,OutputStream out)throws IOException{
+        byte[] buffer=new byte[8192];long total=0;
+        for(int n;(n=in.read(buffer))!=-1;){
+            if(n==0){int b=in.read();if(b==-1)break;if(++total>MAX_BYTES)throw invalid("file too large");out.write(b);continue;}
+            total+=n;if(total>MAX_BYTES)throw invalid("file too large");out.write(buffer,0,n);
+        }
+        return total;
+    }
+    public static byte[] readBounded(InputStream in)throws IOException{
+        ByteArrayOutputStream out=new ByteArrayOutputStream();copyBounded(in,out);return out.toByteArray();
+    }
+    private static IOException invalid(String detail){return new IOException("Invalid MRG: "+detail);}
+    private static final class Cursor{
+        final byte[] data;int p;final int end;
+        Cursor(byte[] data,int p,int end){this.data=data;this.p=p;this.end=end;}
+        int u8()throws IOException{if(p>=end)throw invalid("truncated record");return data[p++]&255;}
+        int i32()throws IOException{return (u8()<<24)|(u8()<<16)|(u8()<<8)|u8();}
+        int u16()throws IOException{return (u8()<<8)|u8();}
+        String name()throws IOException{
+            int start=p;
+            for(int i=0;i<40;i++)if(u8()==0)return new String(data,start,p-start-1,CP1251).replace('_',' ');
+            throw invalid("unterminated track name");
+        }
+    }
+    private static final class Header{
+        final LevelHeader value=new LevelHeader();
+        final TreeSet<Integer> offsets=new TreeSet<>();
+        int first(int fallback){return offsets.isEmpty()?fallback:offsets.first();}
+    }
+    private static void group(Cursor c,Header h,int group)throws IOException{
+        int count=c.i32();
+        if(count<0||count>MAX_TRACKS)throw invalid("track count");
+        h.value.setCount(group,count);
+        for(int i=0;i<count;i++){
+            int pointer=c.i32();
+            if(pointer<0||pointer>=c.data.length)throw invalid("track offset");
+            h.offsets.add(pointer);
+            h.value.setPointer(group,i,pointer);
+            h.value.setName(group,i,c.name());
+            if(c.p>h.first(c.end))throw invalid("header overlaps track");
+        }
+    }
+    private static Header parse(byte[] data)throws IOException{
+        if(data==null||data.length<12||data.length>MAX_BYTES)throw invalid("file size");
+        Cursor c=new Cursor(data,0,data.length);Header h=new Header();
+        for(int g=0;g<3;g++)group(c,h,g);
+        if(c.p<h.first(c.end)){
+            if(h.first(c.end)-c.p<4)throw invalid("partial fourth group");
+            group(c,h,3);
+        }else h.value.setCount(3,0);
+        if(c.p>h.first(c.end))throw invalid("header overlaps track");
+        return h;
+    }
+    public static LevelHeader readHeader(byte[] data)throws IOException{return parse(data).value;}
+    public static LevelHeader validate(byte[] data)throws IOException{
+        Header h=parse(data);
+        if(!h.value.isCountsOk())throw invalid("empty required group");
+        for(int offset:h.offsets){
+            Integer next=h.offsets.higher(offset);
+            validateTrack(new Cursor(data,offset,next==null?data.length:next));
+        }
+        return h.value;
+    }
+    private static void validateTrack(Cursor c)throws IOException{
+        // The classic reader uses marker 50 for an extra 20-byte prefix.
+        if(c.u8()==50)for(int i=0;i<20;i++)c.u8();
+        int start=c.i32();c.i32();int finish=c.i32();c.i32();
+        if(finish<=start)throw invalid("start/finish order");
+        int count=c.u16();
+        if(count<2||count>32767)throw invalid("point count");
+        int x=c.i32(),y=c.i32();
+        coordinate(x);coordinate(y);
+        int last=x,usable=1;
+        for(int i=1;i<count;i++){
+            int marker=c.u8();
+            if(marker==255){x=c.i32();y=c.i32();}
+            else{x+=(byte)marker;y+=(byte)c.u8();}
+            coordinate(x);coordinate(y);
+            // Match Level.addPoint: legacy non-increasing points are ignored.
+            if(x>last){usable++;last=x;}
+        }
+        if(usable<2)throw invalid("insufficient increasing points");
+    }
+    private static void coordinate(int value)throws IOException{
+        if(value<-32768||value>32767)throw invalid("raw coordinate overflow");
+    }
+}

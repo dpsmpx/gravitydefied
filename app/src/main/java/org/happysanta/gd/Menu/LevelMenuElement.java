@@ -261,6 +261,8 @@ public class LevelMenuElement
 				screen.addItem(loadAction);
 			}
 
+			screen.addItem(new EditorActionMenuElement(getString(R.string.mrg_export), () -> getGDActivity().openMrgExportPicker(level.getId(),level.getName())));
+
 			if (!level.isDefault() && levelsManager.getCurrentId() != level.getId()) {
 				ActionMenuElement deleteAction = menu.createAction(ActionMenuElement.DELETE);
 				deleteAction.setHandler(this);

@@ -464,4 +464,7 @@
         <item>Medium terrain</item>
         <item>Hard terrain</item>
     </string-array>
+    <string name="mrg_export">Export MRG file</string>
+    <string name="mrg_export_success">MRG export completed. Pack data was not modified.</string>
+    <string name="mrg_export_failed">MRG export failed. Check the selected file location.</string>
 </resources>

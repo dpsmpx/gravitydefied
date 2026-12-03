@@ -115,6 +115,12 @@ jobs:
           javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Game/ArcadeRules.java tests/ArcadeRulesTest.java
           java -cp /tmp/gd-tests ArcadeRulesTest
 
+      - name: Test MRG validation
+        run: |
+          mkdir -p /tmp/gd-tests
+          javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Levels/LevelHeader.java app/src/main/java/org/happysanta/gd/Levels/MrgValidator.java tests/MrgValidatorTest.java
+          java -cp /tmp/gd-tests MrgValidatorTest app/src/main/assets/levels.mrg
+
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
 
