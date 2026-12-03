@@ -1910,52 +1910,80 @@ public class Menu
 		}
 	}*/
 
+	private boolean validSpeedrunStart(GDActivity gd,Loader loader,MenuScreen screen,long generation,SpeedrunSession previous){
+		return validModeStart(gd,loader,screen,generation)&&gd.getSpeedrun()==previous;
+	}
 	private void requestSpeedrun(boolean whole,boolean noCrash){
+		final GDActivity gd=getGDActivity();
+		final Loader loader=getLevelLoader();
+		if(currentMenu!=speedrunChooseMenu||gd.getSpeedrun()!=null)return;
+		final long generation=trackStartGeneration.incrementAndGet();
 		final int group=levelSelector.getSelectedOption(),league=leagueSelector.getSelectedOption();
 		final int unlocked=levelSelector.getUnlockedCount();
 		if(league>leagueSelector.getUnlockedCount()||!whole&&group>unlocked){
 			showAlert(getString(R.string.app_name),getString(R.string.complete_to_unlock),null);return;
 		}
 		menuLoop.submit(()->{
-			if(currentMenu!=speedrunChooseMenu)return;
-			Loader loader=getLevelLoader();
-			int[] counts=new int[loader.names.length];
-			for(int g=0;g<counts.length;g++)counts[g]=loader.names[g]==null?0:loader.names[g].length;
+			if(!validSpeedrunStart(gd,loader,speedrunChooseMenu,generation,null))return;
+			final long revision=loader.getSelectionRevision();
+			String[][] names=loader.names;
+			int[] counts=new int[names.length];
+			for(int g=0;g<counts.length;g++)counts[g]=names[g]==null?0:names[g].length;
 			SpeedrunSession.Route route;
 			try{route=SpeedrunSession.Route.create(counts,group,whole,unlocked);}
-			catch(IllegalArgumentException e){showAlert(getString(R.string.speedrun_mode),getString(R.string.complete_to_unlock),null);return;}
-			startSpeedrunRoute(route,league,noCrash,null);
+			catch(IllegalArgumentException e){
+				gd.runOnUiThread(()->{
+					if(validSpeedrunStart(gd,loader,speedrunChooseMenu,generation,null))
+						showAlert(getString(R.string.speedrun_mode),getString(R.string.complete_to_unlock),null);
+				});
+				return;
+			}
+			startSpeedrunRoute(gd,loader,speedrunChooseMenu,generation,null,revision,route,league,noCrash,null);
 		});
 	}
 	private void requestSpeedrunRestart(){
-		GDActivity gd=getGDActivity();
+		final GDActivity gd=getGDActivity();
+		final Loader loader=getLevelLoader();
 		final SpeedrunSession previous=gd.getSpeedrun();
-		if(previous==null)return;
+		final MenuScreen screen=currentMenu;
+		if(previous==null||(screen!=speedrunPauseMenu&&screen!=speedrunResultMenu))return;
+		final long generation=trackStartGeneration.incrementAndGet();
 		gd.runOnUiThread(()->{
-			if(gd.isFinishing()||gd.isDestroyed())return;
+			if(!validSpeedrunStart(gd,loader,screen,generation,previous))return;
 			new AlertDialog.Builder(gd).setMessage(R.string.speedrun_restart_confirm)
 				.setNegativeButton(android.R.string.cancel,null)
 				.setPositiveButton(android.R.string.ok,(d,w)->{
+					if(!validSpeedrunStart(gd,loader,screen,generation,previous))return;
 					menuLoop.submit(()->{
-						if(gd.getSpeedrun()!=previous||currentMenu!=speedrunPauseMenu&&currentMenu!=speedrunResultMenu)return;
-						startSpeedrunRoute(previous.route,previous.league,previous.noCrash,previous.recordKey);
+						if(!validSpeedrunStart(gd,loader,screen,generation,previous))return;
+						startSpeedrunRoute(gd,loader,screen,generation,previous,loader.getSelectionRevision(),
+							previous.route,previous.league,previous.noCrash,previous.recordKey);
 					});
 				}).show();
 		});
 	}
-	private void startSpeedrunRoute(SpeedrunSession.Route route,int league,boolean noCrash,String expectedKey){
-		GDActivity gd=getGDActivity();
-		Loader loader=getLevelLoader();
+	/** Prepare route identity, reference and geometry without touching the old session. */
+	private void startSpeedrunRoute(GDActivity gd,Loader loader,MenuScreen screen,long generation,
+			SpeedrunSession previous,long revision,SpeedrunSession.Route route,int league,boolean noCrash,String expectedKey){
+		if(!validSpeedrunStart(gd,loader,screen,generation,previous))return;
 		try{
+			if(loader.getSelectionRevision()!=revision)return;
 			String key=SpeedrunRecords.categoryKey(loader,route,league,noCrash);
 			if(expectedKey!=null&&!expectedKey.equals(key))throw new java.io.IOException("Speedrun pack changed");
 			SpeedrunRecords.Best reference=new SpeedrunRecords(gd).reference(key,route.count());
-			loader._doIII(route.groupAt(0),route.trackAt(0));
-			gd.startSpeedrun(new SpeedrunSession(route,league,noCrash,key,reference.millis,reference.splits));
-			gd.physEngine._avV();gd.physEngine.setLeague(league);m_SZ=true;gd.menuToGame();
+			Loader.Selection prepared=loader.prepareSelection(route.groupAt(0),route.trackAt(0));
+			if(loader.getSelectionRevision()!=revision)return;
+			SpeedrunSession session=new SpeedrunSession(route,league,noCrash,key,reference.millis,reference.splits);
+			gd.runOnUiThread(()->{
+				if(!validSpeedrunStart(gd,loader,screen,generation,previous)||!loader.commitSelection(prepared))return;
+				gd.startSpeedrun(session);
+				gd.physEngine._avV();gd.physEngine.setLeague(league);m_SZ=true;gd.menuToGame();
+			});
 		}catch(Exception e){
-			gd.leaveSpeedrun();setCurrentMenu(playMenu,false);
-			showAlert(getString(R.string.oops),getString(R.string.e_level_damaged),null);
+			gd.runOnUiThread(()->{
+				if(validSpeedrunStart(gd,loader,screen,generation,previous)&&loader.getSelectionRevision()==revision)
+					showAlert(getString(R.string.oops),getString(R.string.e_level_damaged),null);
+			});
 		}
 	}
 	private int speedrunCategory(SpeedrunSession s){
