@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Source contracts plus SQLite no-op progress model."""
+import pathlib
+import sqlite3
+
+root=pathlib.Path("app/src/main/java/org/happysanta/gd")
+opt=(root/"Menu/OptionsMenuElement.java").read_text()
+ctor=opt.split("public OptionsMenuElement(",1)[1].split("@Override",1)[0]
+assert "update();" not in ctor
+assert "builtOptions=options.clone();" in opt
+assert "Arrays.equals(builtOptions,as)" in opt
+assert "optionsScreen=null;optionsScreenItems=null;builtOptions=null;" in opt
+assert "if(!isOnOffToggle)update();" in opt
+assert "optionsScreen.setSelected(selectedIndex);" in opt
+assert "int first=Math.max(0,Math.min(previous,unlockedCount)+1);" in opt
+assert "int last=Math.min(optionsScreenItems.length-1,Math.max(previous,unlockedCount));" in opt
+assert "if(optionsScreenItems==null)return;" in opt
+assert "optionsScreen.setNavTarget(screen);" in opt
+assert "trackSelector.update();" not in (root/"Menu/Menu.java").read_text().replace("// trackSelector.update();","")
+# Validate changed lock range against complete recomputation.
+for n in (1,10,2000):
+    for old in (-1,0,n//2,n-1):
+        for new in (-1,0,n//2,n-1):
+            locks=[i>old for i in range(n)]
+            for i in range(max(0,min(old,new)+1),min(n-1,max(old,new))+1):
+                locks[i]=i>new
+            assert locks==[i>new for i in range(n)]
+src=(root/"Storage/LevelsDataSource.java").read_text()
+method=src.split("public synchronized void updateLevel(Level level)",1)[1].split("public synchronized",1)[0]
+assert 'append(" IS NOT ?")' in method
+assert "values.valueSet()" in method
+assert "where.toString(),args.toArray(new String[0])" in method
+assert method.count("values.put(")==9
+db=sqlite3.connect(":memory:")
+cols=("unlocked_easy","unlocked_medium","unlocked_hard","unlocked_endless","selected_league","selected_level","selected_track","unlocked_leagues","unlocked_levels")
+db.execute("CREATE TABLE levels(_id INTEGER PRIMARY KEY,name TEXT,"+",".join(c+" INTEGER NOT NULL" for c in cols)+")")
+db.executemany("INSERT INTO levels VALUES ("+",".join("?" for _ in range(11))+")",[(1,"Original",*([0]*9)),(2,"Other",*([0]*9))])
+sql="UPDATE levels SET "+",".join(c+"=?" for c in cols)+" WHERE _id=? AND ("+" OR ".join(c+" IS NOT ?" for c in cols)+")"
+def save(id,v):
+    return db.execute(sql,[*v,str(id),*(str(x) for x in v)]).rowcount
+assert save(1,[0]*9)==0
+for i in range(9):
+    v=[0]*9
+    v[i]=i+1
+    assert save(1,v)==1 and save(1,v)==0
+    assert save(1,[0]*9)==1
+assert save(1,[-1]*9)==1 and save(1,[-1]*9)==0
+assert db.execute("SELECT name,unlocked_easy FROM levels ORDER BY _id").fetchall()==[("Original",-1),("Other",0)]
+assert save(99,[2]*9)==0
+assert "if(value.equals(preferences.getString(key,null)))return;" in (root/"Settings.java").read_text()
+print("Menu and progress no-op contracts PASS")

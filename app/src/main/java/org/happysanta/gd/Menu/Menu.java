@@ -1754,7 +1754,6 @@ public class Menu
 				if (item == trackSelector) {
 					if (trackSelector._charvZ()) {
 						trackSelector.setUnlockedCount(level.getUnlocked(levelSelector.getSelectedOption()));
-						trackSelector.update();
 						trackSelectorCurrentMenu = trackSelector.getCurrentMenu();
 						setCurrentMenu(trackSelectorCurrentMenu, false);
 						// trackSelectorCurrentMenu._doIV(trackSelector.getSelectedOption());

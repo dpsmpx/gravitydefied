@@ -213,6 +213,7 @@ jobs:
           java -cp /tmp/gd-score-test/classes HighScoresTest
           python3 tests/finish_menu_test.py
           python3 tests/highscore_storage_test.py
+          python3 tests/menu_progress_test.py
 
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
