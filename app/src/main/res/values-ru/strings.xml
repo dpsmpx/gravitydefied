@@ -547,4 +547,8 @@
     <string name="achievement_best_streak">Лучшая серия финишей</string>
     <string name="achievement_unlocked">Получено достижение: %1$s</string>
     <string name="achievement_unlocked_multiple">Получено достижений: %1$d, включая %2$s</string>
+    <string name="ghost_all">Все доступные (цветные контуры)</string>
+    <string name="ghost_best_short">ЛР</string>
+    <string name="ghost_last_short">Посл.</string>
+    <string name="ghost_imported_short">Имп.</string>
 </resources>

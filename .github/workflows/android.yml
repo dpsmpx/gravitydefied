@@ -187,6 +187,12 @@ jobs:
           javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Game/AchievementGoal.java tests/AchievementGoalTest.java
           java -cp /tmp/gd-tests AchievementGoalTest
 
+      - name: Test ghost first passage and bounded multi-slot selection
+        run: |
+          mkdir -p /tmp/gd-tests
+          javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Storage/Replay.java app/src/main/java/org/happysanta/gd/Game/{GhostProgress,GhostSet}.java tests/GhostProgressTest.java
+          java -cp /tmp/gd-tests GhostProgressTest
+
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
 

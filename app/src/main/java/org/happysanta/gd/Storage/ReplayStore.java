@@ -51,6 +51,32 @@ public final class ReplayStore {
             if(!job.cancelled())callback.accept(saved);
         });
     }
+    public interface GhostsLoaded{void accept(org.happysanta.gd.Game.GhostSet ghosts);}
+    /** A single cancellable FIFO request loads all selected slots within the retained frame budget. */
+    public static boolean loadGhostsAsync(ReplayIdentity id,int mode,Object owner,GhostsLoaded callback){
+        if(id==null||mode<1||mode>4)return false;
+        final File dir=directory();
+        return QUEUE.read(dir.getAbsolutePath(),id.packId,owner,job->{
+            Replay[] candidates=new Replay[3];
+            int remaining=org.happysanta.gd.Game.GhostSet.MAX_TOTAL_FRAMES;
+            for(int i=0;i<3;i++){
+                if(mode!=4&&i!=mode-1)continue;
+                if(job.cancelled()||remaining<=0)break;
+                ReplayCodec.Saved saved;
+                synchronized(ReplayStore.class){
+                    if(job.cancelled())return;
+                    saved=load(dir,id,Slot.values()[i]);
+                }
+                if(saved!=null&&saved.replay.frames.size()<=remaining){
+                    candidates[i]=saved.replay;remaining-=saved.replay.frames.size();
+                }
+            }
+            if(!job.cancelled()){
+                org.happysanta.gd.Game.GhostSet ghosts=new org.happysanta.gd.Game.GhostSet(candidates);
+                if(!job.cancelled())callback.accept(ghosts);
+            }
+        });
+    }
     public static void cancelReads(Object owner){QUEUE.cancelReads(owner);}
     private static void saveAttempt(File dir,ReplayIdentity id, Replay replay,
                                                  ReplayCodec.Outcome outcome) throws IOException {

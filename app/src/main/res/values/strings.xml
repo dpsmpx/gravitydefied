@@ -543,4 +543,8 @@
     <string name="achievement_best_streak">Longest finish streak</string>
     <string name="achievement_unlocked">Achievement unlocked: %1$s</string>
     <string name="achievement_unlocked_multiple">%1$d achievements unlocked, including %2$s</string>
+    <string name="ghost_all">All available (colored outlines)</string>
+    <string name="ghost_best_short">PB</string>
+    <string name="ghost_last_short">Last</string>
+    <string name="ghost_imported_short">Import</string>
 </resources>

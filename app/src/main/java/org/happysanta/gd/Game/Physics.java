@@ -1551,6 +1551,9 @@ public class Physics {
 		m_lf._aiV(j);
 	}
 
+	public int renderCenterX(){return m_aaan[0].x;}
+	public int renderCenterY(){return m_aaan[0].y;}
+
 	public void drawReplayGhost(GameView j, Replay.Frame frame) {
 		if (j == null || frame == null)
 			return;
