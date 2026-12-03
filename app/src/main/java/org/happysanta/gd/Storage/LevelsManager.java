@@ -539,6 +539,13 @@ public class LevelsManager {
 		dataSource.updateLevel(currentLevel);
 	}
 
+	/** A captured finish must never update a replaced or different active pack. */
+	public synchronized void persistFinishProgress(Level expected,Level snapshot){
+		if(expected==null||expected!=currentLevel||snapshot==null||snapshot.getId()<=0||
+				snapshot.getId()!=expected.getId())throw new IllegalStateException("Stale finish progress");
+		dataSource.updateFinishProgress(snapshot);
+	}
+
 	/** Read-only content comparison, not name or source-ID comparison. */
 	private long installedGeometry(String geometry){
 		for(Level[] set:new Level[][]{getAllInstalledLevels(),getArchivedPacks()}){

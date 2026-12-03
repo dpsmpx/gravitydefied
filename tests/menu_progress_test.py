@@ -48,4 +48,24 @@ assert save(1,[-1]*9)==1 and save(1,[-1]*9)==0
 assert db.execute("SELECT name,unlocked_easy FROM levels ORDER BY _id").fetchall()==[("Original",-1),("Other",0)]
 assert save(99,[2]*9)==0
 assert "if(value.equals(preferences.getString(key,null)))return;" in (root/"Settings.java").read_text()
+manager=(root/"Storage/LevelsManager.java").read_text()
+captured=manager.split("public synchronized void persistFinishProgress(",1)[1].split("/**",1)[0]
+assert "expected!=currentLevel" in captured and "snapshot.getId()!=expected.getId()" in captured
+assert "dataSource.updateFinishProgress(snapshot)" in captured
+checked=src.split("public synchronized void updateFinishProgress(",1)[1].split("public synchronized",1)[0]
+assert checked.index("getLevel(snapshot.getId())==null")<checked.index("updateLevel(snapshot)")
+# A retry of the same captured finish is idempotent and affects only its pack.
+def finish_save(id,v):
+    if not db.execute("SELECT 1 FROM levels WHERE _id=?", (id,)).fetchone():
+        raise ValueError("missing pack")
+    return save(id,v)
+progress=[3,0,-1,0,0,0,3,0,1]
+assert finish_save(1,progress)==1 and finish_save(1,progress)==0
+assert db.execute("SELECT unlocked_easy FROM levels WHERE _id=2").fetchone()==(0,)
+try:
+    finish_save(99,progress)
+except ValueError:
+    pass
+else:
+    raise AssertionError("missing pack accepted")
 print("Menu and progress no-op contracts PASS")

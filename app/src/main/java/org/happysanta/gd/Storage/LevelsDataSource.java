@@ -197,6 +197,13 @@ public class LevelsDataSource {
 		db.update(LevelsSQLiteOpenHelper.TABLE_LEVELS,values,where.toString(),args.toArray(new String[0]));
 	}
 
+	/** A no-op is success only if the active pack row actually exists. */
+	public synchronized void updateFinishProgress(Level snapshot){
+		if(snapshot.getId()<=0||getLevel(snapshot.getId())==null)
+			throw new android.database.SQLException("Missing finish progress row");
+		updateLevel(snapshot);
+	}
+
 	public synchronized HashMap<Long, Long> findInstalledLevels(ArrayList<Long> apiIds) {
 		HashMap<Long, Long> installed = new HashMap<>();
 
