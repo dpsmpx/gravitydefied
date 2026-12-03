@@ -224,6 +224,7 @@ jobs:
           javac -d /tmp/gd-score-test/classes /tmp/gd-score-test/src/org/happysanta/gd/Settings.java app/src/main/java/org/happysanta/gd/Storage/HighScores.java tests/HighScoresTest.java
           java -cp /tmp/gd-score-test/classes HighScoresTest
           python3 tests/finish_menu_test.py
+          python3 tests/gdperf_summary_test.py
           javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Menu/MenuLoopSignal.java tests/MenuLoopSignalTest.java
           java -cp /tmp/gd-tests MenuLoopSignalTest
           python3 tests/menu_loop_test.py

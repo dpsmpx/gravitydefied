@@ -1011,14 +1011,24 @@ public class GameView extends View {
 
 	private final SlowFrameProbe drawProbe=new SlowFrameProbe(32_000_000L,2_000_000_000L);
 	private final SlowFrameProbe gapProbe=new SlowFrameProbe(50_000_000L,2_000_000_000L);
+	private final SlowFrameProbe menuDrawProbe=new SlowFrameProbe(32_000_000L,2_000_000_000L);
+	private final SlowFrameProbe menuGapProbe=new SlowFrameProbe(50_000_000L,2_000_000_000L);
 	private long previousDraw;
+	private boolean previousMenuFrame;
 	@Override
 	public void onDraw(Canvas g) {
 		long begin=System.nanoTime();
-		boolean gameplay=!getGDActivity().isMenuShown()&&getGDActivity().inited&&hasWindowFocus();
-		if(gameplay&&previousDraw!=0&&gapProbe.shouldReport(begin,begin-previousDraw))
-			android.util.Log.w("GDPerf","game frame gap ms="+((begin-previousDraw)/1_000_000L));
-		previousDraw=gameplay?begin:0;
+		GDActivity activity=getGDActivity();
+		boolean menuFrame=activity.isMenuShown();
+		boolean focused=activity.inited&&!activity.m_cZ&&hasWindowFocus();
+		boolean gameplay=focused&&!menuFrame;
+		if(focused&&previousDraw!=0&&previousMenuFrame==menuFrame){
+			SlowFrameProbe probe=menuFrame?menuGapProbe:gapProbe;
+			if(probe.shouldReport(begin,begin-previousDraw))
+				android.util.Log.w("GDPerf",(menuFrame?"menu frame gap ms=":"game frame gap ms=")+((begin-previousDraw)/1_000_000L));
+		}
+		previousDraw=focused?begin:0;
+		previousMenuFrame=menuFrame;
 		g.save();
 		if (!Global.DISABLE_SCALING)
 			g.scale(Global.density, Global.density);
@@ -1031,6 +1041,8 @@ public class GameView extends View {
 		long end=System.nanoTime();
 		if(gameplay&&drawProbe.shouldReport(end,end-begin))
 			android.util.Log.w("GDPerf","game draw ms="+((end-begin)/1_000_000L));
+		else if(focused&&menuFrame&&menuDrawProbe.shouldReport(end,end-begin))
+			android.util.Log.w("GDPerf","menu draw ms="+((end-begin)/1_000_000L));
 		postInvalidateOnAnimation();
 	}
 

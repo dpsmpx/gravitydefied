@@ -1044,7 +1044,7 @@ public class Menu
 				if(gd.alive&&!gd.isFinishing()&&!gd.isDestroyed())
 					showAlert(getString(R.string.error),getString(R.string.editor_restore_failed),null);
 			});
-		}finally{reportFinishStage(restoreProbe,"arcade restore",begin);}
+		}finally{reportFinishStage(arcadeRestoreProbe,"arcade restore",begin);}
 	}
 
 	public void requestEditorTest(org.happysanta.gd.Levels.LevelPackEditor.Track track,MenuScreen returnScreen) {
@@ -1106,14 +1106,27 @@ public class Menu
 				if(gd.alive&&!gd.isFinishing()&&!gd.isDestroyed())
 					showAlert(getString(R.string.error),getString(R.string.editor_restore_failed),null);
 			});
-		}finally{reportFinishStage(restoreProbe,"editor restore",begin);}
+		}finally{reportFinishStage(editorRestoreProbe,"editor restore",begin);}
 	}
 
-	private final org.happysanta.gd.Game.SlowFrameProbe restoreProbe=new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L);
-	private final org.happysanta.gd.Game.SlowFrameProbe menuProbe=new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L);
+	private final org.happysanta.gd.Game.SlowFrameProbe arcadeRestoreProbe=new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L);
+	private final org.happysanta.gd.Game.SlowFrameProbe editorRestoreProbe=new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L);
+	private final org.happysanta.gd.Game.SlowFrameProbe[] menuProbes={
+		new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L),
+		new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L),
+		new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L),
+		new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L),
+		new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L)
+	};
 	private final org.happysanta.gd.Game.SlowFrameProbe scoreReadProbe=new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L);
 	private final org.happysanta.gd.Game.SlowFrameProbe scoreWriteProbe=new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L);
 	private final org.happysanta.gd.Game.SlowFrameProbe progressWriteProbe=new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L);
+	private final org.happysanta.gd.Game.SlowFrameProbe packPrepareProbe=new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L);
+	private final org.happysanta.gd.Game.SlowFrameProbe packPublishProbe=new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L);
+	private final org.happysanta.gd.Game.SlowFrameProbe languagePublishProbe=new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L);
+	private final org.happysanta.gd.Game.SlowFrameProbe palettePublishProbe=new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L);
+	private final org.happysanta.gd.Game.SlowFrameProbe resetPrepareProbe=new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L);
+	private final org.happysanta.gd.Game.SlowFrameProbe resetPublishProbe=new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L);
 	private static void reportFinishStage(org.happysanta.gd.Game.SlowFrameProbe probe,String stage,long begin){
 		long end=System.nanoTime();
 		if(probe.shouldReport(end,end-begin))
@@ -1218,7 +1231,7 @@ public class Menu
 		gd.physEngine._charvV();
 		gd.gameToMenu();
 		long prepareEnd=System.nanoTime();
-		if(menuProbe.shouldReport(prepareEnd,prepareEnd-prepareBegin))
+		if(k>=0&&k<menuProbes.length&&menuProbes[k].shouldReport(prepareEnd,prepareEnd-prepareBegin))
 			android.util.Log.w("GDPerf","menu prepare type="+k+" ms="+((prepareEnd-prepareBegin)/1_000_000L));
 
 		while(true){
@@ -1562,6 +1575,7 @@ public class Menu
 		cancelTrackStart();trackStatsGeneration.incrementAndGet();
 		final ProgressDialog progress=ProgressDialog.show(gd,getString(reset?R.string.full_reset:R.string.mods),getString(R.string.please_wait),true,false);
 		menuLoop.submit(()->{
+			long prepareBegin=System.nanoTime();
 			LevelsManager.PreparedPack prepared=null;
 			try{
 				if(gd.alive&&gd.menu==this&&gd.levelsManager==manager){
@@ -1574,11 +1588,13 @@ public class Menu
 					}
 				}
 			}catch(Exception ex){logDebug("Pack preparation failed: "+ex);}
+			finally{reportFinishStage(reset?resetPrepareProbe:packPrepareProbe,reset?"reset prepare":"pack prepare",prepareBegin);}
 			final LevelsManager.PreparedPack candidate=prepared;
 			gd.runOnUiThread(()->{
 				if(!gd.alive||gd.isFinishing()||gd.isDestroyed()||gd.menu!=this||gd.levelsManager!=manager){
 					packSwitchInFlight=false;wakeLoop();return;
 				}
+				long publishBegin=System.nanoTime();
 				boolean success=false,activated=false;
 				try{
 					if(candidate!=null&&manager.activatePreparedPack(candidate)){
@@ -1615,6 +1631,7 @@ public class Menu
 					installingPackPresentation=false;
 					packSwitchInFlight=false;
 					progress.dismiss();wakeLoop();
+					reportFinishStage(reset?resetPublishProbe:packPublishProbe,reset?"reset publish":"pack publish",publishBegin);
 				}
 				// If an active editor overwrite was saved but could not be reloaded,
 				// old selectors must not be used to start a race against the new file.
@@ -1639,6 +1656,7 @@ public class Menu
 	}
 	private void rebuildPresentation(GDActivity gd,boolean languageChanged){
 		if(!canRefreshPresentation(gd))return;
+		long publishBegin=System.nanoTime();
 		boolean fromPause=optionsMenu.getNavTarget()==ingameScreen;
 		int group=levelSelector.getSelectedOption(),selected=trackSelector.getSelectedOption();
 		int groupUnlocked=levelSelector.getUnlockedCount(),trackUnlocked=trackSelector.getUnlockedCount();
@@ -1672,7 +1690,10 @@ public class Menu
 			addCommands();
 			gd.invalidateOptionsMenu();
 			gd.gameView.postInvalidateOnAnimation();
-		}finally{rebuildingPresentation=false;}
+		}finally{
+			rebuildingPresentation=false;
+			reportFinishStage(languageChanged?languagePublishProbe:palettePublishProbe,languageChanged?"language publish":"palette publish",publishBegin);
+		}
 	}
 
 	public void handleAction(MenuElement item) {

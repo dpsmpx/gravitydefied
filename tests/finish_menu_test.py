@@ -11,4 +11,25 @@ assert "saveAll();" in finish and "level.setUnlocked(" in finish
 assert "setCurrentMenu(finishedMenu, false);" in finish
 for label in ("score read","score write","progress write"):
     assert f'"{label}"' in source
-print("Finish menu source contract PASS")
+for label in ("reset prepare","pack prepare","reset publish","pack publish","language publish","palette publish"):
+    assert f'"{label}"' in source
+view=pathlib.Path("app/src/main/java/org/happysanta/gd/Game/GameView.java").read_text()
+assert "previousMenuFrame==menuFrame" in view
+assert "activity.inited&&!activity.m_cZ&&hasWindowFocus()" in view
+assert "menu frame gap ms=" in view and "menu draw ms=" in view
+# A different operation must not consume another stage's rate-limit slot.
+for call in (
+    'reportFinishStage(arcadeRestoreProbe,"arcade restore"',
+    'reportFinishStage(editorRestoreProbe,"editor restore"',
+    'reportFinishStage(reset?resetPrepareProbe:packPrepareProbe,',
+    'reportFinishStage(reset?resetPublishProbe:packPublishProbe,',
+    'reportFinishStage(languageChanged?languagePublishProbe:palettePublishProbe,',
+    'k>=0&&k<menuProbes.length&&menuProbes[k].shouldReport(',
+):
+    assert call in source
+probes=source.split('[] menuProbes={',1)[1].split('};',1)[0]
+assert probes.count('new org.happysanta.gd.Game.SlowFrameProbe(')==5
+activity=pathlib.Path("app/src/main/java/org/happysanta/gd/GDActivity.java").read_text()
+assert 'outcome==PlayerStatistics.Outcome.FINISH?finishOutcomeProbe:' in activity
+assert 'outcome==PlayerStatistics.Outcome.CRASH?crashOutcomeProbe:abandonOutcomeProbe;' in activity
+print("Finish menu and live transition diagnostics source contract PASS")

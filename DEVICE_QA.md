@@ -1,0 +1,40 @@
+# Device regression and stall diagnosis
+
+Host CI verifies code and synthetic contracts, not actual frame pacing. Use a disposable device profile or test installation. **Do not run destructive reset on your primary progress.** Before distribution verify signing/update compatibility separately.
+
+## Capture
+
+Install the intended build, note its commit, Android version, device and refresh rate. With USB debugging enabled and ADB available, start capture before testing:
+
+```sh
+adb logcat -v threadtime -s GDPerf:W '*:S' > gdperf.log
+```
+
+Stop with Ctrl+C after each scenario; keep files separately. Run:
+
+```sh
+python3 tools/gdperf_summary.py gdperf.log
+```
+
+Only allowlisted timing labels and numeric aggregates are printed. Do not send unfiltered logcat. Diagnostics report slow samples with per-stream rate limiting; no samples does not certify performance, and sample means are not full-frame averages. Menu/background focus boundaries are excluded from frame-gap sampling. Preparation timings cover work on the menu worker; publication timings cover main-thread replacement. They are not end-to-end tap latency. Menu preparation types: 0 initial, 1 pause, 2 classic finish, 3 training/arcade/editor result, 4 Speedrun result. Each type, outcome, restore operation and pack/reset/settings transition has a separate rate-limit slot, so alternating operations do not suppress each other's first slow sample.
+
+## Regression matrix
+
+| ID | Scenario | Expected |
+|---|---|---|
+| FIN-01 | Finish classic track ten times, alternate retry/next/back | No hang; correct frozen time, one record per qualifying result |
+| FIN-02 | Pause/back at finish, then background and resume | Results appear once; no elapsed-time jump or stuck finish animation |
+| FIN-03 | Repeat crash and restart, with all ghost modes | Inputs responsive, replay queue bounded, correct records |
+| SPD-01 | Speedrun across group boundary; pause while next track loads | No duplicate split, correct pause-excluded clock and transition |
+| SHD-01 | Ride slopes, jumps, wheelies, crashes, start/finish with perspective/shadows and each viewport | Shadow follows terrain and does not change collision behavior |
+| SET-01 | Change EN/RU and classic/dark/contrast from main and paused race repeatedly | Same Activity, no splash, preserved paused race and working back/controls |
+| PACK-01 | Switch original/custom pack, choose track cross-pack from catalog, return | Correct track and league, outgoing progress retained, no splash |
+| PACK-02 | Edit active disposable pack, save, return to play | Updated geometry, no old selectors/records restored; existing editor overwrite rules apply |
+| PACK-03 | Attempt damaged or unavailable disposable pack | Error; previous valid pack still playable, or explicit recovery gate |
+| LIST-01 | Open installed/legacy catalog, rapidly enter details/back, sort/retry offline | No stale rows, duplicate pages, leaked dialogs or blocked unrelated operations |
+| RESET-01 | Full reset from a disposable profile with edited original and archived/custom packs | Settings/default geometry and classic records reset; installed packs and unrelated statistics retained |
+| RESET-02 | Interrupt confirmed reset by force-stopping disposable profile; reopen | Pending reset resumes if persisted, no old progress rewritten |
+| MODE-01 | Training checkpoint, arcade/random arcade, editor test, speedrun | No classic records or unlock contamination |
+| LIFE-01 | Home/resume, screen off/on, repeated transitions | No crashes, stuck modal, or stale controls |
+
+For each scenario record PASS/FAIL, exact reproduction steps, perceived stall duration, and corresponding timing summary. Save before/after screenshots for SHD-01. Avoid including private player names or pack contents. Device results remain open until actually measured.
