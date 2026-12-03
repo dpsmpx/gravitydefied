@@ -24,4 +24,6 @@ assert result=={
     "menu prepare type=2":(1,100.0,100),"reset publish":(1,50.0,50),
 }
 assert summarize([])=={}
+assert summarize(["GDPerf: game draw ms=12 replay ms=1 statistics ms=11"])=={}
+assert summarize(("W/GDPerf(123): physics step ms=40" for _ in range(10000)))=={"physics step":(10000,40.0,40)}
 print("GDPerf summary parser PASS")

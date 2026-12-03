@@ -5,7 +5,7 @@ import collections
 import re
 import sys
 
-PREFIX = re.compile(r"(?:^|\s)GDPerf(?:\s*\(\s*\d+\s*\))?\s*:\s*")
+PREFIX = re.compile(r"(?:^|\s|[VDIWEF]/)GDPerf(?:\s*\(\s*\d+\s*\))?\s*:\s*")
 STAGE = re.compile(r"^(physics step|game frame gap|game draw|menu frame gap|menu draw|"
                    r"attempt start|speedrun next transition|score read|score write|"
                    r"progress write|arcade restore|editor restore|pack prepare|pack publish|"
@@ -14,7 +14,13 @@ STAGE = re.compile(r"^(physics step|game frame gap|game draw|menu frame gap|menu
                    r"(?: replay ms=(\d{1,12}) statistics ms=(\d{1,12}))?\s*$")
 
 def summarize(lines):
-    buckets = collections.defaultdict(list)
+    buckets = collections.defaultdict(lambda: [0, 0, 0])
+
+    def add(stage, duration):
+        count, total, maximum = buckets[stage]
+        value = int(duration)
+        buckets[stage] = [count + 1, total + value, max(maximum, value)]
+
     for line in lines:
         prefix = PREFIX.search(line)
         if not prefix:
@@ -23,12 +29,14 @@ def summarize(lines):
         if not match:
             continue
         stage, _, outcome, duration, replay, statistics = match.groups()
-        buckets[stage].append(int(duration))
+        if not outcome and replay is not None:
+            continue
+        add(stage, duration)
         if outcome and replay is not None:
-            buckets[stage + " replay"].append(int(replay))
-            buckets[stage + " statistics"].append(int(statistics))
-    return {stage: (len(samples), round(sum(samples)/len(samples), 1), max(samples))
-            for stage, samples in sorted(buckets.items())}
+            add(stage + " replay", replay)
+            add(stage + " statistics", statistics)
+    return {stage: (count, round(total/count, 1), maximum)
+            for stage, (count, total, maximum) in sorted(buckets.items())}
 
 def main(argv=None):
     cli = argparse.ArgumentParser(description=__doc__)
