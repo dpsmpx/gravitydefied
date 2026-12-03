@@ -1671,14 +1671,37 @@ public class Menu
 		if(managerDownloadScreen!=null)managerDownloadScreen.retire();
 	}
 
-	public synchronized void destroy() {
-		retirePackLists();
+	/** Nonblocking stop request; no view or database work. Safe even during startup. */
+	public void stopWorkers(){
 		trackStartGeneration.incrementAndGet();
-		currentMenu = null;
 		invalidateMenuReads();
 		menuReads.close();
-		browsingScores=null;
 		menuLoop.close();
+	}
+	public void awaitReadShutdown(){menuReads.awaitClosed();}
+
+	public synchronized void destroy() {
+		stopWorkers();
+		retirePackLists();
+		currentMenu = null;
+		browsingScores=null;
+	}
+
+	/** Called only after the old game thread has terminated. No global Activity lookup. */
+	public void saveShutdownProgress(GDActivity owner,LevelsManager manager){
+		if(GDActivity.shared!=owner||manager==null||packSwitchInFlight||packRecoveryRequired||
+				finishReadInFlight||finishProgressInFlight||owner.isEditorTest()||owner.isArcadeMode()||
+				level==null||level!=manager.getCurrentLevel()||leagueSelector==null||levelSelector==null||
+				trackSelector==null||nameChars==null)return;
+		final Level expected=level;
+		final Level snapshot=captureFinishProgress();
+		final byte[] playerName=nameChars.clone();
+		long begin=System.nanoTime();
+		try{
+			if(GDActivity.shared!=owner)return;
+			manager.persistShutdownProgress(expected,snapshot);
+			if(GDActivity.shared==owner)Settings.setName(playerName);
+		}finally{reportFinishStage(progressWriteProbe,"progress write",begin);}
 	}
 
 	public synchronized void saveAll() {

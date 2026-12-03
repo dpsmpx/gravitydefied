@@ -62,4 +62,17 @@ for method in ("renderStatistics","renderModeStatistics","renderAchievements"):
     block=menu.split("private void "+method+"(",1)[1].split("\n\tprivate ",1)[0]
     assert "getPlayerStatistics()" not in block and "getModeStatistics()" not in block
     assert "createAction(ActionMenuElement.BACK)" in block
-print("Menu loop and asynchronous statistics, achievements and high score browsing contracts PASS")
+teardown=activity.split("public void destroyApp(final boolean restart)",1)[1].split("/** Refresh only presentation",1)[0]
+assert "destroyRequested.compareAndSet(false,true)" in teardown
+assert "synchronized (gameView)" not in teardown and "menu.saveAll()" not in teardown
+assert teardown.index("alive = false;")<teardown.index("menu.stopWorkers()")<teardown.index("new Thread(")<teardown.index("awaitGameThread(gameThread)")<teardown.index("destroyResources(saveProgress)")<teardown.index("menu.destroy()")<teardown.index("doRestartApp()")
+cleanup=teardown.split("private void destroyResources(boolean saveProgress)",1)[1]
+assert cleanup.index("oldMenu.awaitReadShutdown()")<cleanup.index("oldMenu.saveShutdownProgress(this,manager)")<cleanup.index("manager.closeDataSource()")
+assert "shared==this&&!fullResetting" in cleanup
+shutdown=menu.split("public void saveShutdownProgress(",1)[1].split("public synchronized void saveAll()",1)[0]
+assert "getGDActivity()" not in shutdown and "getLevelsManager()" not in shutdown
+assert "finishReadInFlight||finishProgressInFlight" in shutdown and "level!=manager.getCurrentLevel()" in shutdown
+assert "manager.persistShutdownProgress(expected,snapshot)" in shutdown
+assert "if(destroyRequested.get()||isFinishing()||isDestroyed())return;" in activity
+assert "while (alive&&m_longI < 10)" in activity
+print("Menu loop, asynchronous reads and shutdown contracts PASS")

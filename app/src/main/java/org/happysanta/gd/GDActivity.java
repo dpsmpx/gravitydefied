@@ -53,7 +53,7 @@ import static org.happysanta.gd.Helpers.logDebug;
 
 public class GDActivity extends Activity implements Runnable {
 
-	public static GDActivity shared = null;
+	public static volatile GDActivity shared = null;
 	private volatile GamePalette palette = GamePalette.of(GamePalette.CLASSIC);
 	private static final String[] BUTTON_RESOURCES={"btn_br","btn_br","btn_b","btn_br","btn_br","btn_b","btn_r","btn_r","btn_n"};
 	public GamePalette palette() { return palette; }
@@ -71,7 +71,8 @@ public class GDActivity extends Activity implements Runnable {
 
 	private boolean wasPaused = false;
 	private boolean wasStarted = false;
-	private boolean wasDestroyed = false;
+	private volatile boolean wasDestroyed = false;
+	private final java.util.concurrent.atomic.AtomicBoolean destroyRequested=new java.util.concurrent.atomic.AtomicBoolean();
 	private boolean restartingStarted = false;
 	public volatile boolean alive = false;
 	public volatile boolean m_cZ = true;
@@ -692,6 +693,7 @@ public class GDActivity extends Activity implements Runnable {
 	}
 
 	protected void doStart() {
+		if(destroyRequested.get()||isFinishing()||isDestroyed())return;
 		alive = true;
 		m_cZ = false;
 
@@ -710,6 +712,7 @@ public class GDActivity extends Activity implements Runnable {
 
 	@Override
 	public void run() {
+		if(!alive)return;
 		Helpers.logDebug("!!! run()");
 		if (!inited) {
 			Helpers.logDebug("run(): initing");
@@ -759,6 +762,7 @@ public class GDActivity extends Activity implements Runnable {
 				MenuHelmetView.clearStaticFields();
 
 				levelsManager = new LevelsManager();
+				if(!alive||shared!=this)return;
 				// Finish an interrupted confirmed reset before creating any live loader or menu.
 				if(Settings.isFullResetPending()){
 					try{
@@ -800,6 +804,7 @@ public class GDActivity extends Activity implements Runnable {
 					levelLoader = new Loader(levelsManager.getCurrentLevelsFile());
 				}
 
+				if(!alive||shared!=this)return;
 				physEngine = new Physics(levelLoader);
 				gameView.setPhysicsEngine(physEngine);
 
@@ -809,10 +814,12 @@ public class GDActivity extends Activity implements Runnable {
 				/* synchronized (Thread.currentThread()) {
 					Thread.currentThread().notify();
 				} */
+				if(!alive||shared!=this)return;
 				menu = new org.happysanta.gd.Menu.Menu();
 				// menu = null;
 				// menu.hideKeyboard();
 				for (int i = 1; i <= 4; i++) {
+					if(!alive||shared!=this)return;
 					menu.load(i);
 				}
 
@@ -853,20 +860,22 @@ public class GDActivity extends Activity implements Runnable {
 				// Show first image
 				Helpers.logDebug("show first image");
 				long l2;
-				for (; imageDelay > 0L; imageDelay -= l2)
+				for (; alive&&imageDelay > 0L; imageDelay -= l2)
 					l2 = _avJ();
 
 				// Show second image
+				if(!alive||shared!=this)return;
 				portedTextView.setVisibility(View.GONE);
 				Helpers.logDebug("show second image");
 				imageDelay = Global.DEBUG ? IMAGES_DELAY_DEBUG : IMAGES_DELAY;
 				gameView._doIV(2);
 				long l3;
-				for (long l4 = imageDelay; l4 > 0L; l4 -= l3)
+				for (long l4 = imageDelay; alive&&l4 > 0L; l4 -= l3)
 					l3 = _avJ();
 
-				while (m_longI < 10)
+				while (alive&&m_longI < 10)
 					_avJ();
+				if(!alive||shared!=this)return;
 
 				gameView._doIV(0);
 				Helpers.logDebug("images DONE");
@@ -880,6 +889,7 @@ public class GDActivity extends Activity implements Runnable {
 		}
 
 		// logDebug("inited, continue");
+		if(!alive||shared!=this)return;
 
 		restart(false);
 		// logDebug("showMenu() now");
@@ -1413,10 +1423,7 @@ public class GDActivity extends Activity implements Runnable {
 	}
 
 	public void destroyApp(final boolean restart) {
-		if (wasDestroyed) {
-			return;
-		}
-
+		if(!destroyRequested.compareAndSet(false,true))return;
 		wasDestroyed = true;
 		alive = false;
 		speedrunPrefetch.close();
@@ -1425,44 +1432,56 @@ public class GDActivity extends Activity implements Runnable {
 		ReplayStore.cancelReads(ghostReadOwner);
 		ReplayStore.cancelReads(libraryReadOwner);
 
-		final GDActivity self = this;
-
-		runOnUiThread(new Runnable() {
-			@Override
-			public void run() {
-				Helpers.logDebug("[GDActivity " + self.hashCode() + "] destroyApp()");
-				if(tiltInput!=null)tiltInput.stop();
-				inited = false;
-				m_caseZ = true;
-
-				synchronized (gameView) {
-					destroyResources();
-
-					if (exiting || restart) {
-						finish();
-					}
-
-					if (restart) {
-						doRestartApp();
-					}
-				}
-			}
+		runOnUiThread(()->{
+			if(tiltInput!=null)tiltInput.stop();
+			if(keyboardController!=null)keyboardController.releaseAll();
+			final boolean saveProgress=inited&&!fullResetting;
+			inited=false;
+			m_caseZ=true;
+			menuShown=false;
+			if(menu!=null)menu.stopWorkers();
+			final Thread gameThread=thread;
+			// Never wait for the game thread or the database on Android's main thread.
+			new Thread(()->{
+				awaitGameThread(gameThread);
+				destroyResources(saveProgress);
+				runOnUiThread(()->{
+					if(menu!=null)menu.destroy();
+					if(exiting||restart)finish();
+					if(restart&&shared==this)doRestartApp();
+				});
+			},"GDShutdown").start();
 		});
 	}
 
-	private void destroyResources() {
-		Helpers.logDebug("[GDActivity " + hashCode() + "]  destroyResources()");
-
-		// if (thread != null) thread.interrupt();
-		if (gameView != null) gameView.destroy();
-
-		menuShown = false;
-		if (menu != null) {
-			if (!fullResetting) menu.saveAll();
-			menu.destroy();
+	private static void awaitGameThread(Thread gameThread){
+		if(gameThread==null||gameThread==Thread.currentThread())return;
+		boolean interrupted=false;
+		while(gameThread.isAlive()){
+			try{gameThread.join();}
+			catch(InterruptedException e){interrupted=true;}
 		}
+		if(interrupted)Thread.currentThread().interrupt();
+	}
 
-		if (levelsManager != null) levelsManager.closeDataSource();
+	/** After the game worker stops, use this Activity's own objects, not static Helpers. */
+	private void destroyResources(boolean saveProgress) {
+		final org.happysanta.gd.Menu.Menu oldMenu=menu;
+		final LevelsManager manager=levelsManager;
+		try{
+			if(oldMenu!=null){
+				oldMenu.stopWorkers();
+				oldMenu.awaitReadShutdown();
+				// A recreated Activity owns new progress; do not overwrite it with old selectors.
+				if(saveProgress&&shared==this&&!fullResetting)oldMenu.saveShutdownProgress(this,manager);
+			}
+		}catch(RuntimeException e){logDebug("Shutdown progress failed");}
+		finally{
+			try{if(manager!=null)manager.closeDataSource();}
+			catch(RuntimeException e){logDebug("Shutdown database close failed");}
+			try{if(gameView!=null)gameView.destroy();}
+			catch(RuntimeException e){logDebug("Shutdown view cleanup failed");}
+		}
 	}
 
 	/** Refresh only presentation on the UI thread, never the Activity or game resources. */
