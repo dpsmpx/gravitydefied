@@ -73,6 +73,8 @@ public final class PlayerStatistics {
         if (value > 0 && (get(key) == 0 || value < get(key))) editor.putLong(key, value);
     }
 
+    public synchronized java.util.Map<String, ?> catalogSnapshot() { return preferences.getAll(); }
+
     public synchronized Snapshot snapshot() { return new Snapshot(this, ""); }
     public synchronized Snapshot snapshot(String trackKey) { return new Snapshot(this, trackKey); }
 

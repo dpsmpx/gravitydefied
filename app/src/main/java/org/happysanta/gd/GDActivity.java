@@ -33,6 +33,7 @@ import org.happysanta.gd.Menu.Views.MenuTitleLinearLayout;
 import org.happysanta.gd.Menu.Views.ObservableScrollView;
 import org.happysanta.gd.Storage.HighScores;
 import org.happysanta.gd.Storage.PlayerStatistics;
+import org.happysanta.gd.Storage.TrackCatalogStore;
 import org.happysanta.gd.Storage.SpeedrunRecords;
 import org.happysanta.gd.Game.SpeedrunSession;
 import org.happysanta.gd.Game.RaceTelemetry;
@@ -762,6 +763,8 @@ public class GDActivity extends Activity implements Runnable {
 					pausedTimeStarted = 0L;
 					if (!trainingMode && !isSpeedrunMode()) replayRecorder.start();
 					startStatisticsAttempt();
+					new TrackCatalogStore(this).markPlayed(levelsManager.getCurrentId(), levelLoader.m_nullI,
+							levelLoader.m_fI, levelLoader.getLevelName(levelLoader.m_nullI, levelLoader.m_fI));
 				}
 
 				if (k == 0 || k == 1 || k == 2) sampleStatistics(PHYSICS_STEP_NANOS);

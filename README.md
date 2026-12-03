@@ -25,6 +25,8 @@ This repository is based on the Android port created and maintained by Gregory K
 
 * **Player statistics and achievements:** persistent normal-mode totals, per-track counters, estimated physics telemetry and eight local progress-based achievements.
 
+* **Track browser:** browse the active pack with search, difficulty and completion filters, favorites, recent history, sorting and random unlocked track selection.
+
 ### Android and user interface
 * **Russian localization:** added a complete Russian translation alongside English, with an in-game language selector and persistent language preference.
 * **Perspective rendering fixes and improvements:** corrected perspective track alignment and vertical positioning so the bike is displayed between the perspective track lines.

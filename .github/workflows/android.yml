@@ -49,6 +49,12 @@ jobs:
           javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Game/RaceTelemetry.java tests/RaceTelemetryTest.java
           java -cp /tmp/gd-tests RaceTelemetryTest
 
+      - name: Test track catalog
+        run: |
+          mkdir -p /tmp/gd-tests
+          javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Game/TrackCatalog.java tests/TrackCatalogTest.java
+          java -cp /tmp/gd-tests TrackCatalogTest
+
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
 

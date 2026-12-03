@@ -82,7 +82,7 @@ public class Menu
 	private MenuScreen leagueSelectorCurrentMenu;
 	private MenuScreen highScoreMenu;
 	private SimpleMenuElementNew highscoreItem;
-	private ActionMenuElement startItem;
+	private ActionMenuElement startItem, trackBrowserAction;
 	private OptionsMenuElement perspectiveOptionItem;
 	private OptionsMenuElement shadowsOptionItem;
 	private OptionsMenuElement driverSpriteOptionItem;
@@ -334,8 +334,8 @@ public class Menu
 				mainMenu = new MenuScreen(getString(R.string.main), null);
 				statisticsMenu = new MenuScreen(getString(R.string.player_statistics), mainMenu);
 				achievementsMenu = new MenuScreen(getString(R.string.achievements), statisticsMenu);
-				trackStatisticsMenu = new MenuScreen(getString(R.string.track_statistics), playMenu);
 				playMenu = new MenuScreen(getString(R.string.play), mainMenu);
+				trackStatisticsMenu = new MenuScreen(getString(R.string.track_statistics), playMenu);
 				managerScreen = new MenuScreen(getString(R.string.mods), mainMenu);
 				mapEditorController = new MapEditorController(mainMenu);
 				optionsMenu = new MenuScreen(getString(R.string.options), mainMenu);
@@ -401,6 +401,8 @@ public class Menu
 				playMenu.addItem(new SimpleMenuElementNew(getString(R.string.track_statistics), trackStatisticsMenu, this));
 				playMenu.addItem(levelSelector);
 				playMenu.addItem(trackSelector);
+				trackBrowserAction = new ActionMenuElement(getString(R.string.catalog_title) + ">", this);
+				playMenu.addItem(trackBrowserAction);
 				playMenu.addItem(leagueSelector);
 				playMenu.addItem(highscoreItem);
 				playMenu.addItem(createAction(ActionMenuElement.GO_TO_MAIN));
@@ -1192,6 +1194,15 @@ public class Menu
 			return;
 		}
 
+		if (item == trackBrowserAction) {
+			gd.runOnUiThread(() -> {
+				if (currentMenu != playMenu || gd.isFinishing()) return;
+				new TrackBrowserDialog(gd, getLevelsManager().getCurrentId(), getLevelLoader().names,
+						difficultyLevels, levelSelector.getUnlockedCount(), level.getUnlockedAll().clone(),
+						this::selectCatalogTrack).show();
+			});
+			return;
+		}
 		if (item == speedrunContinue) {
 			gd.menuToGame();
 			return;
@@ -1622,6 +1633,22 @@ public class Menu
 		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_telemetry_note)));
 		statisticsMenu.addItem(new SimpleMenuElementNew(getString(R.string.achievements), achievementsMenu, this));
 		statisticsMenu.addItem(createAction(ActionMenuElement.BACK));
+	}
+
+	private boolean selectCatalogTrack(long packId, org.happysanta.gd.Game.TrackCatalog.Entry entry) {
+		if (currentMenu != playMenu || getLevelsManager().getCurrentId() != packId) return false;
+		String[][] names = getLevelLoader().names;
+		int group = entry.group, track = entry.track;
+		if (group < 0 || group >= names.length || group >= selectedTrack.length
+				|| group > levelSelector.getUnlockedCount() || names[group] == null
+				|| track < 0 || track >= names[group].length || track > level.getUnlocked(group)
+				|| !entry.name.equals(names[group][track])) return false;
+		levelSelector.setSelectedOption(group);
+		trackSelector.setOptions(names[group], false);
+		trackSelector.setUnlockedCount(level.getUnlocked(group));
+		trackSelector.setSelectedOption(track);
+		selectedTrack[group] = track;
+		return true;
 	}
 
 	private void refreshTrackStatistics() {
