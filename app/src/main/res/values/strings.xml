@@ -455,4 +455,13 @@
     </string-array>
     <string name="arcade_random">Random arcade track</string>
     <string name="arcade_seed">Seed: %1$d</string>
+    <string name="arcade_seed_input">Seed (signed integer)</string>
+    <string name="arcade_shuffle_seed">New random seed</string>
+    <string name="arcade_difficulty">Terrain difficulty</string>
+    <string name="arcade_seed_invalid">Enter a signed 64-bit integer.</string>
+    <string-array name="arcade_difficulties">
+        <item>Easy terrain</item>
+        <item>Medium terrain</item>
+        <item>Hard terrain</item>
+    </string-array>
 </resources>
