@@ -5,6 +5,7 @@ import android.view.View;
 import org.happysanta.gd.Command;
 import org.happysanta.gd.GDActivity;
 import org.happysanta.gd.Global;
+import org.happysanta.gd.R;
 import org.happysanta.gd.Menu.Menu;
 import org.happysanta.gd.Storage.Replay;
 import org.happysanta.gd.Menu.MenuScreen;
