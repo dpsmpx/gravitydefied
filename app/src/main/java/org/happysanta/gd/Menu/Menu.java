@@ -38,7 +38,7 @@ public class Menu
 	// private final static int SETTINGS_LENGTH = 21;
 	// private final static boolean ENABLE_MANAGER = true;
 
-	public MenuScreen currentMenu;
+	public volatile MenuScreen currentMenu;
 	public Level level;
 	private HighScores currentScores;
 	public int selectedLeague = 0;
@@ -69,7 +69,8 @@ public class Menu
 	private int arcadeDifficulty;
 	private boolean arcadeRestoreFailed;
 	private TextMenuElement arcadePauseInfo,arcadeResultInfo;
-	private volatile Runnable editorRequest;
+	private final MenuLoopSignal menuLoop=new MenuLoopSignal();
+	public void wakeLoop(){menuLoop.signal();}
 	private org.happysanta.gd.Levels.Level editorOriginal;
 	private int editorOriginalLeague;
 	private boolean editorRestoreFailed;
@@ -144,8 +145,7 @@ public class Menu
 	private int levelIndex = 0;
 	private int track = 0;
 	private boolean leagueCompleted = false;
-	private boolean m_SZ = false;
-	private Object m_BObject;
+	private volatile boolean m_SZ = false;
 	private String[] difficultyLevels = null; /* {
 			"Easy", "Medium", "Hard"
 	}; */
@@ -197,7 +197,6 @@ public class Menu
 
 		switch (step) {
 			case 1:
-				m_BObject = new Object();
 				nameChars = new byte[]{
 						65, 65, 65 // A A A
 				};
@@ -890,7 +889,7 @@ public class Menu
 	} */
 
 	private void restartArcade(){
-		editorRequest=()->{if(getGDActivity().isArcadeMode()&&!arcadeRestoreFailed){m_SZ=true;getGDActivity().menuToGame();}};
+		menuLoop.submit(()->{if(getGDActivity().isArcadeMode()&&!arcadeRestoreFailed){m_SZ=true;getGDActivity().menuToGame();}});
 	}
 	private String arcadeSummary(){
 		GDActivity gd=getGDActivity();
@@ -912,7 +911,7 @@ public class Menu
 				.setPositiveButton(android.R.string.ok,(dialog,which)->{
 					org.happysanta.gd.Game.ArcadeRules rules=org.happysanta.gd.Game.ArcadeRules.fromChoice(choice[0]);
 					if(randomTrack){chooseRandomArcade(rules,league);return;}
-					editorRequest=()->{
+					menuLoop.submit(()->{
 						if(currentMenu!=playMenu||gd.isFinishing())return;
 						try{
 							getLevelLoader()._doIII(group,track);
@@ -923,7 +922,7 @@ public class Menu
 							gd.setTrainingMode(false);
 							showAlert(getString(R.string.oops),getString(R.string.e_level_damaged),null);
 						}
-					};
+					});
 				}).show();
 		});
 	}
@@ -962,9 +961,9 @@ public class Menu
 			catch(NumberFormatException e){seed.setError(gd.getString(R.string.arcade_seed_invalid));return;}
 			final int profile=difficulty.getSelectedItemPosition();
 			if(currentMenu!=playMenu||gd.isFinishing()){dialog.dismiss();return;}
-			editorRequest=()->{
+			menuLoop.submit(()->{
 				if(currentMenu==playMenu&&!gd.isFinishing())startRandomArcade(rules,league,value,profile);
-			};
+			});
 			dialog.dismiss();
 		}));
 		dialog.show();
@@ -1019,7 +1018,7 @@ public class Menu
 	}
 
 	public void requestEditorTest(org.happysanta.gd.Levels.LevelPackEditor.Track track,MenuScreen returnScreen) {
-		editorRequest=()->{
+		menuLoop.submit(()->{
 			GDActivity gd=getGDActivity();
 			if(gd.isEditorTest()||currentMenu!=returnScreen)return;
 			Loader loader=getLevelLoader();
@@ -1045,10 +1044,10 @@ public class Menu
 				restoreEditorOriginal();
 				showAlert(getString(R.string.error),getString(R.string.editor_validation_failed),null);
 			}
-		};
+		});
 	}
-	private void restartEditorTest(){editorRequest=()->{if(getGDActivity().isEditorTest()&&!editorRestoreFailed){m_SZ=true;getGDActivity().menuToGame();}};}
-	private void requestEditorReturn(){editorRequest=this::restoreEditorOriginal;}
+	private void restartEditorTest(){menuLoop.submit(()->{if(getGDActivity().isEditorTest()&&!editorRestoreFailed){m_SZ=true;getGDActivity().menuToGame();}});}
+	private void requestEditorReturn(){menuLoop.submit(this::restoreEditorOriginal);}
 	private void restoreEditorOriginal(){
 		GDActivity gd=getGDActivity();
 		if(editorOriginal==null)return;
@@ -1168,71 +1167,47 @@ public class Menu
 
 		long l1 = System.currentTimeMillis();
 		view.drawTimer = false;
-		long l4 = 0L;
-		int i1 = 50;
+		long nextTick=System.nanoTime();
 		gd.physEngine._charvV();
 		gd.gameToMenu();
 		long prepareEnd=System.nanoTime();
 		if(menuProbe.shouldReport(prepareEnd,prepareEnd-prepareBegin))
 			android.util.Log.w("GDPerf","menu prepare type="+k+" ms="+((prepareEnd-prepareBegin)/1_000_000L));
 
-		do {
-			if (!gd.isMenuShown() || !gd.alive || currentMenu == null)
-				break;
-			Runnable pending=editorRequest;
-			if(pending!=null){editorRequest=null;pending.run();if(!gd.isMenuShown())break;}
-
-			if (gd.m_cZ) {
-				while (gd.m_cZ) {
-					// logDebug("[Menu] showMenu() waiting loop");
-					if (!gd.alive || currentMenu == null) {
-						break;
-					}
-
-					try {
-						Thread.sleep(100L);
-					} catch (InterruptedException e) {
-					}
-				}
+		while(true){
+			long observed=menuLoop.version();
+			if(!gd.isMenuShown()||!gd.alive||currentMenu==null)break;
+			if(gd.m_cZ){
+				menuLoop.awaitChange(observed,250_000_000L);
+				nextTick=System.nanoTime();
+				continue;
 			}
-			if (gd.physEngine != null && gd.physEngine._gotovZ()) {
-				int j1;
-				if ((j1 = gd.physEngine._dovI()) != 0 && j1 != 4)
-					try {
-						gd.physEngine._doZV(true);
-					} catch (NullPointerException e) {
-					}
+			Runnable pending=menuLoop.take();
+			if(pending!=null){
+				pending.run();
+				// Recheck lifecycle and screen before touching physics.
+				continue;
+			}
+			if(gd.physEngine!=null&&gd.physEngine._gotovZ()){
+				long now=System.nanoTime();
+				long remaining=nextTick-now;
+				if(remaining>0){
+					menuLoop.awaitChange(observed,remaining);
+					continue;
+				}
+				nextTick=now+50_000_000L;
+				if(!gd.isMenuShown()||!gd.alive||gd.m_cZ||currentMenu==null)continue;
+				int result=gd.physEngine._dovI();
+				if(result!=0&&result!=4){
+					try{gd.physEngine._doZV(true);}catch(NullPointerException ignored){}
+				}
 				gd.physEngine._charvV();
-				// _hvV();
-				long l2;
-				if ((l2 = System.currentTimeMillis()) - l4 < (long) i1) {
-					try {
-						synchronized (m_BObject) {
-							m_BObject.wait((long) i1 - (l2 - l4) >= 1L ? (long) i1 - (l2 - l4) : 1L);
-						}
-					} catch (InterruptedException e) {
-					}
-					l4 = System.currentTimeMillis();
-				} else {
-					l4 = l2;
-				}
-			} else {
-				i1 = 50;
-				long l3;
-				if ((l3 = System.currentTimeMillis()) - l4 < (long) i1) {
-					Object obj;
-					try {
-						synchronized (obj = new Object()) {
-							obj.wait((long) i1 - (l3 - l4) >= 1L ? (long) i1 - (l3 - l4) : 1L);
-						}
-					} catch (InterruptedException e) {
-					}
-					l4 = System.currentTimeMillis();
-				} else {
-					l4 = l3;
-				}
+			}else{
+				menuLoop.awaitChange(observed,250_000_000L);
+				nextTick=System.nanoTime();
 			}
-		} while (true);
+		}
+		menuLoop.clear();
 
 		logDebug("[Menu.showMenu] out loop");
 
@@ -1337,7 +1312,7 @@ public class Menu
 
 	public void setCurrentMenu(MenuScreen newMenu, boolean flag) {
 		if(arcadeOriginal!=null&&(newMenu==playMenu||newMenu==mainMenu)){
-			editorRequest=()->restoreRandomArcade(newMenu);return;
+			menuLoop.submit(()->restoreRandomArcade(newMenu));return;
 		}
 		menuDisabled = false;
 		GDActivity gd = getGDActivity();
@@ -1389,6 +1364,7 @@ public class Menu
 			currentMenu.onHide(newMenu);
 
 		currentMenu = newMenu;
+		wakeLoop();
 		if (currentMenu != null) {
 			gd.setMenu(currentMenu.getLayout());
 			currentMenu.onShow();
@@ -1444,6 +1420,7 @@ public class Menu
 
 	public synchronized void destroy() {
 		currentMenu = null;
+		menuLoop.close();
 	}
 
 	public synchronized void saveAll() {
@@ -1911,7 +1888,7 @@ public class Menu
 		if(league>leagueSelector.getUnlockedCount()||!whole&&group>unlocked){
 			showAlert(getString(R.string.app_name),getString(R.string.complete_to_unlock),null);return;
 		}
-		editorRequest=()->{
+		menuLoop.submit(()->{
 			if(currentMenu!=speedrunChooseMenu)return;
 			Loader loader=getLevelLoader();
 			int[] counts=new int[loader.names.length];
@@ -1920,7 +1897,7 @@ public class Menu
 			try{route=SpeedrunSession.Route.create(counts,group,whole,unlocked);}
 			catch(IllegalArgumentException e){showAlert(getString(R.string.speedrun_mode),getString(R.string.complete_to_unlock),null);return;}
 			startSpeedrunRoute(route,league,noCrash,null);
-		};
+		});
 	}
 	private void requestSpeedrunRestart(){
 		GDActivity gd=getGDActivity();
@@ -1931,10 +1908,10 @@ public class Menu
 			new AlertDialog.Builder(gd).setMessage(R.string.speedrun_restart_confirm)
 				.setNegativeButton(android.R.string.cancel,null)
 				.setPositiveButton(android.R.string.ok,(d,w)->{
-					editorRequest=()->{
+					menuLoop.submit(()->{
 						if(gd.getSpeedrun()!=previous||currentMenu!=speedrunPauseMenu&&currentMenu!=speedrunResultMenu)return;
 						startSpeedrunRoute(previous.route,previous.league,previous.noCrash,previous.recordKey);
-					};
+					});
 				}).show();
 		});
 	}
