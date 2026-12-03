@@ -12,6 +12,7 @@ public final class SpeedrunSession {
     private long elapsed, resumedAt;
     private boolean running, finished, aborted,summaryTaken;
     private boolean stepActive;
+    private int pendingTrack=-1;
     private long stepElapsed,stepResumedAt,stepPauseAt;
 
     public SpeedrunSession(int group, int league, int count, String recordKey) {
@@ -80,7 +81,7 @@ public final class SpeedrunSession {
      * No physics or I/O is performed under this monitor.
      */
     public synchronized boolean beginPhysicsStep(){
-        if(!running||finished||aborted||stepActive)return false;
+        if(!running||finished||aborted||stepActive||pendingTrack>=0)return false;
         stepActive=true;
         stepElapsed=elapsed;
         stepResumedAt=resumedAt;
@@ -96,6 +97,7 @@ public final class SpeedrunSession {
         long at=stepElapsed+Math.max(0,Math.min(now,stepPauseAt)-stepResumedAt);
         if(result==1||result==2){
             recordCrossing(at);
+            if(!finished)pendingTrack=completed;
             return StepOutcome.CROSSING;
         }
         if((result==3||result==5)&&countCrash){
@@ -107,24 +109,31 @@ public final class SpeedrunSession {
         }
         return StepOutcome.NONE;
     }
+    /** A runtime crossing blocks further physics until this exact route index is installed. */
+    public synchronized int pendingTrackIndex(){return pendingTrack;}
+    public synchronized boolean markTrackReady(int index){
+        if(finished||aborted||index<1||pendingTrack!=index||completed!=index)return false;
+        pendingTrack=-1;
+        return true;
+    }
     private void recordCrossing(long at){
         splits[completed++]=at;
         if(completed==trackCount){elapsed=at;running=false;finished=true;}
     }
     /** Returns true when the crash ends a no-crash run. */
     public synchronized boolean crash(long now){
-        if(finished||aborted)return false;
+        if(finished||aborted||pendingTrack>=0||stepActive)return false;
         crashes++;
         if(noCrash){abort(now);return true;}
         return false;
     }
     public synchronized boolean finishTrack(long now) {
-        if (!running || finished || aborted || stepActive) return false;
+        if (!running || finished || aborted || stepActive || pendingTrack>=0) return false;
         recordCrossing(elapsed(now));
         return true;
     }
     public synchronized void abort(long now) {
-        if (!finished) { pause(now); aborted = true; stepActive=false; }
+        if (!finished) { pause(now); aborted = true; stepActive=false; pendingTrack=-1; }
     }
     /** Exactly one terminal summary; completed sessions cannot later become aborted. */
     public synchronized Summary takeSummary(){

@@ -171,10 +171,9 @@ public class GDActivity extends Activity implements Runnable {
 	public boolean isEditorTest(){return editorTest;}
 	public void setEditorTest(boolean enabled){setTrainingMode(enabled);editorTest=enabled;}
 	private volatile SpeedrunSession speedrun;
-	private volatile SpeedrunSession speedrunTransition;
 	public boolean isSpeedrunTransitionPending(){
-		SpeedrunSession pending=speedrunTransition;
-		return pending!=null&&pending==speedrun;
+		SpeedrunSession session=speedrun;
+		return session!=null&&session.pendingTrackIndex()>=0;
 	}
 	private final org.happysanta.gd.Game.SpeedrunPrefetch speedrunPrefetch=new org.happysanta.gd.Game.SpeedrunPrefetch();
 	private final SlowFrameProbe speedrunLoadProbe=new SlowFrameProbe(30_000_000L,2_000_000_000L);
@@ -195,7 +194,6 @@ public class GDActivity extends Activity implements Runnable {
 	}
 
 	public synchronized void leaveSpeedrun() {
-		speedrunTransition=null;
 		speedrunPrefetch.cancel();
 		SpeedrunSession session = speedrun;
 		if (session != null){
@@ -207,7 +205,6 @@ public class GDActivity extends Activity implements Runnable {
 
 	private void showSpeedrunResult(SpeedrunSession session){
 		if(session==null||speedrun!=session||!alive)return;
-		speedrunTransition=null;
 		speedrunPrefetch.cancel();
 		modeStatistics.endSpeedrun(session);
 		if(session.isFinished())new SpeedrunRecords(this).save(session);
@@ -867,6 +864,7 @@ public class GDActivity extends Activity implements Runnable {
 		SpeedrunSession transitioning=null;
 		Loader transitionLoader=null;
 		long transitionRevision=0L,transitionBegin=0L;
+		int transitionIndex=-1;
 
 		// try {
 		Helpers.logDebug("start main loop");
@@ -915,13 +913,15 @@ public class GDActivity extends Activity implements Runnable {
 						try{
 							if(levelLoader!=transitionLoader)throw new IllegalStateException("Speedrun loader changed");
 							Loader.Selection next=speedrunPrefetch.poll(transitionLoader,transitioning,
-								transitioning.completed(),transitionRevision);
+								transitionIndex,transitionRevision);
 							if(next!=null){
 								if(alive&&speedrun==transitioning&&levelLoader==transitionLoader){
-									if(!transitionLoader.commitSelection(next))throw new IllegalStateException("Stale speedrun track");
+									if(transitioning.pendingTrackIndex()!=transitionIndex||!transitionLoader.commitSelection(next))
+										throw new IllegalStateException("Stale speedrun track");
 									restart(true);
+									if(!transitioning.markTrackReady(transitionIndex))
+										throw new IllegalStateException("Stale speedrun route index");
 								}
-								if(speedrunTransition==transitioning)speedrunTransition=null;
 								reportSpeedrunTransition(transitionBegin);
 								transitioning=null;transitionLoader=null;
 							}
@@ -931,8 +931,7 @@ public class GDActivity extends Activity implements Runnable {
 								logDebug("Speedrun track load failed: "+e);
 								showSpeedrunResult(transitioning);
 							}
-							if(speedrunTransition==transitioning)speedrunTransition=null;
-							transitioning=null;transitionLoader=null;
+								transitioning=null;transitionLoader=null;
 						}
 					}
 					// Never integrate the completed track again or catch up during loading.
@@ -1001,7 +1000,7 @@ public class GDActivity extends Activity implements Runnable {
 					m_byteJ = android.os.SystemClock.elapsedRealtime() + 3000L;
 					gameView.showInfoMessage(getString(R.string.crashed), 3000);
 				}
-				if (m_byteJ != 0L && m_byteJ <= android.os.SystemClock.elapsedRealtime()) {
+				if (stepOutcome!=SpeedrunSession.StepOutcome.CROSSING && m_byteJ != 0L && m_byteJ <= android.os.SystemClock.elapsedRealtime()) {
 					restartAfterCrash();
 					physicsAccumulatorNanos = 0L;
 					lastPhysicsNanos=System.nanoTime();
@@ -1037,9 +1036,9 @@ public class GDActivity extends Activity implements Runnable {
 							try {
 								transitionBegin=System.nanoTime();
 								transitionLoader=levelLoader;
-								transitionRevision=speedrunPrefetch.beginTransition(transitionLoader,session,session.completed());
+								transitionIndex=session.pendingTrackIndex();
+								transitionRevision=speedrunPrefetch.beginTransition(transitionLoader,session,transitionIndex);
 								transitioning=session;
-								speedrunTransition=session;
 								gameView.postInvalidateOnAnimation();
 								physicsAccumulatorNanos=0L;lastPhysicsNanos=System.nanoTime();break;
 							} catch (Exception e) {
@@ -1367,7 +1366,6 @@ public class GDActivity extends Activity implements Runnable {
 
 		wasDestroyed = true;
 		alive = false;
-		speedrunTransition=null;
 		speedrunPrefetch.close();
 		if(menu!=null)menu.wakeLoop();
 		ghostGeneration.incrementAndGet();libraryGeneration.incrementAndGet();

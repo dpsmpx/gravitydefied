@@ -71,7 +71,12 @@ public final class SpeedrunSessionTest {
         check(paused.completed()==1&&paused.splits()[0]==100&&!paused.isAborted());
         check(!paused.beginPhysicsStep());
         check(paused.completePhysicsStep(1,false,220)==SpeedrunSession.StepOutcome.NONE);
-        paused.resume(500);check(paused.beginPhysicsStep());
+        paused.resume(500);
+        check(paused.pendingTrackIndex()==1&&!paused.beginPhysicsStep());
+        check(!paused.finishTrack(510)&&!paused.crash(510));
+        check(!paused.markTrackReady(0)&&!paused.markTrackReady(2));
+        check(paused.markTrackReady(1)&&!paused.markTrackReady(1));
+        check(paused.beginPhysicsStep());
         paused.pause(650); // crossing timestamp was sampled before the pause
         check(paused.completePhysicsStep(2,false,620)==SpeedrunSession.StepOutcome.CROSSING);
         check(paused.isFinished()&&paused.elapsed(900)==220&&paused.splits()[1]==220);
@@ -92,6 +97,13 @@ public final class SpeedrunSessionTest {
         check(normal.crashes()==1&&normal.beginPhysicsStep());
         check(normal.completePhysicsStep(1,false,180)==SpeedrunSession.StepOutcome.CROSSING);
         check(normal.elapsed(200)==100&&normal.splits()[0]==80);
+        check(normal.pendingTrackIndex()==1&&!normal.beginPhysicsStep());
+        normal.pause(210);normal.resume(300);
+        check(normal.pendingTrackIndex()==1&&!normal.beginPhysicsStep());
+        normal.abort(350);
+        check(normal.pendingTrackIndex()==-1&&!normal.markTrackReady(1));
+        check(normal.takeSummary().tracks==1&&normal.takeSummary()==null);
+        check(paused.pendingTrackIndex()==-1&&!paused.markTrackReady(2));
         System.out.println("SpeedrunSessionTest PASS");
     }
 }

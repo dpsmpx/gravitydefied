@@ -80,7 +80,7 @@ assert "point.temporaryRevision!=selectionRevision" in restore and "publish(poin
 assert "prepare(" not in restore and "readTrackAt(" not in restore
 assert "speedrunPrefetch.schedule(levelLoader,speedrun);" in activity
 assert "speedrunPrefetch.close();" in activity
-assert "speedrunPrefetch.beginTransition(transitionLoader,session,session.completed())" in activity
+assert "speedrunPrefetch.beginTransition(transitionLoader,session,transitionIndex)" in activity
 assert "speedrunPrefetch.poll(transitionLoader,transitioning," in activity
 assert "loadNextSpeedrunTrack(" not in activity
 transition=activity.split("if(transitioning!=null){",1)[1].split("long nowPhysicsNanos",1)[0]
@@ -92,6 +92,9 @@ assert prefetch.index("if(!p.task.isDone())return null;")<prefetch.index("p.task
 view=(root/"Game/GameView.java").read_text()
 assert "drawTimer && gd.isSpeedrunTransitionPending()" in view
 assert "speedrun_loading_next" in view and "speedrun_loading_next" in menu
-assert "speedrunTransition=session;" in activity
-assert "speedrunTransition=null;" in activity.split("public synchronized void leaveSpeedrun()",1)[1].split("private boolean noteSpeedrunCrash",1)[0]
+assert "transitionIndex=session.pendingTrackIndex();" in activity
+assert "session!=null&&session.pendingTrackIndex()>=0" in activity
+assert transition.index("transitioning.pendingTrackIndex()!=transitionIndex")<transition.index("transitionLoader.commitSelection(next)")<transition.index("restart(true)")<transition.index("transitioning.markTrackReady(transitionIndex)")
+assert "stepOutcome!=SpeedrunSession.StepOutcome.CROSSING && m_byteJ" in activity
+assert "speedrunTransition" not in activity
 print("Track load and prepared identity contracts PASS")
