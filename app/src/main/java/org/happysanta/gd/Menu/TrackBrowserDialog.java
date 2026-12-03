@@ -3,6 +3,8 @@ package org.happysanta.gd.Menu;
 import android.app.AlertDialog;
 import android.app.ProgressDialog;
 import org.happysanta.gd.Levels.MrgValidator;
+import org.happysanta.gd.Levels.TrackIndexCache;
+import java.io.File;
 import org.happysanta.gd.Storage.Level;
 import java.io.InputStream;
 import java.util.LinkedHashMap;
@@ -75,19 +77,20 @@ final class TrackBrowserDialog {
         final String[][] activeNames=new String[names.length][];
         for(int g=0;g<names.length;g++)activeNames[g]=names[g]==null?null:names[g].clone();
         new Thread(()->{
+            TrackIndexCache cache=new TrackIndexCache(new File(activity.getCacheDir(),"track-index-v1"));
             List<TrackCatalog.Entry> indexed=new ArrayList<>();
             LinkedHashMap<Long,String> packs=new LinkedHashMap<>();
             int skipped=0;boolean truncated=false;
             try{
                 Level current=activity.levelsManager.getCurrentLevel();
                 String activeLabel=current.getName();
-                MrgValidator.Inspection currentInfo=inspect(activity,packId);
+                MrgValidator.Inspection currentInfo=inspect(activity,packId,cache);
                 packs.put(packId,activeLabel);
                 append(indexed,packId,activeLabel,activeNames,difficulties,unlockedGroup,unlockedTracks,currentInfo,true);
                 for(Level level:activity.levelsManager.getAllInstalledLevels()){
                     if(cancelled.get())return;
                     if(level.getId()==packId)continue;
-                    MrgValidator.Inspection info=inspect(activity,level.getId());
+                    MrgValidator.Inspection info=inspect(activity,level.getId(),cache);
                     if(info==null){skipped++;continue;}
                     int total=0;for(int g=0;g<4;g++)total+=info.header.getCount(g);
                     if(indexed.size()+total>100000){truncated=true;break;}
@@ -108,9 +111,9 @@ final class TrackBrowserDialog {
             });
         },"InstalledTrackIndex").start();
     }
-    private static MrgValidator.Inspection inspect(GDActivity activity,long id){
+    private static MrgValidator.Inspection inspect(GDActivity activity,long id,TrackIndexCache cache){
         try(InputStream input=activity.levelsManager.openPackBytes(id)){
-            return MrgValidator.inspect(MrgValidator.readBounded(input));
+            return cache.inspect(MrgValidator.readBounded(input));
         }catch(Exception e){return null;}
     }
     private static void append(List<TrackCatalog.Entry> entries,long packId,String packName,String[][] names,
