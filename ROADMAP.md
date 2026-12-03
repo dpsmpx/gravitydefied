@@ -20,7 +20,8 @@ This roadmap concerns the independent dpsmpx Android fork. Preserve the classic 
 - [x] Training mode v1: one replaceable in-memory physics checkpoint, manual/automatic retry, full restart, dedicated result screen and visible training status; unlocked tracks/leagues only, no standard records, unlocks, ghosts or competitive statistics.
 - [ ] Training device regression: verify checkpoint round-trip on jumps, slopes, wheelies, crashes, pause/resume and track/league changes; consider multiple checkpoints and training-only statistics.
 - [x] Speedrun v1: sequential runs across all tracks of the selected difficulty group, cumulative monotonic time including crashes/retries, pause exclusion, splits, abort and separate local best times keyed by pack content/group/league/rules.
-- [ ] Speedrun v2: whole-pack and no-crash categories, split comparisons, explicit restart and device regression.
+- [x] Speedrun v2a: four isolated group/whole-pack and normal/no-crash categories; whole pack requires every nonempty group unlocked, ordered cross-group route, first crash ends no-crash session, same-category explicit restart, best cumulative splits persisted with total and compared against pre-run reference. Existing ordinary group best totals remain compatible; old totals without splits cannot provide split comparison. Result text limited to first 200 splits for very large packs.
+- [ ] Speedrun v2b: device regression across group transitions, no-crash result/restart/abort, pause/back and legacy records; optional pageable split viewer for large packs.
 - [x] Achievements v1: eight local counter-based achievements and progress display; normal runs only, derived from persisted statistics.
 - [ ] Achievements v2: explicit no-crash streaks, notifications, more goals and device verification.
 

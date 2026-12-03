@@ -525,4 +525,14 @@
     <string name="stats_checkpoint_restores">Восстановлений контрольных точек</string>
     <string name="stats_speedrun_sessions">Сессии спидранов</string>
     <string name="stats_speedrun_tracks">Трасс пройдено в спидранах</string>
+    <string name="speedrun_group">Группа сложности</string>
+    <string name="speedrun_group_no_crash">Группа сложности — без падений</string>
+    <string name="speedrun_pack">Весь пакет</string>
+    <string name="speedrun_pack_no_crash">Весь пакет — без падений</string>
+    <string name="speedrun_category_notice">Для всего пакета необходимо разблокировать все непустые группы сложности. Заезд без падений завершается при первом падении. У каждой категории отдельные рекорды.</string>
+    <string name="speedrun_restart">Перезапустить сессию</string>
+    <string name="speedrun_restart_confirm">Начать новую сессию в этой категории? Незавершённый прогресс текущей сессии будет сброшен.</string>
+    <string name="speedrun_crash_failed">Заезд без падений завершён при первом падении.</string>
+    <string name="speedrun_split_delta">Разница с предыдущим лучшим временем</string>
+    <string name="speedrun_splits_limited">Показаны первые %1$d из %2$d сплитов.</string>
 </resources>

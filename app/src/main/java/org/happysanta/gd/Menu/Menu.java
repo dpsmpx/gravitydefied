@@ -74,7 +74,7 @@ public class Menu
 	private TextMenuElement editorTestTime;
 	private ActionMenuElement trainingStart, trainingSave, trainingRetry, trainingRestart, trainingResultRetry, trainingResultRestart;
 	private TextMenuElement trainingResultTime;
-	private MenuScreen speedrunPauseMenu, speedrunResultMenu;
+	private MenuScreen speedrunPauseMenu, speedrunResultMenu,speedrunChooseMenu;
 	private ActionMenuElement speedrunStart, speedrunContinue, speedrunAbort;
 	private TextMenuElement speedrunPauseInfo, speedrunResultInfo;
 	private MenuScreen playMenu;
@@ -376,6 +376,7 @@ public class Menu
 				editorTestResult = new MenuScreen(getString(R.string.editor_test), mainMenu);
 				arcadePause=new MenuScreen(getString(R.string.arcade_mode),playMenu);
 				arcadeResult=new MenuScreen(getString(R.string.arcade_mode),playMenu);
+				speedrunChooseMenu=new MenuScreen(getString(R.string.speedrun_mode),playMenu);
 				speedrunPauseMenu = new MenuScreen(getString(R.string.speedrun_mode), playMenu);
 				speedrunResultMenu = new MenuScreen(getString(R.string.speedrun_result), playMenu);
 				nameScreen = new NameInputMenuScreen(getString(R.string.enter_name), finishedMenu, nameChars);
@@ -418,6 +419,12 @@ public class Menu
 				playMenu.addItem(trainingStart);
 				speedrunStart = new ActionMenuElement(getString(R.string.speedrun_mode) + ">", this);
 				playMenu.addItem(speedrunStart);
+				speedrunChooseMenu.addItem(new EditorActionMenuElement(getString(R.string.speedrun_group),()->requestSpeedrun(false,false)));
+				speedrunChooseMenu.addItem(new EditorActionMenuElement(getString(R.string.speedrun_group_no_crash),()->requestSpeedrun(false,true)));
+				speedrunChooseMenu.addItem(new EditorActionMenuElement(getString(R.string.speedrun_pack),()->requestSpeedrun(true,false)));
+				speedrunChooseMenu.addItem(new EditorActionMenuElement(getString(R.string.speedrun_pack_no_crash),()->requestSpeedrun(true,true)));
+				speedrunChooseMenu.addItem(new TextMenuElement(getString(R.string.speedrun_category_notice)));
+				speedrunChooseMenu.addItem(createAction(ActionMenuElement.BACK));
 				arcadeStart=new ActionMenuElement(getString(R.string.arcade_mode)+">",this);
 				playMenu.addItem(arcadeStart);
 				arcadeRandomStart=new ActionMenuElement(getString(R.string.arcade_random)+">",this);
@@ -571,8 +578,10 @@ public class Menu
 				speedrunAbort = new ActionMenuElement(getString(R.string.speedrun_abort), this);
 				speedrunPauseMenu.addItem(speedrunPauseInfo);
 				speedrunPauseMenu.addItem(speedrunContinue);
+				speedrunPauseMenu.addItem(new EditorActionMenuElement(getString(R.string.speedrun_restart),this::requestSpeedrunRestart));
 				speedrunPauseMenu.addItem(speedrunAbort);
 				speedrunResultMenu.addItem(speedrunResultInfo);
+				speedrunResultMenu.addItem(new EditorActionMenuElement(getString(R.string.speedrun_restart),this::requestSpeedrunRestart));
 				speedrunResultMenu.addItem(createAction(ActionMenuElement.PLAY_MENU));
 				nameAction = new ActionMenuElement(getString(R.string.name) + " - " + new String(nameChars), 0, this);
 				okCommand = new Command(getString(R.string.ok), 4, 1);
@@ -1498,29 +1507,7 @@ public class Menu
 			return;
 		}
 		if(item==arcadeStart||item==arcadeRandomStart){chooseArcade(item==arcadeRandomStart);return;}
-		if (item == speedrunStart) {
-			int group = levelSelector.getSelectedOption(), league = leagueSelector.getSelectedOption();
-			Loader loader = getLevelLoader();
-			if (group > levelSelector.getUnlockedCount() || league > leagueSelector.getUnlockedCount()
-					|| group < 0 || group >= loader.names.length || loader.names[group] == null
-					|| loader.names[group].length == 0) {
-				showAlert(getString(R.string.app_name), getString(R.string.complete_to_unlock), null);
-				return;
-			}
-			try {
-				String key = SpeedrunRecords.key(loader, group, league);
-				loader._doIII(group, 0);
-				gd.startSpeedrun(new SpeedrunSession(group, league, loader.names[group].length, key));
-				gd.physEngine._avV();
-				gd.physEngine.setLeague(league);
-				m_SZ = true;
-				gd.menuToGame();
-			} catch (Exception e) {
-				gd.leaveSpeedrun();
-				showAlert(getString(R.string.oops), getString(R.string.e_level_damaged), null);
-			}
-			return;
-		}
+		if(item==speedrunStart){setCurrentMenu(speedrunChooseMenu,false);return;}
 		if (item == trainingSave || item == trainingRetry || item == trainingResultRetry) {
 			if (!gd.isTrainingMode()) return;
 			boolean retry = item != trainingSave;
@@ -1879,23 +1866,91 @@ public class Menu
 		}
 	}*/
 
+	private void requestSpeedrun(boolean whole,boolean noCrash){
+		final int group=levelSelector.getSelectedOption(),league=leagueSelector.getSelectedOption();
+		final int unlocked=levelSelector.getUnlockedCount();
+		if(league>leagueSelector.getUnlockedCount()||!whole&&group>unlocked){
+			showAlert(getString(R.string.app_name),getString(R.string.complete_to_unlock),null);return;
+		}
+		editorRequest=()->{
+			if(currentMenu!=speedrunChooseMenu)return;
+			Loader loader=getLevelLoader();
+			int[] counts=new int[loader.names.length];
+			for(int g=0;g<counts.length;g++)counts[g]=loader.names[g]==null?0:loader.names[g].length;
+			SpeedrunSession.Route route;
+			try{route=SpeedrunSession.Route.create(counts,group,whole,unlocked);}
+			catch(IllegalArgumentException e){showAlert(getString(R.string.speedrun_mode),getString(R.string.complete_to_unlock),null);return;}
+			startSpeedrunRoute(route,league,noCrash,null);
+		};
+	}
+	private void requestSpeedrunRestart(){
+		GDActivity gd=getGDActivity();
+		final SpeedrunSession previous=gd.getSpeedrun();
+		if(previous==null)return;
+		gd.runOnUiThread(()->{
+			if(gd.isFinishing()||gd.isDestroyed())return;
+			new AlertDialog.Builder(gd).setMessage(R.string.speedrun_restart_confirm)
+				.setNegativeButton(android.R.string.cancel,null)
+				.setPositiveButton(android.R.string.ok,(d,w)->{
+					editorRequest=()->{
+						if(gd.getSpeedrun()!=previous||currentMenu!=speedrunPauseMenu&&currentMenu!=speedrunResultMenu)return;
+						startSpeedrunRoute(previous.route,previous.league,previous.noCrash,previous.recordKey);
+					};
+				}).show();
+		});
+	}
+	private void startSpeedrunRoute(SpeedrunSession.Route route,int league,boolean noCrash,String expectedKey){
+		GDActivity gd=getGDActivity();
+		Loader loader=getLevelLoader();
+		try{
+			String key=SpeedrunRecords.categoryKey(loader,route,league,noCrash);
+			if(expectedKey!=null&&!expectedKey.equals(key))throw new java.io.IOException("Speedrun pack changed");
+			SpeedrunRecords.Best reference=new SpeedrunRecords(gd).reference(key,route.count());
+			loader._doIII(route.groupAt(0),route.trackAt(0));
+			gd.startSpeedrun(new SpeedrunSession(route,league,noCrash,key,reference.millis,reference.splits));
+			gd.physEngine._avV();gd.physEngine.setLeague(league);m_SZ=true;gd.menuToGame();
+		}catch(Exception e){
+			gd.leaveSpeedrun();setCurrentMenu(playMenu,false);
+			showAlert(getString(R.string.oops),getString(R.string.e_level_damaged),null);
+		}
+	}
+	private int speedrunCategory(SpeedrunSession s){
+		return s.route.wholePack?(s.noCrash?R.string.speedrun_pack_no_crash:R.string.speedrun_pack):
+			(s.noCrash?R.string.speedrun_group_no_crash:R.string.speedrun_group);
+	}
 	private String speedrunSummary(SpeedrunSession session, boolean result) {
 		if (session == null) return "";
 		StringBuilder text = new StringBuilder();
 		if (result) text.append(getString(session.isFinished() ? R.string.speedrun_completed : R.string.speedrun_failed)).append("<br>");
+		text.append(getString(speedrunCategory(session))).append("<br>");
+		if(session.noCrash&&session.isAborted()&&session.crashes()>0)
+			text.append(getString(R.string.speedrun_crash_failed)).append("<br>");
 		text.append(getString(R.string.speedrun_notice)).append("<br>");
 		text.append(getString(R.string.speedrun_progress)).append(": ").append(session.completed()).append("/").append(session.trackCount).append("<br>");
 		text.append(getString(R.string.time)).append(": ").append(formatStatisticsTime(session.elapsed(GDActivity.speedrunNow()))).append("<br>");
 		text.append(getString(R.string.stats_crashes)).append(": ").append(session.crashes()).append("<br>");
-		long best = getGDActivity().getSpeedrunBest(session.recordKey);
+		long best = result?getGDActivity().getSpeedrunBest(session.recordKey):session.referenceBest;
 		text.append(getString(R.string.stats_best_time)).append(": ").append(best > 0 ? formatStatisticsTime(best) : "—");
-		if (result) {
-			long previous = 0;
-			long[] splits = session.splits();
-			for (int i = 0; i < splits.length; i++) {
-				text.append("<br>").append(i + 1).append(". ").append(formatStatisticsTime(splits[i] - previous));
-				previous = splits[i];
+		long[] reference=session.referenceSplits();
+		long[] splits=session.splits();
+		if(reference!=null&&splits.length>0){
+			long delta=splits[splits.length-1]-reference[splits.length-1];
+			text.append("<br>").append(getString(R.string.speedrun_split_delta)).append(": ")
+				.append(delta>0?"+":delta<0?"-":"").append(formatStatisticsTime(Math.abs(delta)));
+		}
+		if(result){
+			long previous=0;
+			// Limit menu rendering for very large packs; totals include the complete route.
+			int shown=Math.min(splits.length,200);
+			for(int i=0;i<shown;i++){
+				text.append("<br>").append(i+1).append(". ").append(formatStatisticsTime(splits[i]-previous));
+				if(reference!=null){
+					long delta=splits[i]-reference[i];
+					text.append(" (").append(delta>0?"+":delta<0?"-":"").append(formatStatisticsTime(Math.abs(delta))).append(")");
+				}
+				previous=splits[i];
 			}
+			if(shown<splits.length)text.append("<br>").append(getString(R.string.speedrun_splits_limited,shown,splits.length));
 		}
 		return text.toString();
 	}
