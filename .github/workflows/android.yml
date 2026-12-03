@@ -159,6 +159,7 @@ jobs:
           javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Game/RaceClock.java tests/RaceClockTest.java
           java -cp /tmp/gd-tests RaceClockTest
           python3 tests/race_clock_integration_test.py
+          python3 tests/track_load_test.py
 
       - name: Test ordered bounded replay I/O
         run: |

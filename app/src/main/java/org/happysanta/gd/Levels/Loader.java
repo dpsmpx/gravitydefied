@@ -126,36 +126,20 @@ public class Loader {
 		}
 	}
 
-	public int _doIII(int j, int k) throws InvalidTrackException {
-		m_nullI = j;
-		m_fI = k;
-		if (m_fI >= names[m_nullI].length)
-			m_fI = 0;
-		_hIIV(m_nullI + 1, m_fI + 1);
-		return m_fI;
-	}
-
-	private void _hIIV(int j, int k) throws InvalidTrackException {
-		try {
-			InputStream is = getLevelsInputStream("levels.mrg");
-			DataInputStream dis = new DataInputStream(is);
-			for (int i1 = pointers[j - 1][k - 1]; i1 > 0;) {
-				int skipped = dis.skipBytes(i1);
-				if (skipped <= 0) { dis.close(); throw new IOException("Invalid track offset"); }
-				i1 -= skipped;
-			}
-			if (levels == null)
-				levels = new Level();
-			levels.readTrackData(dis);
-			dis.close();
-			if (j - 1 == IMPOSSIBLE_GROUP && k - 1 == IMPOSSIBLE_TRACK
-					&& "Impossible".equals(getLevelName(IMPOSSIBLE_GROUP, IMPOSSIBLE_TRACK))) {
-				addImpossibleBoundaryPlatforms(levels);
-			}
-			load(levels);
-		} catch (IOException _ex) {
-			throw new InvalidTrackException(_ex);
-		}
+	public synchronized int _doIII(int group,int track) throws InvalidTrackException {
+		if(group<0||group>=names.length||names[group]==null||names[group].length==0||track<0)
+			throw new InvalidTrackException(new IOException("Invalid track selection"));
+		if(track>=names[group].length)track=0; // Preserve classic wrap.
+		try{
+			Level candidate=readTrackAt(group,track);
+			if(candidate==null)throw new IOException("Missing track");
+			if(group==IMPOSSIBLE_GROUP&&track==IMPOSSIBLE_TRACK&&
+				"Impossible".equals(getLevelName(group,track)))addImpossibleBoundaryPlatforms(candidate);
+			load(candidate);
+			m_nullI=group;
+			m_fI=track;
+			return track;
+		}catch(IOException e){throw new InvalidTrackException(e);}
 	}
 
 	private void addImpossibleBoundaryPlatforms(Level impossible) throws IOException {
@@ -291,8 +275,7 @@ public class Loader {
 				|| track < 0 || track >= pointers[group].length)
 			return null;
 
-		InputStream is = getLevelsInputStream("levels.mrg");
-		DataInputStream dis = new DataInputStream(is);
+		try(DataInputStream dis=new DataInputStream(getLevelsInputStream("levels.mrg"))){
 		int remaining = pointers[group][track];
 		while (remaining > 0) {
 			int skipped = dis.skipBytes(remaining);
@@ -303,8 +286,8 @@ public class Loader {
 
 		Level result = new Level();
 		result.readTrackData(dis);
-		dis.close();
 		return result;
+		}
 	}
 
 	private void addFallbackStartPlatform(Level level) {
@@ -366,60 +349,35 @@ public class Loader {
 		return levels._doII(j >> 1);
 	}
 
-	public void load(Level l1) throws InvalidTrackException {
+	public synchronized void load(Level l1) throws InvalidTrackException {
 		try {
-			m_longI = 0x80000000;
-			levels = l1;
-			m_distanceI = 0;
-			int j = levels.pointsCount;
-			if (m_saaI == null || m_daI < j) {
-				m_saaI = (int[][]) null;
-				// System.gc();
-				m_daI = j >= 100 ? j : 100;
-				m_saaI = new int[m_daI][2];
+			if(l1==null||l1.points==null||l1.pointsCount<2||l1.pointsCount>l1.points.length)
+				throw new IOException("Invalid track geometry");
+			int j=l1.pointsCount;
+			int[][] normals=new int[Math.max(100,j)][2];
+			int maxX=Integer.MIN_VALUE,startMarker=-1,finishMarker=-1;
+			for(int k=0;k<j;k++){
+				int[] point=l1.points[k],next=l1.points[(k+1)%j];
+				if(point==null||next==null||point.length<2||next.length<2||
+					(k+1<j&&next[0]<=point[0]))throw new IOException("Invalid terrain points");
+				int dx=next[0]-point[0],dy=next[1]-point[1];
+				if(k!=0&&k!=j-1)maxX=Math.max(maxX,point[0]);
+				int nx=-dy,ny=dx,norm=Physics._doIII(nx,ny);
+				if(norm==0)throw new IOException("Zero terrain normal");
+				normals[k][0]=(int)(((long)nx<<32)/(long)norm>>16);
+				normals[k][1]=(int)(((long)ny<<32)/(long)norm>>16);
+				if(startMarker<0&&point[0]>=l1.startX)startMarker=point[0]==l1.startX?k:k+1;
+				if(finishMarker<0&&point[0]>=l1.finishX)finishMarker=k;
 			}
-			m_eaI = 0;
-			m_faI = 0;
-			m_aI = l1.points[m_eaI][0];
-			m_kI = l1.points[m_faI][0];
-			boolean startMarkerSet = false;
-			boolean finishMarkerSet = false;
-			for (int k = 0; k < j; k++) {
-				int i1 = l1.points[(k + 1) % j][0] - l1.points[k][0];
-				int j1 = l1.points[(k + 1) % j][1] - l1.points[k][1];
-				if (k != 0 && k != j - 1)
-					m_longI = m_longI >= l1.points[k][0] ? m_longI : l1.points[k][0];
-				int k1 = -j1;
-				int i2 = i1;
-				int j2 = Physics._doIII(k1, i2);
-				m_saaI[k][0] = (int) (((long) k1 << 32) / (long) j2 >> 16);
-				m_saaI[k][1] = (int) (((long) i2 << 32) / (long) j2 >> 16);
-				if (!startMarkerSet) {
-					if (l1.points[k][0] == levels.startX) {
-						levels.m_gotoI = k;
-						startMarkerSet = true;
-					} else if (l1.points[k][0] > levels.startX) {
-						levels.m_gotoI = k + 1;
-						startMarkerSet = true;
-					}
-				}
-				if (!finishMarkerSet && l1.points[k][0] >= levels.finishX) {
-					levels.m_forI = k;
-					finishMarkerSet = true;
-				}
-			}
-			if (!startMarkerSet)
-				levels.m_gotoI = j > 1 ? 1 : 0;
-			if (!finishMarkerSet)
-				levels.m_forI = j > 1 ? j - 1 : 0;
-
-			m_eaI = 0;
-			m_faI = 0;
-			m_aI = 0;
-			m_kI = 0;
-		} catch (ArithmeticException e) {
-			throw new InvalidTrackException(e);
-		}
+			if(startMarker<0)startMarker=1;
+			if(finishMarker<0)finishMarker=j-1;
+			if(startMarker>=j||finishMarker>=j)throw new IOException("Invalid track markers");
+			// No I/O or fallible geometry calculations after this point.
+			l1.m_gotoI=startMarker;l1.m_forI=finishMarker;
+			m_saaI=normals;m_daI=normals.length;m_longI=maxX;m_distanceI=0;
+			m_eaI=m_faI=m_aI=m_kI=0;
+			levels=l1;
+		}catch(IOException|ArithmeticException e){throw new InvalidTrackException(e);}
 	}
 
 	public void _ifIIV(int j, int k) {

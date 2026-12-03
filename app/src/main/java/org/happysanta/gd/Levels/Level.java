@@ -159,8 +159,7 @@ public class Level {
 		}
 	}
 
-	public synchronized void readTrackData(DataInputStream in) {
-		try {
+	public synchronized void readTrackData(DataInputStream in) throws java.io.IOException {
 			clear();
 			if (in.readByte() == 50) {
 				byte bytes[] = new byte[20];
@@ -173,6 +172,7 @@ public class Level {
 			finishX = in.readInt();
 			finishY = in.readInt();
 			short pointsCount = in.readShort();
+			if(pointsCount<2)throw new java.io.IOException("Invalid track point count");
 			int firstPointX = in.readInt();
 			int firstPointY = in.readInt();
 			int k1 = firstPointX;
@@ -197,14 +197,12 @@ public class Level {
 				unpackInt(k1, l1);
 			}
 
-			if(valid)sourceGeometry=MrgValidator.loadedGeometryHash(startX,startY,finishX,finishY,points,this.pointsCount);
+			if(!valid||this.pointsCount<2)throw new java.io.IOException("Invalid track coordinates");
+			sourceGeometry=MrgValidator.loadedGeometryHash(startX,startY,finishX,finishY,points,this.pointsCount);
 
 			/*logDebug("Points: ");
 			for (int[] point: points) {
 				logDebug("(" + ((point[0] >> 16) << 3) + ", " + ((point[1] >> 16) << 3) + ")");
 			}*/
-		} catch (Exception ex) {
-			ex.printStackTrace();
-		}
 	}
 }
