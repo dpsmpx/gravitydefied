@@ -1141,7 +1141,7 @@ public class GDActivity extends Activity implements Runnable {
 		pausedTimeStarted = 0;
 		m_byteJ = 0;
 		if (flag)
-			gameView.showInfoMessage(editorTest ? getString(R.string.editor_test) : levelLoader.getLevelName(levelLoader.m_nullI, levelLoader.m_fI), 3000);
+			gameView.showInfoMessage(editorTest ? getString(R.string.editor_test) : isArcadeMode() ? levelLoader.levels.levelName : levelLoader.getLevelName(levelLoader.m_nullI, levelLoader.m_fI), 3000);
 		// logDebug("[GDActivity] restart(): 2");
 		gameView._casevV();
 		// logDebug("[GDActivity] restart(): 3");

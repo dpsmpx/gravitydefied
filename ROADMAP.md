@@ -44,7 +44,8 @@ This roadmap concerns the independent dpsmpx Android fork. Preserve the classic 
 - [ ] Editor device regression: gestures, all transforms, MRG round trip, test finish/crash/pause/return, verify no record/statistics/recent/ghost/progression mutation; pack-wide duplicate index performance optional refinement.
 - [x] Arcade v1: session-only 0.5/1/1.5/2x speed with unchanged integrator step, optional crash recovery by consuming recent valid checkpoints, dedicated pause/result/HUD, no normal records, stats, ghosts, unlocks or recents. Recovery is not literal collision immunity.
 - [ ] Arcade device regression and optional true invulnerability physics design; verify speed, crash recovery, pause/restart and progression isolation.
-- [ ] Random-track generation for arcade mode and optional difficulty controls (editor seeded generation implemented).
+- [x] Random arcade tracks v1: session-only seeded rolling terrain using editor generator, selected unlocked league and arcade rules, visible seed, same-track restart and game-thread restoration of original geometry/league on exit; generator regression over 257 seeds.
+- [ ] Random arcade device regression: start/finish/crash/restart/exit and original pack restoration; optional explicit seed entry and difficulty controls.
 
 ## Phase 4 — Optional community features
 - [ ] Reliable offline MRG import/export and local pack management first.

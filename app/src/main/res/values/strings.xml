@@ -453,4 +453,6 @@
         <item>1.5× · recovery</item>
         <item>2× · recovery</item>
     </string-array>
+    <string name="arcade_random">Random arcade track</string>
+    <string name="arcade_seed">Seed: %1$d</string>
 </resources>
