@@ -8,7 +8,7 @@ assert loop.index("menuLoop.version()")<loop.index("if(!gd.isMenuShown()")<loop.
 assert "pending.run();" in loop and "continue;" in loop
 assert "nextTick=now+50_000_000L;" in loop
 assert "menuLoop.clear();" in loop
-assert "editorRequest" not in menu and menu.count("menuLoop.submit(")==11
+assert "editorRequest" not in menu and menu.count("menuLoop.submit(")==12
 assert "menuLoop.close();" in menu
 for marker in ("wasPaused = true;","wasDestroyed = true;","menuShown = true;","menuShown = false;"):
     assert "menu.wakeLoop();" in activity.split(marker)[-1][:300] or marker=="menuShown = false;"
@@ -26,4 +26,17 @@ assert "if(stats==null)" in stats and "e_level_damaged" in stats
 read=activity.split("public PlayerStatistics.Snapshot getTrackStatistics(",1)[1].split("public PlayerStatistics.Snapshot getLegacyTrackStatistics(",1)[0]
 assert "loader.readReplayTrack(group,track)" in read and "geometryKey(packId,group," in read
 assert "menu." not in read and "levelsManager." not in read
-print("Menu loop and asynchronous track statistics integration contracts PASS")
+scores=menu.split("private boolean currentHighScores(",1)[1].split("public synchronized void destroy()",1)[0]
+assert scores.index("menuLoop.submit(")<scores.index("getHighScoresForPack(packId,group,track)")<scores.index("gd.runOnUiThread(")<scores.index("browsingScores=result")
+assert scores.count("currentHighScores(")==2
+for guard in ("currentMenu==highScoreMenu","trackStatsGeneration.get()==generation","getLevelLoader()==loader","getCurrentId()==packId","getSelectionRevision()==revision","getSelectedLevel()==group","getSelectedTrack()==track"):
+    assert guard in scores
+render=scores.split("private void renderHighScoreMenu(",1)[1]
+assert "browsingScores.getScores(league)" in render
+assert "getHighScores" not in render and "menuLoop.submit(" not in render
+assert "browsingScoreFailed?R.string.error:R.string.please_wait" in render
+assert "renderHighScoreMenu(selectedLeague)" in scores
+assert "else if(newMenu==highScoreMenu)requestHighScores(statsGeneration)" in menu
+assert "if(newMenu!=highScoreMenu){browsingScores=null;" in menu
+assert "currentScores" not in scores
+print("Menu loop, asynchronous track statistics and high score browsing contracts PASS")

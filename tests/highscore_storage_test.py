@@ -65,4 +65,8 @@ legacy_id=read_row(legacy)[0]
 store(legacy,2,123,"OLD")
 assert count()==2 and read_row(legacy)[0]==legacy_id and read_row(legacy)[16:18]==(123,"OLD")
 assert read_row(key)==row
+manager=(root/"LevelsManager.java").read_text()
+captured=manager.split("public HighScores getHighScoresForPack(",1)[1].split("public HighScores recordHighScore(",1)[0]
+assert "dataSource.getHighScores(packId,level,track)" in captured
+assert "currentLevel" not in captured
 print("High score storage contract PASS")

@@ -711,9 +711,12 @@ public class LevelsManager {
 	}
 
 	public HighScores getHighScores(int level, int track) {
-		HighScores scores = dataSource.getHighScores(currentLevel.getId(), level, track);
-		// logDebug("LevelsManager.getHighScores: " + scores);
-		return scores;
+		return getHighScoresForPack(currentLevel.getId(),level,track);
+	}
+
+	/** Read a captured pack, not whichever pack happens to be active when the worker runs. */
+	public HighScores getHighScoresForPack(long packId,int level,int track){
+		return dataSource.getHighScores(packId,level,track);
 	}
 
 	public HighScores recordHighScore(HighScores displayed,int league,String name,long time) {

@@ -101,6 +101,10 @@ public class Menu
 	private OptionsMenuElement leagueSelector;
 	private MenuScreen leagueSelectorCurrentMenu;
 	private MenuScreen highScoreMenu;
+	// Browsing snapshot only; never reused by the finish/write path.
+	private HighScores browsingScores;
+	private String browsingScoreName;
+	private boolean browsingScoreFailed;
 	private SimpleMenuElementNew highscoreItem;
 	private ActionMenuElement startItem, trackBrowserAction, ghostModeAction, replayLibraryAction, touchLayoutAction;
 	private OptionsMenuElement perspectiveOptionItem;
@@ -1381,7 +1385,10 @@ public class Menu
 			trackStatisticsMenu.addItem(createAction(ActionMenuElement.BACK));
 		} else if (newMenu == highScoreMenu) {
 			selectedLeague = leagueSelector.getSelectedOption();
-			showHighScoreMenu(selectedLeague);
+			browsingScores=null;
+			browsingScoreFailed=false;
+			browsingScoreName=getLevelLoader().getLevelName(getSelectedLevel(),getSelectedTrack());
+			renderHighScoreMenu(selectedLeague);
 		} else if (newMenu == finishedMenu) {
 			// logDebug("it's finished!!!");
 			nameChars = nameScreen.getChars();
@@ -1406,12 +1413,14 @@ public class Menu
 
 		trackStartGeneration.incrementAndGet();
 		final long statsGeneration=trackStatsGeneration.incrementAndGet();
+		if(newMenu!=highScoreMenu){browsingScores=null;browsingScoreName=null;browsingScoreFailed=false;}
 		currentMenu = newMenu;
 		wakeLoop();
 		if (currentMenu != null) {
 			gd.setMenu(currentMenu.getLayout());
 			currentMenu.onShow();
 			if(newMenu==trackStatisticsMenu)requestTrackStatistics(statsGeneration);
+			else if(newMenu==highScoreMenu)requestHighScores(statsGeneration);
 
 			// getGDActivity().setMenu(currentMenu.getTable());
 			// if (!isOnOffToggle) currentMenu.scrollUp();
@@ -1423,18 +1432,50 @@ public class Menu
 		// */
 	}
 
+	private boolean currentHighScores(GDActivity gd,Loader loader,long packId,long revision,long generation,int group,int track){
+		return gd.alive&&!gd.isFinishing()&&!gd.isDestroyed()&&gd.isMenuShown()&&
+			currentMenu==highScoreMenu&&trackStatsGeneration.get()==generation&&
+			getLevelLoader()==loader&&getLevelsManager().getCurrentId()==packId&&
+			loader.getSelectionRevision()==revision&&getSelectedLevel()==group&&getSelectedTrack()==track;
+	}
+	private void requestHighScores(long generation){
+		final GDActivity gd=getGDActivity();
+		final Loader loader=getLevelLoader();
+		final long packId=getLevelsManager().getCurrentId(),revision=loader.getSelectionRevision();
+		final int group=getSelectedLevel(),track=getSelectedTrack();
+		menuLoop.submit(()->{
+			if(!currentHighScores(gd,loader,packId,revision,generation,group,track))return;
+			HighScores loaded;
+			try{loaded=getLevelsManager().getHighScoresForPack(packId,group,track);}
+			catch(RuntimeException e){logDebug("High score read failed: "+e);loaded=null;}
+			final HighScores result=loaded;
+			gd.runOnUiThread(()->{
+				if(!currentHighScores(gd,loader,packId,revision,generation,group,track))return;
+				browsingScores=result;
+				browsingScoreFailed=result==null;
+				renderHighScoreMenu(selectedLeague);
+			});
+		});
+	}
 	public void showHighScoreMenu(int league) {
-		HighScores highScores = getLevelsManager().getHighScores(levelSelector.getSelectedOption(), trackSelector.getSelectedOption());
-
+		if(currentMenu==highScoreMenu)renderHighScoreMenu(league);
+	}
+	private void renderHighScoreMenu(int league){
 		highScoreMenu.clear();
-		highScoreMenu.setTitle(getString(R.string.highscores) + ": " + getLevelLoader().getLevelName(levelSelector.getSelectedOption(), trackSelector.getSelectedOption()));
+		highScoreMenu.setTitle(getString(R.string.highscores) + ": " + browsingScoreName);
 
 		HighScoreTextMenuElement subtitle = new HighScoreTextMenuElement(Html.fromHtml(getString(R.string.league) + ": " + leagueSelector.getOptions()[league]));
 		subtitle.setIsSubtitle(true);
 
 		highScoreMenu.addItem(subtitle);
 
-		String[] scores = highScores.getScores(league);
+		if(browsingScores==null){
+			highScoreMenu.addItem(new TextMenuElement(getString(browsingScoreFailed?R.string.error:R.string.please_wait)));
+			highScoreMenu.addItem(createAction(ActionMenuElement.BACK));
+			highScoreMenu.highlightElement();
+			return;
+		}
+		String[] scores = browsingScores.getScores(league);
 
 		for (int place = 0; place < scores.length; place++) {
 			if (scores[place] == null)
@@ -1466,6 +1507,7 @@ public class Menu
 		trackStartGeneration.incrementAndGet();
 		currentMenu = null;
 		trackStatsGeneration.incrementAndGet();
+		browsingScores=null;
 		menuLoop.close();
 	}
 
