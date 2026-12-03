@@ -33,6 +33,13 @@ public final class PerspectiveProjection {
         while(hi-lo>1){int mid=(lo+hi)>>>1;if(points[mid][0]<=x)lo=mid;else hi=mid;}
         return lo;
     }
+    /** Match the classic front-terrain scan, including the final segment at/beyond the right edge. */
+    public static int firstVisibleSegment(int[][] points,int count,int x){
+        if(points==null||count<2||count>points.length)return -1;
+        if(x<=points[0][0])return 0;
+        if(x>=points[count-1][0])return count-2;
+        return segment(points,count,x);
+    }
     private static long interpolate(long a,long b,long x,long left,long right){
         if(right<=left)return a;
         return a+Math.round((b-a)*((double)(x-left)/(right-left)));

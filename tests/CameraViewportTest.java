@@ -17,6 +17,16 @@ public class CameraViewportTest {
         eq(p.width, 360); near(p.scale, 1);
         p = CameraViewport.of(2, 0, 100);
         eq(p.width, 0); eq(p.height, 100); near(p.scale, 1);
+        CameraViewport.Cache cache=new CameraViewport.Cache();
+        CameraViewport a=cache.get(0,360,800);
+        if(a!=cache.get(99,360,800))throw new AssertionError("normalized cache miss");
+        if(a==cache.get(1,360,800))throw new AssertionError("mode not invalidated");
+        CameraViewport b=cache.get(1,360,800);
+        if(b!=cache.get(1,360,800)||b==cache.get(1,361,800))throw new AssertionError("width cache");
+        CameraViewport c=cache.get(1,361,800);
+        if(c==cache.get(1,361,801))throw new AssertionError("height cache");
+        eq(cache.get(2,-1,100).width,0);
+        if(cache.get(2,-1,100)!=cache.get(2,0,100))throw new AssertionError("dimension normalization");
         System.out.println("CameraViewportTest PASS");
     }
 }

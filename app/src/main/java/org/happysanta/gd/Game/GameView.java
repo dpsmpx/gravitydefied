@@ -41,6 +41,9 @@ public class GameView extends View {
 	int m_gI;
 	private Canvas canvas;
 	private CameraViewport worldViewport;
+	private final CameraViewport.Cache viewportCache=new CameraViewport.Cache();
+	// Canvas drawing is owned by the UI thread; reuse the sprite destination bounds.
+	private final RectF bitmapBounds=new RectF();
 	private int m_XI;
 	private int m_BI;
 	private Physics physEngine;
@@ -260,16 +263,9 @@ public class GameView extends View {
 	}
 
 	public void drawBitmap(Bitmap b, float x, float y, Canvas g) {
-		Paint paint = null;
-		if (!isSDK11OrHigher()) {
-			paint = new Paint();
-			paint.setFlags(Paint.DITHER_FLAG);
-			paint.setFilterBitmap(true);
-		}
-		g.drawBitmap(b.bitmap,
-				new Rect(0, 0, b.getWidth(), b.getHeight()),
-				new RectF(x, y, x + b.getWidthDp(), y + b.getHeightDp()),
-				paint);
+		// minSdk 21: the pre-11 paint branch is unreachable.
+		bitmapBounds.set(x,y,x+b.getWidthDp(),y+b.getHeightDp());
+		g.drawBitmap(b.bitmap,null,bitmapBounds,null);
 	}
 
 	public static void _dovV() {
@@ -474,7 +470,7 @@ public class GameView extends View {
 		Paint.Style previousStyle = paint.getStyle();
 		int previousColor = paint.getColor();
 		float previousStrokeWidth = paint.getStrokeWidth();
-		int saveCount = canvas.saveLayerAlpha(new RectF(0, 0, canvas.getWidth(), canvas.getHeight()), 82);
+		int saveCount = canvas.saveLayerAlpha(0, 0, canvas.getWidth(), canvas.getHeight(), 82);
 
 		physEngine.drawReplayGhost(this, frame);
 
@@ -533,13 +529,13 @@ public class GameView extends View {
 			int l = i1 - i1 % 45;
 			l -= 90;
 			//m_CGraphics.fillArc(j - byte0, k - byte0, 2 * byte0, 2 * byte0, l - 22, 45);
-			canvas.drawArc(new RectF(j - byte0, k - byte0, 2 * byte0 + j - byte0, 2 * byte0 + k - byte0), l - 22, 45, true, paint);
+			canvas.drawArc(j - byte0, k - byte0, 2 * byte0 + j - byte0, 2 * byte0 + k - byte0, l - 22, 45, true, paint);
 		}
 		//m_CGraphics.setColor(0, 0, 0);
 		paint.setColor(0xFF000000);
-		canvas.drawArc(new RectF(j - byte0, k - byte0, 2 * byte0 + j - byte0, 2 * byte0 + k - byte0), 0, 360, true, paint);
+		canvas.drawArc(j - byte0, k - byte0, 2 * byte0 + j - byte0, 2 * byte0 + k - byte0, 0, 360, true, paint);
 		byte0 = 2;
-		canvas.drawArc(new RectF(j - byte0, k - byte0, 2 * byte0 + j - byte0, 2 * byte0 + k - byte0), 0, 360, true, paint);
+		canvas.drawArc(j - byte0, k - byte0, 2 * byte0 + j - byte0, 2 * byte0 + k - byte0, 0, 360, true, paint);
 		paint.setStyle(Paint.Style.FILL);
 	}
 
@@ -559,22 +555,7 @@ public class GameView extends View {
 		float l1 = offsetX((int) ((long) l * (long) k1 >> 16) + (int) ((long) j * (long) (0x10000 - k1) >> 16) >> 16);
 		float i2 = offsetY((int) ((long) i1 * (long) k1 >> 16) + (int) ((long) k * (long) (0x10000 - k1) >> 16) >> 16);
 		int j2 = FPMath._ifIII(l - j, i1 - k);
-		int index = 0;
-		switch (j1) {
-			case 0: // '\0'
-				index = _aIIII(j2, 0, 0x3243f, 16, false);
-				break;
-
-			case 1: // '\001'
-				index = _aIIII(j2, 0, 0x3243f, 16, false);
-				break;
-
-			case 2: // '\002'
-				index = _aIIII(j2, 0, 0x3243f, 16, false);
-				break;
-		}
 		float fAngleDeg = (float) (j2 / (float) 0xFFFF / Math.PI * 180) - 180;
-		index = 0;
 
 		Bitmap bikerSprite = Bitmap.get(Bitmap.BIKER, j1);
 		if (bikerSprite != null) {
@@ -597,7 +578,7 @@ public class GameView extends View {
 		if ((i1 = -(int) (((long) (int) ((long) i1 * 0xb40000L >> 16) << 32) / 0x3243fL >> 16)) < 0)
 			i1 += 360;
 		paint.setStyle(Paint.Style.STROKE);
-		canvas.drawArc(new RectF(j1, k1, j1 + l1, k1 + l1), -((i1 >> 16) + 170), -90, false, paint);
+		canvas.drawArc(j1, k1, j1 + l1, k1 + l1, -((i1 >> 16) + 170), -90, false, paint);
 		paint.setStyle(Paint.Style.FILL);
 	}
 
@@ -608,7 +589,7 @@ public class GameView extends View {
 		float k1 = offsetY(k + i1);
 
 		paint.setStyle(Paint.Style.STROKE);
-		canvas.drawArc(new RectF(j1, k1, j1 + l, k1 + l), 0, 360, true, paint);
+		canvas.drawArc(j1, k1, j1 + l, k1 + l, 0, 360, true, paint);
 		paint.setStyle(Paint.Style.FILL);
 	}
 
@@ -800,7 +781,7 @@ public class GameView extends View {
 			GhostSet frameGhosts=ghosts;
 			long ghostElapsed=gd.getRaceElapsedMillis();
 			// Scale the world (terrain, bike and ghost) only. HUD and menu remain at native view scale.
-			CameraViewport viewport = CameraViewport.of(Settings.getCameraViewport(), m_abI, m_dI);
+			CameraViewport viewport = viewportCache.get(Settings.getCameraViewport(), m_abI, m_dI);
 			int worldSave = canvas.save();
 			worldViewport = viewport;
 			try {

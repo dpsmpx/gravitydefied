@@ -25,6 +25,23 @@ public class PerspectiveProjectionTest{
         yes(lines.isEmpty());
         PerspectiveProjection.shadow(p,4,0,30*u,12*u,18*u,0,0,draw);
         yes(lines.size()==1&&lines.get(0)[0]==12&&lines.get(0)[2]==18);
+        // Compare the binary entry point with the original linear front scan.
+        Random random=new Random(42);
+        for(int n:new int[]{2,3,20,2000,16384}){
+            int[][] points=new int[n][2];
+            int x=-1000000;
+            for(int i=0;i<n;i++){points[i][0]=x;x+=1+random.nextInt(8192);}
+            for(int i=0;i<1000;i++){
+                int edge=i==0?Integer.MIN_VALUE:i==1?Integer.MAX_VALUE:
+                    i<20?points[random.nextInt(n)][0]:-1100000+random.nextInt(x+1200000);
+                int old=0;
+                while(old<n-1&&points[old][0]<=edge)old++;
+                if(old>0)old--;
+                yes(PerspectiveProjection.firstVisibleSegment(points,n,edge)==old);
+            }
+        }
+        yes(PerspectiveProjection.firstVisibleSegment(null,0,0)==-1);
+        yes(PerspectiveProjection.firstVisibleSegment(new int[1][2],1,0)==-1);
         SlowFrameProbe probe=new SlowFrameProbe(30,100);
         yes(!probe.shouldReport(1,29));yes(probe.shouldReport(2,30));
         yes(!probe.shouldReport(50,100));yes(probe.shouldReport(102,100));

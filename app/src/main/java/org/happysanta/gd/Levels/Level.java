@@ -100,8 +100,7 @@ public class Level {
 
 	public synchronized void _aiIV(GameView view,int eyeX,int eyeY){
 		if(points==null||pointsCount<2)return;
-		int first=m_aI<=points[0][0]?0:m_aI>=points[pointsCount-1][0]?pointsCount-2:
-			PerspectiveProjection.segment(points,pointsCount,m_aI);
+		int first=PerspectiveProjection.firstVisibleSegment(points,pointsCount,m_aI);
 		if(first<0)return;
 		view.setColor(0,170,0);
 		int x=points[first][0],y=points[first][1];
@@ -119,10 +118,8 @@ public class Level {
 	}
 
 	public synchronized void _aiV(GameView view) {
-		int k;
-		for (k = 0; k < pointsCount - 1 && points[k][0] <= m_aI; k++) ;
-		if (k > 0)
-			k--;
+		int k=PerspectiveProjection.firstVisibleSegment(points,pointsCount,m_aI);
+		if(k<0)return;
 		do {
 			if (k >= pointsCount - 1)
 				break;
