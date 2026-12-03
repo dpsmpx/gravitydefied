@@ -761,8 +761,11 @@ public class LevelsManager {
 			(int)displayed.getTrack(),league,name,time);
 	}
 
-	public void clearHighScores() {
-		dataSource.clearHighScores(currentLevel.getId());
+	public synchronized void clearHighScoresForPack(long packId) {
+		// Zero is the legacy all-packs sentinel. Never allow it through the scoped path.
+		if(packId<=0||currentLevel==null||currentLevel.getId()!=packId)
+			throw new IllegalArgumentException("Invalid or stale pack");
+		dataSource.clearHighScores(packId);
 	}
 
 	public void clearAllHighScores() {

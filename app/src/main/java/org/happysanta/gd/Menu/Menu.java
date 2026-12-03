@@ -183,7 +183,7 @@ public class Menu
 	// private AlertDialog alertDialog = null;
 	private Paint bgPaint;
 	private boolean rebuildingPresentation;
-	private volatile boolean packSwitchInFlight,packRecoveryRequired;
+	private volatile boolean packSwitchInFlight,packRecoveryRequired,scoreClearInFlight;
 	private boolean installingPackPresentation;
 	public MenuScreen managerScreen;
 	public InstalledLevelsMenuScreen managerInstalledScreen;
@@ -1126,6 +1126,7 @@ public class Menu
 	};
 	private final org.happysanta.gd.Game.SlowFrameProbe scoreReadProbe=new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L);
 	private final org.happysanta.gd.Game.SlowFrameProbe scoreWriteProbe=new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L);
+	private final org.happysanta.gd.Game.SlowFrameProbe scoreClearProbe=new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L);
 	private final org.happysanta.gd.Game.SlowFrameProbe progressWriteProbe=new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L);
 	private final org.happysanta.gd.Game.SlowFrameProbe packPrepareProbe=new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L);
 	private final org.happysanta.gd.Game.SlowFrameProbe packPublishProbe=new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L);
@@ -1543,7 +1544,7 @@ public class Menu
 	}
 
 	public synchronized void saveAll() {
-		if(isPackSwitchInFlight()||getGDActivity().isEditorTest()||getGDActivity().isArcadeMode())return;
+		if(packSwitchInFlight||packRecoveryRequired||getGDActivity().isEditorTest()||getGDActivity().isArcadeMode())return;
 		try{saveProgressOrThrow();}
 		catch(Exception e){logDebug("saveAll exception: "+e);}
 	}
@@ -1562,7 +1563,7 @@ public class Menu
 		finally{reportFinishStage(progressWriteProbe,"progress write",progressBegin);}
 	}
 
-	public boolean isPackSwitchInFlight(){return packSwitchInFlight||packRecoveryRequired;}
+	public boolean isPackSwitchInFlight(){return packSwitchInFlight||packRecoveryRequired||scoreClearInFlight;}
 	/** Confirmed transition: menu worker prepares, UI publishes, game worker waits.
 	 * No Activity recreation and no UI wait on a worker Future. */
 	public void requestPackSwitch(GDActivity gd,long id,org.happysanta.gd.Game.TrackCatalog.Entry entry,
@@ -1573,7 +1574,7 @@ public class Menu
 			boolean reset,java.util.function.Consumer<Boolean> completion){
 		final LevelsManager manager=gd.levelsManager;
 		if(!gd.alive||gd.isFinishing()||gd.isDestroyed()||gd.menu!=this||!gd.isMenuShown()||
-				currentMenu==null||packSwitchInFlight||rebuildingPresentation||gd.isEditorTest()||
+				currentMenu==null||packSwitchInFlight||scoreClearInFlight||rebuildingPresentation||gd.isEditorTest()||
 				gd.isArcadeMode()||gd.isTrainingMode()||gd.isSpeedrunMode()){
 			completion.accept(false);return;
 		}
@@ -1887,8 +1888,8 @@ public class Menu
 				}
 				if (((ActionMenuElement) item).getActionValue() == ActionMenuElement.YES) {
 					if (currentMenu == eraseScreen) {
-						getLevelsManager().clearHighScores();
-						showAlert(getString(R.string.cleared), getString(R.string.cleared_text), null);
+						requestClearHighScores(gd);
+						return;
 					} else if (currentMenu == resetScreen) {
 						showAlert(getString(R.string.reset), getString(R.string.reset_text), new Runnable() {
 							@Override
@@ -2513,6 +2514,44 @@ public class Menu
 		if (settingsLoadedOK)
 			settings[k] = byte0;
 	}*/
+
+	/** Confirmed, pack-scoped write. Never put a destructive operation on the read mailbox. */
+	private void requestClearHighScores(GDActivity gd){
+		gd.runOnUiThread(()->{
+			if(!gd.alive||gd.isFinishing()||gd.isDestroyed()||gd.menu!=this||
+					!gd.isMenuShown()||currentMenu!=eraseScreen||isPackSwitchInFlight())return;
+			final LevelsManager manager=gd.levelsManager;
+			final long packId=manager.getCurrentId();
+			if(packId<=0){showAlert(getString(R.string.error),getString(R.string.confirm_clear),null);return;}
+			final MenuScreen confirmed=eraseScreen,target=confirmed.getNavTarget();
+			final ProgressDialog progress=ProgressDialog.show(gd,getString(R.string.confirm_clear),
+					getString(R.string.please_wait),true,false);
+			scoreClearInFlight=true;
+			cancelTrackStart();invalidateMenuReads();
+			menuLoop.submit(()->{
+				boolean success=false;
+				long begin=System.nanoTime();
+				try{
+					if(gd.alive&&gd.menu==this&&gd.levelsManager==manager&&currentMenu==confirmed){
+						manager.clearHighScoresForPack(packId);
+						success=true;
+					}
+				}catch(RuntimeException e){logDebug("High score clear failed");}
+				finally{reportFinishStage(scoreClearProbe,"score clear",begin);}
+				final boolean cleared=success;
+				gd.runOnUiThread(()->{
+					scoreClearInFlight=false;wakeLoop();
+					if(!gd.alive||gd.isFinishing()||gd.isDestroyed()||gd.menu!=this||gd.levelsManager!=manager)return;
+					progress.dismiss();
+					if(currentMenu!=confirmed)return;
+					if(cleared){
+						setCurrentMenu(target,false);
+						showAlert(getString(R.string.cleared),getString(R.string.cleared_text),null);
+					}else showAlert(getString(R.string.error),getString(R.string.confirm_clear),null);
+				});
+			});
+		});
+	}
 
 	private void resetAll() {
 		GDActivity gd=getGDActivity();

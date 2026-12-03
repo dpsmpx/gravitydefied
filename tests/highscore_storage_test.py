@@ -69,4 +69,22 @@ manager=(root/"LevelsManager.java").read_text()
 captured=manager.split("public HighScores getHighScoresForPack(",1)[1].split("public HighScores recordHighScore(",1)[0]
 assert "dataSource.getHighScores(packId,level,track)" in captured
 assert "currentLevel" not in captured
+scoped=manager.split("public synchronized void clearHighScoresForPack(",1)[1].split("public void clearAllHighScores(",1)[0]
+assert "packId<=0" in scoped and "currentLevel.getId()!=packId" in scoped
+assert "dataSource.clearHighScores(packId)" in scoped
+assert "clearHighScores(0)" not in scoped
+menu=(root.parent/"Menu/Menu.java").read_text()
+clear=menu.split("private void requestClearHighScores(",1)[1].split("private void resetAll(",1)[0]
+assert clear.index("scoreClearInFlight=true")<clear.index("menuLoop.submit(")<clear.index("manager.clearHighScoresForPack(packId)")<clear.index("final boolean cleared=success")
+assert "menuReads.submit(" not in clear and "packId<=0" in clear
+assert "currentMenu!=eraseScreen||isPackSwitchInFlight()" in clear
+assert "currentMenu==confirmed" in clear and "gd.levelsManager==manager" in clear
+assert clear.index("final boolean cleared=success")<clear.index("gd.runOnUiThread(",clear.index("final boolean cleared=success"))<clear.index("scoreClearInFlight=false")
+assert "if(cleared)" in clear and "setCurrentMenu(target,false)" in clear
+assert "scoreClearInFlight||rebuildingPresentation" in menu
+# The scoped delete is idempotent and preserves the other pack's entire row.
+db.execute("DELETE FROM highscores WHERE level_id=?", (key[0],))
+assert count()==1 and read_row(key) is None and read_row(legacy)[0]==legacy_id
+db.execute("DELETE FROM highscores WHERE level_id=?", (key[0],))
+assert count()==1 and read_row(legacy)[16:18]==(123,"OLD")
 print("High score storage contract PASS")
