@@ -725,20 +725,21 @@ public class Menu
 		LevelsManager levelsManager = getLevelsManager();
 
 		try {
-			currentScores.saveHighScore(leagueSelector.getSelectedOption(), new String(nameChars, "UTF-8"), lastTrackTime);
+			if(currentScores.saveHighScore(leagueSelector.getSelectedOption(), new String(nameChars, "UTF-8"), lastTrackTime)){
+				long begin=System.nanoTime();
+				try{levelsManager.saveHighScores(currentScores);}
+				finally{reportFinishStage(scoreWriteProbe,"score write",begin);}
+			}
 		} catch (UnsupportedEncodingException e) {
 			e.printStackTrace();
 			showAlert(getString(R.string.error), e.getMessage(), null);
 		}
-		// saveManager.write();
-		levelsManager.saveHighScores(currentScores);
 
 		leagueCompleted = false;
 
 		finishedMenu.clear();
 		finishedMenu.addItem(new TextMenuElement(Html.fromHtml("<b>" + getString(R.string.time) + "</b>: " + finishedTime)));
 
-		System.gc();
 		String[] as = currentScores.getScores(leagueSelector.getSelectedOption());
 		for (int k = 0; k < as.length; k++)
 			if (as[k] != null)
@@ -831,7 +832,6 @@ public class Menu
 		int completedCount = level.getUnlocked(levelSelector.getSelectedOption()); // TODO test
 		finishedMenu.addItem(new TextMenuElement(Html.fromHtml(String.format(getString(R.string.tracks_completed_tpl),
 				completedCount, trackNames[levelSelector.getSelectedOption()].length, difficultyLevels[levelSelector.getSelectedOption()]))));
-		System.gc();
 
 		if (!leagueCompleted) {
 			ingameRestartAction.setText(getString(R.string.restart) + ": " + getLevelLoader().getLevelName(levelSelector.getSelectedOption(), trackSelector.getSelectedOption()));
@@ -1068,6 +1068,14 @@ public class Menu
 	}
 
 	private final org.happysanta.gd.Game.SlowFrameProbe menuProbe=new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L);
+	private final org.happysanta.gd.Game.SlowFrameProbe scoreReadProbe=new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L);
+	private final org.happysanta.gd.Game.SlowFrameProbe scoreWriteProbe=new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L);
+	private final org.happysanta.gd.Game.SlowFrameProbe progressWriteProbe=new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L);
+	private static void reportFinishStage(org.happysanta.gd.Game.SlowFrameProbe probe,String stage,long begin){
+		long end=System.nanoTime();
+		if(probe.shouldReport(end,end-begin))
+			android.util.Log.w("GDPerf",stage+" ms="+((end-begin)/1_000_000L));
+	}
 	public void showMenu(int k) {
 		long prepareBegin=System.nanoTime();
 		logDebug("[Menu] showMenu()");
@@ -1107,7 +1115,10 @@ public class Menu
 
 				levelIndex = levelSelector.getSelectedOption();
 				track = trackSelector.getSelectedOption();
-				HighScores scores = getLevelsManager().getHighScores(levelSelector.getSelectedOption(), trackSelector.getSelectedOption());
+				long scoreReadBegin=System.nanoTime();
+				HighScores scores;
+				try{scores=getLevelsManager().getHighScores(levelSelector.getSelectedOption(),trackSelector.getSelectedOption());}
+				finally{reportFinishStage(scoreReadProbe,"score read",scoreReadBegin);}
 				currentScores = scores;
 
 				// saveManager.setTrack(levelSelector.getSelectedOption(), trackSelector.getSelectedOption());
@@ -1449,7 +1460,9 @@ public class Menu
 				level.setSelectedTrack(trackSelector.getSelectedOption());
 				level.setSelectedLeague(leagueSelector.getSelectedOption());
 
-				getLevelsManager().updateLevelSettings();
+				long progressBegin=System.nanoTime();
+				try{getLevelsManager().updateLevelSettings();}
+				finally{reportFinishStage(progressWriteProbe,"progress write",progressBegin);}
 			} else {
 				logDebug("saveAll(): level == null");
 			}

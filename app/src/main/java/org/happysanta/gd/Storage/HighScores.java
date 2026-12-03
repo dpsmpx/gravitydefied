@@ -106,7 +106,8 @@ public class HighScores {
 		}
 	}
 
-	public void saveHighScore(int league, String name, long time) {
+	/** Returns whether a top-three entry was actually inserted. */
+	public boolean saveHighScore(int league, String name, long time) {
 		name = trimName(name);
 		int place;
 		if ((place = getPlace(league, time)) != 3) {
@@ -116,7 +117,9 @@ public class HighScores {
 
 			times[league][place] = time;
 			names[league][place] = name;
+			return true;
 		}
+		return false;
 	}
 
 	private void moveScoreEntries(int league, int i) {
