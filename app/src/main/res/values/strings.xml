@@ -312,4 +312,11 @@
     <string name="checkpoint_saved">Checkpoint saved</string>
     <string name="checkpoint_restored">Checkpoint restored</string>
     <string name="checkpoint_unavailable">Checkpoint unavailable. Set it during a live run.</string>
+    <string name="speedrun_mode">Speedrun</string>
+    <string name="speedrun_result">Speedrun result</string>
+    <string name="speedrun_abort">Abort speedrun</string>
+    <string name="speedrun_notice">All tracks in this group; separate records. Crashes count towards total time.</string>
+    <string name="speedrun_progress">Tracks completed</string>
+    <string name="speedrun_completed">Speedrun completed</string>
+    <string name="speedrun_failed">Speedrun interrupted: no record saved</string>
 </resources>

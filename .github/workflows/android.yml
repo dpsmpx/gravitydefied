@@ -37,6 +37,12 @@ jobs:
           gradle-version: "9.6.0"
           cache-provider: basic
 
+      - name: Test speedrun session
+        run: |
+          mkdir -p /tmp/gd-tests
+          javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Game/SpeedrunSession.java tests/SpeedrunSessionTest.java
+          java -cp /tmp/gd-tests SpeedrunSessionTest
+
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
 

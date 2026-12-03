@@ -316,4 +316,11 @@
     <string name="checkpoint_saved">Контрольная точка сохранена</string>
     <string name="checkpoint_restored">Контрольная точка восстановлена</string>
     <string name="checkpoint_unavailable">Контрольная точка недоступна. Установите её во время заезда.</string>
+    <string name="speedrun_mode">Спидран</string>
+    <string name="speedrun_result">Результат спидрана</string>
+    <string name="speedrun_abort">Прервать спидран</string>
+    <string name="speedrun_notice">Все трассы группы; отдельные рекорды. Аварии учитываются в общем времени.</string>
+    <string name="speedrun_progress">Пройдено трасс</string>
+    <string name="speedrun_completed">Спидран завершён</string>
+    <string name="speedrun_failed">Спидран прерван: рекорд не сохранён</string>
 </resources>

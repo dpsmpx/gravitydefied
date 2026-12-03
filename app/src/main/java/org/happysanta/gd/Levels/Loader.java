@@ -139,7 +139,11 @@ public class Loader {
 		try {
 			InputStream is = getLevelsInputStream("levels.mrg");
 			DataInputStream dis = new DataInputStream(is);
-			for (int i1 = pointers[j - 1][k - 1]; i1 > 0; i1 -= dis.skipBytes(i1)) ;
+			for (int i1 = pointers[j - 1][k - 1]; i1 > 0;) {
+				int skipped = dis.skipBytes(i1);
+				if (skipped <= 0) { dis.close(); throw new IOException("Invalid track offset"); }
+				i1 -= skipped;
+			}
 			if (levels == null)
 				levels = new Level();
 			levels.readTrackData(dis);
@@ -150,7 +154,7 @@ public class Loader {
 			}
 			load(levels);
 		} catch (IOException _ex) {
-			_ex.printStackTrace();
+			throw new InvalidTrackException(_ex);
 		}
 	}
 

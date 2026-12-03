@@ -11,6 +11,8 @@ import android.widget.EditText;
 import org.happysanta.gd.Command;
 import org.happysanta.gd.GDActivity;
 import org.happysanta.gd.Game.GameView;
+import org.happysanta.gd.Game.SpeedrunSession;
+import org.happysanta.gd.Storage.SpeedrunRecords;
 import org.happysanta.gd.Global;
 import org.happysanta.gd.LanguageManager;
 import org.happysanta.gd.Levels.InvalidTrackException;
@@ -58,6 +60,9 @@ public class Menu
 	private MenuScreen trainingPauseMenu, trainingResultMenu;
 	private ActionMenuElement trainingStart, trainingSave, trainingRetry, trainingRestart, trainingResultRetry, trainingResultRestart;
 	private TextMenuElement trainingResultTime;
+	private MenuScreen speedrunPauseMenu, speedrunResultMenu;
+	private ActionMenuElement speedrunStart, speedrunContinue, speedrunAbort;
+	private TextMenuElement speedrunPauseInfo, speedrunResultInfo;
 	private MenuScreen playMenu;
 	private MenuScreen optionsMenu;
 	private MenuScreen aboutScreen;
@@ -349,6 +354,8 @@ public class Menu
 				ingameScreen = new MenuScreen(getString(R.string.ingame), playMenu);
 				trainingPauseMenu = new MenuScreen(getString(R.string.training_mode), playMenu);
 				trainingResultMenu = new MenuScreen(getString(R.string.training_finished), playMenu);
+				speedrunPauseMenu = new MenuScreen(getString(R.string.speedrun_mode), playMenu);
+				speedrunResultMenu = new MenuScreen(getString(R.string.speedrun_result), playMenu);
 				nameScreen = new NameInputMenuScreen(getString(R.string.enter_name), finishedMenu, nameChars);
 				eraseScreen = new MenuScreen(getString(R.string.confirm_clear), optionsMenu);
 				resetScreen = new MenuScreen(getString(R.string.confirm_reset), eraseScreen);
@@ -387,6 +394,8 @@ public class Menu
 				playMenu.addItem(startItem);
 				trainingStart = new ActionMenuElement(getString(R.string.training_mode) + ">", this);
 				playMenu.addItem(trainingStart);
+				speedrunStart = new ActionMenuElement(getString(R.string.speedrun_mode) + ">", this);
+				playMenu.addItem(speedrunStart);
 				playMenu.addItem(levelSelector);
 				playMenu.addItem(trackSelector);
 				playMenu.addItem(leagueSelector);
@@ -497,6 +506,15 @@ public class Menu
 				trainingResultMenu.addItem(trainingResultRetry);
 				trainingResultMenu.addItem(trainingResultRestart);
 				trainingResultMenu.addItem(createAction(ActionMenuElement.PLAY_MENU));
+				speedrunPauseInfo = new TextMenuElement("");
+				speedrunResultInfo = new TextMenuElement("");
+				speedrunContinue = new ActionMenuElement(getString(R.string._continue), this);
+				speedrunAbort = new ActionMenuElement(getString(R.string.speedrun_abort), this);
+				speedrunPauseMenu.addItem(speedrunPauseInfo);
+				speedrunPauseMenu.addItem(speedrunContinue);
+				speedrunPauseMenu.addItem(speedrunAbort);
+				speedrunResultMenu.addItem(speedrunResultInfo);
+				speedrunResultMenu.addItem(createAction(ActionMenuElement.PLAY_MENU));
 				nameAction = new ActionMenuElement(getString(R.string.name) + " - " + new String(nameChars), 0, this);
 				okCommand = new Command(getString(R.string.ok), 4, 1);
 				backCommand = new Command(getString(R.string.back), 2, 1);
@@ -817,7 +835,11 @@ public class Menu
 				ingameRestartAction.setText(getString(R.string.restart) + ": " + loader.getLevelName(levelIndex, track));
 				m_SZ = false;
 				ingameScreen.resetHighlighted();
-				setCurrentMenu(gd.isTrainingMode() ? trainingPauseMenu : ingameScreen, false);
+				if (gd.isSpeedrunMode()) {
+					gd.getSpeedrun().pause(GDActivity.speedrunNow());
+					speedrunPauseInfo.setText(speedrunSummary(gd.getSpeedrun(), false));
+					setCurrentMenu(speedrunPauseMenu, false);
+				} else setCurrentMenu(gd.isTrainingMode() ? trainingPauseMenu : ingameScreen, false);
 				break;
 
 			case 2: // Finished
@@ -859,6 +881,11 @@ public class Menu
 				track = trackSelector.getSelectedOption();
 				trainingResultTime.setText(getString(R.string.time) + ": " + getDurationString(lastTrackTime));
 				setCurrentMenu(trainingResultMenu, false);
+				break;
+
+			case 4:
+				speedrunResultInfo.setText(speedrunSummary(gd.getSpeedrun(), true));
+				setCurrentMenu(speedrunResultMenu, false);
 				break;
 
 			default:
@@ -1007,7 +1034,7 @@ public class Menu
 	}
 
 	public void back() {
-		if (currentMenu == ingameScreen || currentMenu == trainingPauseMenu) {
+		if (currentMenu == ingameScreen || currentMenu == trainingPauseMenu || currentMenu == speedrunPauseMenu) {
 			getGDActivity().menuToGame();
 			return;
 		}
@@ -1062,6 +1089,7 @@ public class Menu
 		}
 		if (newMenu == mainMenu || newMenu == playMenu) {
 			if (gd.isTrainingMode()) gd.setTrainingMode(false);
+			if (gd.isSpeedrunMode()) gd.leaveSpeedrun();
 			if (gd.physEngine != null) gd.physEngine._casevV();
 		}
 
@@ -1156,6 +1184,38 @@ public class Menu
 			return;
 		}
 
+		if (item == speedrunContinue) {
+			gd.menuToGame();
+			return;
+		}
+		if (item == speedrunAbort) {
+			gd.leaveSpeedrun();
+			setCurrentMenu(playMenu, false);
+			return;
+		}
+		if (item == speedrunStart) {
+			int group = levelSelector.getSelectedOption(), league = leagueSelector.getSelectedOption();
+			Loader loader = getLevelLoader();
+			if (group > levelSelector.getUnlockedCount() || league > leagueSelector.getUnlockedCount()
+					|| group < 0 || group >= loader.names.length || loader.names[group] == null
+					|| loader.names[group].length == 0) {
+				showAlert(getString(R.string.app_name), getString(R.string.complete_to_unlock), null);
+				return;
+			}
+			try {
+				String key = SpeedrunRecords.key(loader, group, league);
+				loader._doIII(group, 0);
+				gd.startSpeedrun(new SpeedrunSession(group, league, loader.names[group].length, key));
+				gd.physEngine._avV();
+				gd.physEngine.setLeague(league);
+				m_SZ = true;
+				gd.menuToGame();
+			} catch (Exception e) {
+				gd.leaveSpeedrun();
+				showAlert(getString(R.string.oops), getString(R.string.e_level_damaged), null);
+			}
+			return;
+		}
 		if (item == trainingSave || item == trainingRetry || item == trainingResultRetry) {
 			if (!gd.isTrainingMode()) return;
 			boolean retry = item != trainingSave;
@@ -1508,6 +1568,27 @@ public class Menu
 
 		}
 	}*/
+
+	private String speedrunSummary(SpeedrunSession session, boolean result) {
+		if (session == null) return "";
+		StringBuilder text = new StringBuilder();
+		if (result) text.append(getString(session.isFinished() ? R.string.speedrun_completed : R.string.speedrun_failed)).append("<br>");
+		text.append(getString(R.string.speedrun_notice)).append("<br>");
+		text.append(getString(R.string.speedrun_progress)).append(": ").append(session.completed()).append("/").append(session.trackCount).append("<br>");
+		text.append(getString(R.string.time)).append(": ").append(formatStatisticsTime(session.elapsed(GDActivity.speedrunNow()))).append("<br>");
+		text.append(getString(R.string.stats_crashes)).append(": ").append(session.crashes()).append("<br>");
+		long best = getGDActivity().getSpeedrunBest(session.recordKey);
+		text.append(getString(R.string.stats_best_time)).append(": ").append(best > 0 ? formatStatisticsTime(best) : "—");
+		if (result) {
+			long previous = 0;
+			long[] splits = session.splits();
+			for (int i = 0; i < splits.length; i++) {
+				text.append("<br>").append(i + 1).append(". ").append(formatStatisticsTime(splits[i] - previous));
+				previous = splits[i];
+			}
+		}
+		return text.toString();
+	}
 
 	private void refreshStatistics() {
 		PlayerStatistics.Snapshot stats = getGDActivity().getPlayerStatistics();

@@ -33,6 +33,8 @@ import org.happysanta.gd.Menu.Views.MenuTitleLinearLayout;
 import org.happysanta.gd.Menu.Views.ObservableScrollView;
 import org.happysanta.gd.Storage.HighScores;
 import org.happysanta.gd.Storage.PlayerStatistics;
+import org.happysanta.gd.Storage.SpeedrunRecords;
+import org.happysanta.gd.Game.SpeedrunSession;
 import org.happysanta.gd.Storage.LevelsManager;
 import org.happysanta.gd.Storage.Replay;
 import org.happysanta.gd.Storage.ReplayRecorder;
@@ -107,6 +109,33 @@ public class GDActivity extends Activity implements Runnable {
 	private PlayerStatistics playerStatistics;
 	private boolean statisticsAttemptActive;
 	private volatile boolean trainingMode;
+	private volatile SpeedrunSession speedrun;
+	private boolean speedrunCrashCounted;
+
+	public SpeedrunSession getSpeedrun() { return speedrun; }
+	public boolean isSpeedrunMode() { return speedrun != null; }
+	public static long speedrunNow() { return android.os.SystemClock.elapsedRealtime(); }
+	public long getSpeedrunBest(String key) { return new SpeedrunRecords(this).best(key); }
+
+	public void startSpeedrun(SpeedrunSession session) {
+		setTrainingMode(false);
+		endStatisticsAttempt(PlayerStatistics.Outcome.ABANDONED);
+		speedrun = session;
+	}
+
+	public void leaveSpeedrun() {
+		SpeedrunSession session = speedrun;
+		if (session != null) session.abort(speedrunNow());
+		speedrun = null;
+	}
+
+	private void noteSpeedrunCrash() {
+		SpeedrunSession session = speedrun;
+		if (session != null && !speedrunCrashCounted) {
+			session.crash();
+			speedrunCrashCounted = true;
+		}
+	}
 	private volatile Physics.Checkpoint trainingCheckpoint;
 	private volatile int trainingRequest;
 	private static final int CAPTURE_CHECKPOINT = 1;
@@ -164,7 +193,7 @@ public class GDActivity extends Activity implements Runnable {
 	}
 
 	private void startStatisticsAttempt() {
-		if (!trainingMode && !statisticsAttemptActive) {
+		if (!trainingMode && !isSpeedrunMode() && !statisticsAttemptActive) {
 			statisticsAttemptActive = true;
 			playerStatistics.startAttempt();
 		}
@@ -707,7 +736,7 @@ public class GDActivity extends Activity implements Runnable {
 				if (k != 4 && startedTime == 0L) {
 					startedTime = System.currentTimeMillis();
 					pausedTimeStarted = 0L;
-					if (!trainingMode) replayRecorder.start();
+					if (!trainingMode && !isSpeedrunMode()) replayRecorder.start();
 					startStatisticsAttempt();
 				}
 
@@ -715,6 +744,7 @@ public class GDActivity extends Activity implements Runnable {
 					replayRecorder.record(physEngine, getRaceElapsedMillis());
 
 				if (k == 3 && m_byteJ == 0L) {
+					noteSpeedrunCrash();
 					endStatisticsAttempt(PlayerStatistics.Outcome.CRASH);
 					m_byteJ = System.currentTimeMillis() + 3000L;
 					gameView.showInfoMessage(getString(R.string.crashed), 3000);
@@ -725,6 +755,7 @@ public class GDActivity extends Activity implements Runnable {
 					break;
 				}
 				if (k == 5) {
+					noteSpeedrunCrash();
 					endStatisticsAttempt(PlayerStatistics.Outcome.CRASH);
 					finishedTime = System.currentTimeMillis();
 					gameView.showInfoMessage(getString(R.string.crashed), 3000);
@@ -749,6 +780,27 @@ public class GDActivity extends Activity implements Runnable {
 					endStatisticsAttempt(PlayerStatistics.Outcome.FINISH);
 					finishedTime = System.currentTimeMillis();
 					long completedTimeCs = (finishedTime - startedTime - pausedTime) / 10L;
+					SpeedrunSession session = speedrun;
+					if (session != null) {
+						if (!session.finishTrack(speedrunNow())) {
+							session.abort(speedrunNow());
+						} else if (!session.isFinished()) {
+							try {
+								levelLoader._doIII(session.group, session.completed());
+								restart(true);
+								physicsAccumulatorNanos = 0L;
+								break;
+							} catch (Exception e) {
+								session.abort(speedrunNow());
+								logDebug("Speedrun track load failed: " + e);
+							}
+						}
+						if (session.isFinished()) new SpeedrunRecords(this).save(session.recordKey, session.elapsed(speedrunNow()));
+						menu.showMenu(4);
+						if (menu.canStartTrack()) restart(true);
+						physicsAccumulatorNanos = 0L;
+						break;
+					}
 					if (!trainingMode) saveBestReplay(completedTimeCs);
 					goalLoop();
 					menu.setLastTrackTime(completedTimeCs);
@@ -951,6 +1003,7 @@ public class GDActivity extends Activity implements Runnable {
 		endStatisticsAttempt(PlayerStatistics.Outcome.ABANDONED);
 		trainingCheckpoint = null;
 		trainingRequest = 0;
+		speedrunCrashCounted = false;
 		replayRecorder.cancel();
 		loadBestReplay();
 
@@ -964,14 +1017,14 @@ public class GDActivity extends Activity implements Runnable {
 		pausedTimeStarted = 0;
 		m_byteJ = 0;
 		if (flag)
-			gameView.showInfoMessage(levelLoader.getLevelName(menu.getSelectedLevel(), menu.getSelectedTrack()), 3000);
+			gameView.showInfoMessage(levelLoader.getLevelName(levelLoader.m_nullI, levelLoader.m_fI), 3000);
 		// logDebug("[GDActivity] restart(): 2");
 		gameView._casevV();
 		// logDebug("[GDActivity] restart(): 3");
 	}
 
 	private void loadBestReplay() {
-		if (trainingMode || gameView == null || levelsManager == null || menu == null) {
+		if (trainingMode || isSpeedrunMode() || gameView == null || levelsManager == null || menu == null) {
 			ghostReplay = null;
 			if (gameView != null)
 				gameView.setGhostReplay(null);
@@ -1221,7 +1274,9 @@ public class GDActivity extends Activity implements Runnable {
 			return;
 		}
 
-		pausedTimeStarted = System.currentTimeMillis();
+		SpeedrunSession session = speedrun;
+		if (session != null) session.pause(speedrunNow());
+		if (pausedTimeStarted == 0L) pausedTimeStarted = System.currentTimeMillis();
 
 		gameView.removeMenuCommand();
 		menuShown = true;
@@ -1260,6 +1315,8 @@ public class GDActivity extends Activity implements Runnable {
 		}
 
 		if (menu != null) menu.removeCommands();
+		SpeedrunSession session = speedrun;
+		if (session != null) session.resume(speedrunNow());
 		menuShown = false;
 		// menu.helmetRotationStop();
 		// Menu.HelmetRotation.stop();

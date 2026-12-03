@@ -761,8 +761,13 @@ public class GameView extends View {
 						finished = System.currentTimeMillis();
 					time = (finished - gd.startedTime - gd.pausedTime) / 10;
 				}
+				SpeedrunSession speedrun = gd.getSpeedrun();
+				if (speedrun != null) time = speedrun.elapsed(GDActivity.speedrunNow()) / 10;
 				drawTimer(time);
-				if (gd.isTrainingMode()) {
+				if (speedrun != null) {
+					String label = Math.min(speedrun.completed() + 1, speedrun.trackCount) + "/" + speedrun.trackCount;
+					canvas.drawText(label, getScaledWidth() - timerFont.measureText(label) - 12, -infoFont.ascent() + 17, timerFont);
+				} else if (gd.isTrainingMode()) {
 					String label = gd.getString(R.string.training_mode);
 					canvas.drawText(label, getScaledWidth() - timerFont.measureText(label) - 12,
 							-infoFont.ascent() + 17, timerFont);
