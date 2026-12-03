@@ -159,17 +159,20 @@ public final class LevelPackEditor {
     public static void write(Pack pack, OutputStream output) throws IOException {
         validate(pack);
 
-        ArrayList<byte[]> records = new ArrayList<>();
-        for (int group = 0; group < GROUPS; group++) {
-            for (Track track : pack.groups[group]) {
-                records.add(encodeTrack(track));
-            }
-        }
-
         int headerSize = GROUPS * 4;
         for (int group = 0; group < GROUPS; group++) {
             for (Track track : pack.groups[group]) {
                 headerSize += 4 + encodeName(track.name).length + 1;
+            }
+        }
+        long total=headerSize;
+        ArrayList<byte[]> records = new ArrayList<>();
+        for (int group = 0; group < GROUPS; group++) {
+            for (Track track : pack.groups[group]) {
+                byte[] record=encodeTrack(track);
+                total+=record.length;
+                if(total>MrgValidator.MAX_BYTES)throw new IOException("Encoded pack exceeds MRG size limit");
+                records.add(record);
             }
         }
 

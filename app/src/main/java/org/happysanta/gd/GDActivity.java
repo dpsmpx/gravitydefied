@@ -290,7 +290,11 @@ public class GDActivity extends Activity implements Runnable {
 		palette = GamePalette.of(getSharedPreferences("GDSettings", Context.MODE_PRIVATE).getInt(GamePalette.PREFERENCE, 0));
 		if (palette.dark()) setTheme(R.style.AppThemeDark);
 		super.onCreate(savedInstanceState);
-		if(savedInstanceState!=null)pendingMrgExport=savedInstanceState.getLong(STATE_MRG_EXPORT,0);
+		if(savedInstanceState!=null){
+			pendingMrgExport=savedInstanceState.getLong(STATE_MRG_EXPORT,0);
+			pendingMrgDraft=savedInstanceState.getString(STATE_MRG_DRAFT);
+			if(pendingMrgExport==-1&&pendingMrgDraft==null)pendingMrgExport=0;
+		}
 
 		shared = this;
 		playerStatistics = new PlayerStatistics(this);
@@ -1412,28 +1416,61 @@ public class GDActivity extends Activity implements Runnable {
 
 	private static final int REQUEST_IMPORT_MRG = 2001, REQUEST_EXPORT_MRG = 2004;
 	private long pendingMrgExport;
-	private static final String STATE_MRG_EXPORT="pending_mrg_export";
+	private static final String STATE_MRG_EXPORT="pending_mrg_export", STATE_MRG_DRAFT="pending_mrg_draft";
+	private String pendingMrgDraft;
 
 	@Override
 	protected void onSaveInstanceState(Bundle state){
 		super.onSaveInstanceState(state);
 		state.putLong(STATE_MRG_EXPORT,pendingMrgExport);
+		state.putString(STATE_MRG_DRAFT,pendingMrgDraft);
 	}
 
 	public void openMrgExportPicker(long id,String name){
 		runOnUiThread(()->{
-			if(isFinishing()||isDestroyed()||pendingMrgExport!=0)return;
-			pendingMrgExport=id;
-			try{
-				Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);
-				intent.addCategory(Intent.CATEGORY_OPENABLE);
-				intent.setType("application/octet-stream");
-				String safe=(name==null?"gravity-defied":name).replaceAll("[^\\p{L}\\p{N}._ -]","_").trim();
-				if(safe.isEmpty())safe="gravity-defied";
-				intent.putExtra(Intent.EXTRA_TITLE,safe+".mrg");
-				startActivityForResult(intent,REQUEST_EXPORT_MRG);
-			}catch(RuntimeException e){pendingMrgExport=0;showMrgExportResult(false);}
+			if(isFinishing()||isDestroyed()||pendingMrgExport!=0||id<=0)return;
+			pendingMrgExport=id;launchMrgExportPicker(name);
 		});
+	}
+	/** Caller supplies a detached editor snapshot, never the live editable object. */
+	public void openMrgDraftExportPicker(org.happysanta.gd.Levels.LevelPackEditor.Pack snapshot){
+		runOnUiThread(()->{
+			if(isFinishing()||isDestroyed()||pendingMrgExport!=0)return;
+			pendingMrgExport=-1;
+			ProgressDialog progress=ProgressDialog.show(this,getString(R.string.editor_export_draft),getString(R.string.editor_export_preparing),true,false);
+			new Thread(()->{
+				java.io.File staged=null;
+				try{
+					staged=org.happysanta.gd.Levels.MrgExportFiles.stage(getCacheDir(),
+						out->org.happysanta.gd.Levels.LevelPackEditor.write(snapshot,out));
+				}catch(Exception e){logDebug("Draft MRG export: "+e);}
+				final java.io.File file=staged;
+				runOnUiThread(()->{
+					if(isFinishing()||isDestroyed()){
+						if(file!=null)file.delete();return;
+					}
+					progress.dismiss();
+					if(file==null){pendingMrgExport=0;showMrgExportResult(false);return;}
+					pendingMrgDraft=file.getName();launchMrgExportPicker(snapshot.name);
+				});
+			},"PrepareMrgDraft").start();
+		});
+	}
+	private void launchMrgExportPicker(String name){
+		try{
+			Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);
+			intent.addCategory(Intent.CATEGORY_OPENABLE);
+			intent.setType("application/octet-stream");
+			intent.putExtra(Intent.EXTRA_TITLE,org.happysanta.gd.Levels.MrgExportFiles.filename(name));
+			startActivityForResult(intent,REQUEST_EXPORT_MRG);
+		}catch(RuntimeException e){
+			removeDraftSnapshot(pendingMrgDraft);pendingMrgDraft=null;pendingMrgExport=0;showMrgExportResult(false);
+		}
+	}
+	private void removeDraftSnapshot(String token){
+		if(token==null)return;
+		try{org.happysanta.gd.Levels.MrgExportFiles.resolve(getCacheDir(),token).delete();}
+		catch(IOException ignored){}
 	}
 	private void showMrgExportResult(boolean success){
 		if(!isFinishing()&&!isDestroyed())new AlertDialog.Builder(this)
@@ -1441,15 +1478,18 @@ public class GDActivity extends Activity implements Runnable {
 				.setPositiveButton(android.R.string.ok,null).show();
 	}
 	private void handleMrgExport(int resultCode,Intent data){
-		final long id=pendingMrgExport;pendingMrgExport=0;
-		if(resultCode!=RESULT_OK||data==null||data.getData()==null)return;
-		if(id<=0||levelsManager==null){showMrgExportResult(false);return;}
+		final long id=pendingMrgExport;final String token=pendingMrgDraft;
+		pendingMrgExport=0;pendingMrgDraft=null;
+		if(resultCode!=RESULT_OK||data==null||data.getData()==null){removeDraftSnapshot(token);return;}
+		if(id==0||id< -1||id==-1&&token==null||id>0&&levelsManager==null){
+			removeDraftSnapshot(token);showMrgExportResult(false);return;
+		}
 		final Uri uri=data.getData();
 		new Thread(()->{
 			boolean ok=false;
 			try{
 				byte[] bytes;
-				try(java.io.InputStream in=levelsManager.openPackBytes(id)){
+				try(java.io.InputStream in=id==-1?new java.io.FileInputStream(org.happysanta.gd.Levels.MrgExportFiles.resolve(getCacheDir(),token)):levelsManager.openPackBytes(id)){
 					bytes=org.happysanta.gd.Levels.MrgValidator.readBounded(in);
 				}
 				try(java.io.OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
@@ -1458,6 +1498,7 @@ public class GDActivity extends Activity implements Runnable {
 				}
 				ok=true;
 			}catch(Exception e){logDebug("MRG export: "+e);}
+			finally{removeDraftSnapshot(token);}
 			final boolean result=ok;runOnUiThread(()->showMrgExportResult(result));
 		},"MrgExport").start();
 	}

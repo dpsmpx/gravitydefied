@@ -479,4 +479,16 @@
     <string name="mrg_catalog_all">All sources</string>
     <string name="mrg_catalog_count">%1$d of %2$d unique packages</string>
     <string name="mrg_catalog_duplicate_installed">An identical track pack is already installed. Existing progress was preserved.</string>
+    <string name="pack_edit_metadata">Edit pack name and author</string>
+    <string name="pack_name">Pack name</string>
+    <string name="pack_metadata_notice">Only local labels change. Tracks, records and replays are preserved.</string>
+    <string name="pack_metadata_invalid">Enter a name and optional author, up to 128 characters each.</string>
+    <string name="pack_metadata_failed">Unable to update metadata.</string>
+    <string name="pack_find_duplicates">Find installed duplicates</string>
+    <string name="pack_duplicate_scanning">Comparing installed geometry</string>
+    <string name="pack_duplicate_failed">Unable to verify this pack.</string>
+    <string name="pack_duplicate_none">No matching geometry among readable and structurally valid installed packs.</string>
+    <string name="pack_duplicate_found">Matching installed packs: %1$d. No data has been changed.</string>
+    <string name="editor_export_draft">Export unsaved draft as MRG</string>
+    <string name="editor_export_preparing">Preparing and validating a private draft snapshot</string>
 </resources>
