@@ -70,6 +70,7 @@ public class Menu
 	private boolean arcadeRestoreFailed;
 	private TextMenuElement arcadePauseInfo,arcadeResultInfo;
 	private final MenuLoopSignal menuLoop=new MenuLoopSignal();
+	private final java.util.concurrent.atomic.AtomicLong trackStartGeneration=new java.util.concurrent.atomic.AtomicLong();
 	public void wakeLoop(){menuLoop.signal();}
 	private org.happysanta.gd.Levels.Level editorOriginal;
 	private int editorOriginalLeague;
@@ -1363,6 +1364,7 @@ public class Menu
 		if (currentMenu != null)
 			currentMenu.onHide(newMenu);
 
+		trackStartGeneration.incrementAndGet();
 		currentMenu = newMenu;
 		wakeLoop();
 		if (currentMenu != null) {
@@ -1419,6 +1421,7 @@ public class Menu
 	}
 
 	public synchronized void destroy() {
+		trackStartGeneration.incrementAndGet();
 		currentMenu = null;
 		menuLoop.close();
 	}
@@ -1528,40 +1531,16 @@ public class Menu
 			gd.menuToGame();
 			return;
 		}
-		if (item == trainingStart) {
-			if (levelSelector.getSelectedOption() > levelSelector.getUnlockedCount() ||
-					trackSelector.getSelectedOption() > trackSelector.getUnlockedCount() ||
-					leagueSelector.getSelectedOption() > leagueSelector.getUnlockedCount()) {
-				showAlert(getString(R.string.app_name), getString(R.string.complete_to_unlock), null);
+		if(item==trainingStart||item==startItem){
+			if(levelSelector.getSelectedOption()>levelSelector.getUnlockedCount()||
+				trackSelector.getSelectedOption()>trackSelector.getUnlockedCount()||
+				leagueSelector.getSelectedOption()>leagueSelector.getUnlockedCount()){
+				showAlert(getString(R.string.app_name),getString(R.string.complete_to_unlock),null);
 				return;
 			}
-			try {
-				getLevelLoader()._doIII(levelSelector.getSelectedOption(), trackSelector.getSelectedOption());
-			} catch (InvalidTrackException e) {
-				showAlert(getString(R.string.oops), getString(R.string.e_level_damaged), null);
-				return;
-			}
-			gd.setTrainingMode(true);
-			gd.physEngine._avV();
-			gd.physEngine.setLeague(leagueSelector.getSelectedOption());
-			m_SZ = true;
-			gd.menuToGame();
+			requestTrackStart(item==trainingStart,false);
 			return;
 		}
-
-		if (item == startItem)
-			if (levelSelector.getSelectedOption() > levelSelector.getUnlockedCount() || trackSelector.getSelectedOption() > trackSelector.getUnlockedCount() || leagueSelector.getSelectedOption() > leagueSelector.getUnlockedCount()) {
-				showAlert(getString(R.string.app_name), getString(R.string.complete_to_unlock), null);
-				return;
-			} else {
-				if(!startTrack(levelSelector.getSelectedOption(), trackSelector.getSelectedOption()))return;
-				gd.setTrainingMode(false);
-				gd.physEngine._avV();
-				gd.physEngine.setLeague(leagueSelector.getSelectedOption());
-				m_SZ = true;
-				gd.menuToGame();
-				return;
-			}
 
 		if (item == languageOptionItem) {
 			Settings.setLanguage(languageOptionItem.getSelectedOption() == 1 ? LanguageManager.RUSSIAN : LanguageManager.ENGLISH);
@@ -1703,15 +1682,8 @@ public class Menu
 					return;
 				}
 			} else {
-				if (item == nextAction) {
-					// if (!leagueCompleted)
-					//	trackSelector.performAction(MenuScreen.KEY_RIGHT);
-					if(!startTrack(levelSelector.getSelectedOption(), trackSelector.getSelectedOption()))return;
-					gd.physEngine.setLeague(leagueSelector.getSelectedOption());
-					// saveAll();
-					// getLevelsManager().updateLevelSettings();
-					m_SZ = true;
-					gd.menuToGame();
+				if(item==nextAction){
+					requestTrackStart(false,true);
 					return;
 				}
 				if (item == continueAction) {
@@ -1761,20 +1733,49 @@ public class Menu
 		}
 	}
 
-	protected boolean startTrack(int levelIndex, int trackIndex) {
-		// ATTENTION!!!
-		// WHEN CHANGING THIS CODE, COPY-PASTE TO saveCompletedTrack() !!!
+	private boolean validTrackStart(GDActivity gd,Loader loader,MenuScreen screen,long generation,int group,int index,int league){
+		return gd.alive&&!gd.m_cZ&&gd.isMenuShown()&&!gd.isFinishing()&&!gd.isDestroyed()&&
+			currentMenu==screen&&trackStartGeneration.get()==generation&&getLevelLoader()==loader&&
+			levelSelector.getSelectedOption()==group&&trackSelector.getSelectedOption()==index&&
+			leagueSelector.getSelectedOption()==league;
+	}
 
-		/*Menu _menu = null;
-		_menu.back();*/
+	/** Decode on the game thread; publish and transition on UI only if the request remains current. */
+	private void requestTrackStart(boolean training,boolean next){
+		final GDActivity gd=getGDActivity();
+		final MenuScreen screen=currentMenu;
+		if(screen!=(next?finishedMenu:playMenu))return;
+		final Loader loader=getLevelLoader();
+		final int group=levelSelector.getSelectedOption(),index=trackSelector.getSelectedOption(),league=leagueSelector.getSelectedOption();
+		final long generation=trackStartGeneration.incrementAndGet();
+		menuLoop.submit(()->{
+			if(!validTrackStart(gd,loader,screen,generation,group,index,league))return;
+			final Loader.Selection prepared;
+			try{prepared=loader.prepareSelection(group,index);}
+			catch(InvalidTrackException e){
+				gd.runOnUiThread(()->{
+					if(!validTrackStart(gd,loader,screen,generation,group,index,league))return;
+					if(training)showAlert(getString(R.string.oops),getString(R.string.e_level_damaged),null);
+					else showDamagedTrack(gd,loader,screen,generation,group,index,league);
+				});
+				return;
+			}
+			gd.runOnUiThread(()->{
+				if(!validTrackStart(gd,loader,screen,generation,group,index,league))return;
+				if(!loader.commitSelection(prepared))return;
+				if(!next){gd.setTrainingMode(training);gd.physEngine._avV();}
+				gd.physEngine.setLeague(league);
+				m_SZ=true;
+				gd.menuToGame();
+			});
+		});
+	}
 
-		try {
-			getLevelLoader()._doIII(levelIndex, trackIndex);
-			return true;
-		} catch (InvalidTrackException e) {
+	private void showDamagedTrack(GDActivity gd,Loader loader,MenuScreen screen,long generation,int group,int index,int league){
 			showConfirm(getString(R.string.oops), getString(R.string.e_level_damaged), new Runnable() {
 				@Override
 				public void run() {
+					if(!validTrackStart(gd,loader,screen,generation,group,index,league))return;
 					if (trackSelector.getSelectedOption() + 1 < level.getCount(levelSelector.getSelectedOption())) {
 						trackSelector.setUnlockedCount(trackSelector.getSelectedOption() + 1);
 						level.setUnlocked(levelSelector.getSelectedOption(), trackSelector.getUnlockedCount());
@@ -1815,8 +1816,6 @@ public class Menu
 					}
 				}
 			}, null);
-			return false;
-		}
 	}
 
 	public int _jvI() {

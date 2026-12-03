@@ -54,6 +54,7 @@ public class Loader {
 	private int m_daI;
 	// Serialize selection and pack reads separately from the short physics publication monitor.
 	private final Object selectionLock=new Object();
+	private long selectionRevision;
 
 	public Loader() throws IOException {
 		reset();
@@ -101,6 +102,7 @@ public class Loader {
 				m_saaI=candidate.m_saaI;m_daI=candidate.m_daI;
 				m_longI=candidate.m_longI;m_distanceI=0;
 				m_eaI=m_faI=m_aI=m_kI=0;
+				selectionRevision++;
 				levels=candidate.levels;
 			}
 		}
@@ -143,23 +145,46 @@ public class Loader {
 
 	public int _doIII(int group,int track) throws InvalidTrackException {
 		synchronized(selectionLock){
-		if(group<0||group>=names.length||names[group]==null||names[group].length==0||track<0)
-			throw new InvalidTrackException(new IOException("Invalid track selection"));
-		if(track>=names[group].length)track=0; // Preserve classic wrap.
-		try{
-			Level candidate=readTrackAt(group,track);
-			if(candidate==null)throw new IOException("Missing track");
-			if(group==IMPOSSIBLE_GROUP&&track==IMPOSSIBLE_TRACK&&
-				"Impossible".equals(getLevelName(group,track)))addImpossibleBoundaryPlatforms(candidate);
-			PreparedTrack prepared=prepare(candidate);
-			synchronized(this){
-				m_nullI=group;
-				m_fI=track;
-				publish(prepared);
-			}
-			return track;
-		}catch(IOException e){throw new InvalidTrackException(e);}
+			Selection selection=prepareSelection(group,track);
+			if(!commitSelection(selection))throw new InvalidTrackException(new IOException("Stale track selection"));
+			return selection.track;
 		}
+	}
+
+	/** Opaque prepared selection, tied to this loader and its publication revision. */
+	public static final class Selection {
+		private final Loader owner;
+		private final long revision;
+		private final int group,track;
+		private final PreparedTrack prepared;
+		private Selection(Loader owner,long revision,int group,int track,PreparedTrack prepared){
+			this.owner=owner;this.revision=revision;this.group=group;this.track=track;this.prepared=prepared;
+		}
+	}
+
+	public Selection prepareSelection(int group,int track) throws InvalidTrackException {
+		synchronized(selectionLock){
+			long revision;
+			synchronized(this){revision=selectionRevision;}
+			if(group<0||group>=names.length||names[group]==null||names[group].length==0||track<0)
+				throw new InvalidTrackException(new IOException("Invalid track selection"));
+			if(track>=names[group].length)track=0;
+			try{
+				Level candidate=readTrackAt(group,track);
+				if(candidate==null)throw new IOException("Missing track");
+				if(group==IMPOSSIBLE_GROUP&&track==IMPOSSIBLE_TRACK&&
+					"Impossible".equals(getLevelName(group,track)))addImpossibleBoundaryPlatforms(candidate);
+				return new Selection(this,revision,group,track,prepare(candidate));
+			}catch(IOException e){throw new InvalidTrackException(e);}
+		}
+	}
+
+	/** Constant-time publication only. No file I/O or selection-lock acquisition. */
+	public synchronized boolean commitSelection(Selection selection){
+		if(selection==null||selection.owner!=this||selection.revision!=selectionRevision)return false;
+		m_nullI=selection.group;m_fI=selection.track;
+		publish(selection.prepared);
+		return true;
 	}
 
 	private void addImpossibleBoundaryPlatforms(Level impossible) throws IOException {
@@ -425,6 +450,7 @@ public class Loader {
 		l1.setPreparedReplayGeometry(prepared.replayGeometry);
 		m_saaI=prepared.normals;m_daI=m_saaI.length;m_longI=prepared.maxX;m_distanceI=0;
 		m_eaI=m_faI=m_aI=m_kI=0;
+		selectionRevision++;
 		levels=l1;
 	}
 

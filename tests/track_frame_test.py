@@ -25,8 +25,12 @@ l=(r/"Levels/Loader.java").read_text()
 assert "public volatile Level levels;" in l
 assert "public void load(Level l1)" in l
 assert "synchronized(this){publish(prepared);}" in l
-select=l.split("public int _doIII(",1)[1].split("private void addImpossibleBoundaryPlatforms",1)[0]
-assert select.index("synchronized(selectionLock)")<select.index("readTrackAt(group,track)")<select.index("prepare(candidate)")<select.index("synchronized(this)")<select.index("publish(prepared)")
+select=l.split("public Selection prepareSelection(",1)[1].split("public synchronized boolean commitSelection(",1)[0]
+assert select.index("synchronized(selectionLock)")<select.index("readTrackAt(group,track)")<select.index("prepare(candidate)")
+commit=l.split("public synchronized boolean commitSelection(",1)[1].split("private void addImpossibleBoundaryPlatforms",1)[0]
+assert "selection.revision!=selectionRevision" in commit
+assert "publish(selection.prepared)" in commit
+assert "readTrackAt(" not in commit and "selectionLock" not in commit
 assert "private static PreparedTrack prepare(" in l
 assert "private void publish(PreparedTrack prepared)" in l
 print("Track frame consistency contract PASS")
