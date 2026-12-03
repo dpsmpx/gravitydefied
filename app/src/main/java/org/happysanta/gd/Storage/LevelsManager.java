@@ -457,7 +457,7 @@ public class LevelsManager {
 		if(target==null||!mrgIsAvailable(id))throw new IOException("Pack is not available");
 		File file=id==1?getDefaultEditedLevelsFile():ownedMrgFile(id);
 		if(id==1&&!file.isFile())file=null;
-		Loader candidate=new Loader(file);
+		Loader candidate=new Loader(file,storageContext.getAssets()::open);
 		int group=target.getSelectedLevel(),track=target.getSelectedTrack();
 		if(entry!=null){
 			group=entry.group;track=entry.track;

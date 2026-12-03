@@ -4,7 +4,6 @@ import org.happysanta.gd.Game.GameView;
 
 import java.io.DataInputStream;
 
-import static org.happysanta.gd.Helpers.getLevelLoader;
 import static org.happysanta.gd.Helpers.logDebug;
 
 public class Level {
@@ -86,7 +85,7 @@ public class Level {
 
 	/** Rendering-only footprint from the same pose used for the bike. */
 	public void drawPerspectiveShadow(GameView view,int left,int right,int height,int eyeX,int eyeY){
-		drawPerspectiveShadow(view,left,right,height,eyeX,eyeY,getLevelLoader().isShadowsEnabled());
+		drawPerspectiveShadow(view,left,right,height,eyeX,eyeY,view.isTrackShadowsEnabled());
 	}
 	public void drawPerspectiveShadow(GameView view,int left,int right,int height,int eyeX,int eyeY,boolean shadows){
 		if(points==null||pointsCount<2||!shadows)return;

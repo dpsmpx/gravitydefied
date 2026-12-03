@@ -154,7 +154,7 @@ for key in ("PERSPECTIVE_ENABLED","SHADOWS_ENABLED","DRIVER_SPRITE_ENABLED","BIK
 assert switch.index("success=true;")<switch.index("if(reset)gd.fullResetting=false;")
 assert "if(Settings.isKeyboardInMenuEnabled())gd.showKeyboardLayout();" in switch
 activity=(root.parent/"GDActivity.java").read_text()
-assert activity.index("if(Settings.isFullResetPending())")<activity.index("levelLoader = new Loader(levelsManager.getCurrentLevelsFile())")
+assert activity.index("if(Settings.isFullResetPending())")<activity.index("levelLoader = new Loader(levelsManager.getCurrentLevelsFile(),getApplicationContext().getAssets()::open)")
 assert "levelsManager.completeFullReset()" in activity
 startup=activity.split("if(Settings.isFullResetPending())",1)[1].split("levelLoader = new Loader",1)[0]
 assert startup.index("applyLivePresentation(true)")<startup.index("presentationReady.set(true)")

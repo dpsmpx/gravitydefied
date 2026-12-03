@@ -66,6 +66,20 @@ public class TrackLoadTest {
                 for(int i=0;i<3;i++){d.writeInt(1);d.writeInt(i==2?61:30);d.writeByte('A'+i);d.writeByte(0);}
                 record(d,false);record(d,true);
             }
+            // The source is captured once and follows this loader across pack replacements.
+            byte[] bundled=Files.readAllBytes(file);
+            byte[] distinct=bundled.clone();distinct[8]='Z';
+            java.util.concurrent.atomic.AtomicInteger readsA=new java.util.concurrent.atomic.AtomicInteger();
+            java.util.concurrent.atomic.AtomicInteger readsB=new java.util.concurrent.atomic.AtomicInteger();
+            Loader a=new Loader(null,name->{readsA.incrementAndGet();return new ByteArrayInputStream(bundled);});
+            Loader b=new Loader(null,name->{readsB.incrementAndGet();return new ByteArrayInputStream(distinct);});
+            yes(a.getLevelName(0,0).equals("A")&&b.getLevelName(0,0).equals("Z"));
+            int beforeB=readsB.get();
+            a._doIII(1,0);a.setLevelsFile(file.toFile());a.setLevelsFile(null);
+            yes(a.getLevelName(0,0).equals("A")&&readsB.get()==beforeB&&readsA.get()>2);
+            b.setLevelsFile(null);yes(b.getLevelName(0,0).equals("Z"));
+            try{new Loader((File)null);throw new AssertionError("implicit asset source accepted");}
+            catch(IOException expected){}
             Loader l=new Loader(file.toFile());
             Level old=l.levels;yes(old!=null&&old.pointsCount==3&&l.m_nullI==0&&l.m_fI==0);
             checkDigest(old);
