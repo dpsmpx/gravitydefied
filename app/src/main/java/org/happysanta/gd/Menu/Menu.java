@@ -184,7 +184,7 @@ public class Menu
 	// private AlertDialog alertDialog = null;
 	private Paint bgPaint;
 	private boolean rebuildingPresentation;
-	private volatile boolean packSwitchInFlight,packRecoveryRequired,scoreClearInFlight,scoreSaveInFlight,finishProgressInFlight;
+	private volatile boolean packSwitchInFlight,packRecoveryRequired,scoreClearInFlight,finishProgressInFlight;
 	private boolean installingPackPresentation;
 	public MenuScreen managerScreen;
 	public InstalledLevelsMenuScreen managerInstalledScreen;
@@ -736,7 +736,7 @@ public class Menu
 		}
 	}
 
-	/** Only the exact confirmation action for this finish may enqueue a score write. */
+	/** Only the exact confirmation action for this finish may accept a score. */
 	private void requestFinishScore(GDActivity gd,ActionMenuElement confirmed){
 		gd.runOnUiThread(()->{
 			if(!gd.alive||gd.isFinishing()||gd.isDestroyed()||gd.menu!=this||
@@ -749,48 +749,28 @@ public class Menu
 			if(displayed.getLevelId()!=manager.getCurrentId()||displayed.getLevel()!=levelIndex||
 					displayed.getTrack()!=track||displayed.getPlace(league,time)>=3)return;
 			final String name=new String(nameChars,StandardCharsets.UTF_8);
-			final ProgressDialog progress=ProgressDialog.show(gd,getString(R.string.highscores),
-					getString(R.string.please_wait),true,false);
-			scoreSaveInFlight=true;
-			cancelTrackStart();invalidateMenuReads();
-			menuLoop.submit(()->{
-				HighScores saved=null;
-				long begin=System.nanoTime();
-				try{
-					if(gd.alive&&gd.menu==this&&gd.levelsManager==manager&&currentMenu==finishedMenu&&
-							finishConfirmAction==confirmed&&manager.getCurrentId()==displayed.getLevelId())
-						saved=manager.recordHighScore(displayed,league,name,time);
-				}catch(RuntimeException e){logDebug("Finish score write failed");}
-				finally{reportFinishStage(scoreWriteProbe,"score write",begin);}
-				final HighScores result=saved;
-				gd.runOnUiThread(()->{
-					scoreSaveInFlight=false;wakeLoop();
-					if(!gd.alive||gd.isFinishing()||gd.isDestroyed()||gd.menu!=this||gd.levelsManager!=manager)return;
-					progress.dismiss();
-					if(currentMenu!=finishedMenu||finishConfirmAction!=confirmed||currentScores!=displayed)return;
-					if(result==null){
-						showAlert(getString(R.string.error),getString(R.string.score_save_failed),null);
-						return;
-					}
-					finishConfirmAction=null;
-					currentScores=result;
-					saveCompletedTrack();
-				});
-			});
+			finishConfirmAction=null;
+			saveCompletedTrack(name,league);
 		});
 	}
 
-	/** Apply the existing unlock and result presentation once; no score I/O here. */
 	private void saveCompletedTrack() {
+		saveCompletedTrack(null,leagueSelector.getSelectedOption());
+	}
+
+	/** Apply the legacy unlock calculation once, then atomically persist score and progress.
+	 * Do not publish success or allow teardown to save the uncommitted live selectors.
+	 */
+	private void saveCompletedTrack(String scoreName,int scoreLeague) {
+		finishProgressInFlight=true;
+		cancelTrackStart();invalidateMenuReads();
 		leagueCompleted = false;
-
+		final HighScores displayed=currentScores;
+		final long scoreTime=lastTrackTime;
+		final java.util.ArrayList<MenuElement> resultItems=new java.util.ArrayList<>();
 		finishedMenu.clear();
-		finishedMenu.addItem(new TextMenuElement(Html.fromHtml("<b>" + getString(R.string.time) + "</b>: " + finishedTime)));
-
-		String[] as = currentScores.getScores(leagueSelector.getSelectedOption());
-		for (int k = 0; k < as.length; k++)
-			if (as[k] != null)
-				finishedMenu.addItem(new TextMenuElement("" + (k + 1) + ". " + as[k]));
+		finishedMenu.addItem(new TextMenuElement(finishedTime));
+		finishedMenu.addItem(new TextMenuElement(getString(R.string.please_wait)));
 
 		byte byte0 = -1;
 		// logDebug("trackSelector.getUnlockedCount() = " + trackSelector.getUnlockedCount());
@@ -872,12 +852,13 @@ public class Menu
 			// if (unlockedTracks[levelSelector.getUnlockedCount()] == -1)
 			//	unlockedTracks[levelSelector.getUnlockedCount()] = 0;
 		} else {
-			trackSelector.performAction(MenuScreen.KEY_RIGHT);
+			trackSelector.setSelectedOption(trackSelector.getSelectedOption()+1);
+			selectedTrack[levelSelector.getSelectedOption()]=trackSelector.getSelectedOption();
 		}
 
 		// int completedCount = _bbII(levelSelector.getSelectedOption());
 		int completedCount = level.getUnlocked(levelSelector.getSelectedOption()); // TODO test
-		finishedMenu.addItem(new TextMenuElement(Html.fromHtml(String.format(getString(R.string.tracks_completed_tpl),
+		resultItems.add(new TextMenuElement(Html.fromHtml(String.format(getString(R.string.tracks_completed_tpl),
 				completedCount, trackNames[levelSelector.getSelectedOption()].length, difficultyLevels[levelSelector.getSelectedOption()]))));
 
 		if (!leagueCompleted) {
@@ -893,9 +874,9 @@ public class Menu
 			}
 
 			if (byte0 != -1) {
-				finishedMenu.addItem(new TextMenuElement(getString(R.string.congratulations) + leagues[byte0]));
+				resultItems.add(new TextMenuElement(getString(R.string.congratulations) + leagues[byte0]));
 				if (byte0 == 3)
-					finishedMenu.addItem(new TextMenuElement(getString(R.string.enjoy)));
+					resultItems.add(new TextMenuElement(getString(R.string.enjoy)));
 			} else {
 				boolean flag = true;
 				for (int i1 = 0; i1 < 3; i1++)
@@ -903,21 +884,18 @@ public class Menu
 						flag = false;
 
 				if (!flag)
-					finishedMenu.addItem(new TextMenuElement(getString(R.string.level_completed_text)));
+					resultItems.add(new TextMenuElement(getString(R.string.level_completed_text)));
 			}
 		}
 
 		if (!leagueCompleted)
-			finishedMenu.addItem(nextAction);
+			resultItems.add(nextAction);
 
 		finishedRestartAction.setText(getString(R.string.restart) + ": " + getLevelLoader().getLevelName(levelIndex, track));
-		finishedMenu.addItem(finishedRestartAction);
-		finishedMenu.addItem(createAction(ActionMenuElement.PLAY_MENU));
+		resultItems.add(finishedRestartAction);
+		resultItems.add(createAction(ActionMenuElement.PLAY_MENU));
 
-		// Persist on every classic finish, including an already unlocked league.
-		// Gate result actions before exposing the new screen. Retry only the
-		// captured write, never apply progression or insert the score again.
-		finishProgressInFlight=true;
+		// Only the pending state is visible until the transaction commits.
 		setCurrentMenuInternal(finishedMenu,false,true);
 		final GDActivity gd=getGDActivity();
 		final LevelsManager manager=gd.levelsManager;
@@ -925,7 +903,7 @@ public class Menu
 		final Level snapshot=captureFinishProgress();
 		final byte[] playerName=nameChars.clone();
 		final int unlockedLeague=byte0;
-		gd.runOnUiThread(()->persistFinishProgress(gd,manager,expected,snapshot,playerName,unlockedLeague));
+		gd.runOnUiThread(()->persistClassicFinish(gd,manager,expected,snapshot,displayed,scoreLeague,scoreName,scoreTime,playerName,unlockedLeague,resultItems));
 	}
 
 	/** The result's progress is captured once; only the private snapshot goes to storage. */
@@ -945,35 +923,47 @@ public class Menu
 		snapshot.setSelectedLeague(level.getSelectedLeague());
 		return snapshot;
 	}
-	private void persistFinishProgress(GDActivity gd,LevelsManager manager,Level expected,Level snapshot,
-			byte[] playerName,int unlockedLeague){
+	private void persistClassicFinish(GDActivity gd,LevelsManager manager,Level expected,Level snapshot,
+			HighScores displayed,int scoreLeague,String scoreName,long scoreTime,
+			byte[] playerName,int unlockedLeague,java.util.List<MenuElement> resultItems){
 		if(!gd.alive||gd.isFinishing()||gd.isDestroyed()||gd.menu!=this||gd.levelsManager!=manager||
 				!finishProgressInFlight||currentMenu!=finishedMenu)return;
 		final ProgressDialog progress=ProgressDialog.show(gd,getString(R.string.finished),
 				getString(R.string.please_wait),true,false);
 		menuLoop.submit(()->{
-			boolean success=false;
+			HighScores saved=null;
 			long begin=System.nanoTime();
 			try{
-				if(gd.alive&&gd.menu==this&&gd.levelsManager==manager&&currentMenu==finishedMenu&&finishProgressInFlight){
-					manager.persistFinishProgress(expected,snapshot);
-					Settings.setName(playerName);
-					success=true;
-				}
-			}catch(RuntimeException e){logDebug("Finish progress write failed");}
-			finally{reportFinishStage(progressWriteProbe,"progress write",begin);}
-			final boolean saved=success;
+				if(gd.alive&&gd.menu==this&&gd.levelsManager==manager&&currentMenu==finishedMenu&&finishProgressInFlight)
+					saved=manager.persistClassicFinish(expected,snapshot,displayed,scoreLeague,scoreName,scoreTime);
+			}catch(RuntimeException e){logDebug("Classic finish transaction failed");}
+			finally{reportFinishStage(scoreName==null?progressWriteProbe:scoreWriteProbe,
+					scoreName==null?"progress write":"score write",begin);}
+			final HighScores result=saved;
+			// Preferences are not part of SQLite. Their failure must never retry an already committed score.
+			if(result!=null){
+				try{Settings.setName(playerName);}
+				catch(RuntimeException e){logDebug("Finish name preference failed");}
+			}
 			gd.runOnUiThread(()->{
 				if(!gd.alive||gd.isFinishing()||gd.isDestroyed()||gd.menu!=this||gd.levelsManager!=manager)return;
 				progress.dismiss();
 				if(currentMenu!=finishedMenu||!finishProgressInFlight)return;
-				if(!saved){
-					new AlertDialog.Builder(gd).setTitle(R.string.error).setMessage(R.string.finish_progress_failed)
+				if(result==null){
+					new AlertDialog.Builder(gd).setTitle(R.string.error).setMessage(R.string.finish_transaction_failed)
 						.setCancelable(false)
-						.setPositiveButton(R.string.ok,(d,w)->persistFinishProgress(gd,manager,expected,snapshot,playerName,unlockedLeague))
+						.setPositiveButton(R.string.ok,(d,w)->persistClassicFinish(gd,manager,expected,snapshot,displayed,scoreLeague,scoreName,scoreTime,playerName,unlockedLeague,resultItems))
 						.setNegativeButton(R.string.exit,(d,w)->{gd.exiting=true;gd.destroyApp(false);}).show();
 					return;
 				}
+				currentScores=result;
+				finishedMenu.clear();
+				finishedMenu.addItem(new TextMenuElement(Html.fromHtml("<b>" + getString(R.string.time) + "</b>: " + finishedTime)));
+				String[] scores=result.getScores(scoreLeague);
+				for(int k=0;k<scores.length;k++)
+					if(scores[k]!=null)finishedMenu.addItem(new TextMenuElement(""+(k+1)+". "+scores[k]));
+				for(MenuElement item:resultItems)finishedMenu.addItem(item);
+				finishedMenu.highlightElement();
 				finishProgressInFlight=false;wakeLoop();
 				if(unlockedLeague!=-1)showAlert(getString(R.string.league_unlocked),
 						getString(R.string.league_unlocked_text)+leagues[unlockedLeague],null);
@@ -1636,7 +1626,7 @@ public class Menu
 	}
 
 	public synchronized void saveAll() {
-		if(packSwitchInFlight||packRecoveryRequired||getGDActivity().isEditorTest()||getGDActivity().isArcadeMode())return;
+		if(packSwitchInFlight||packRecoveryRequired||finishProgressInFlight||getGDActivity().isEditorTest()||getGDActivity().isArcadeMode())return;
 		try{saveProgressOrThrow();}
 		catch(Exception e){logDebug("saveAll exception: "+e);}
 	}
@@ -1655,7 +1645,7 @@ public class Menu
 		finally{reportFinishStage(progressWriteProbe,"progress write",progressBegin);}
 	}
 
-	public boolean isPackSwitchInFlight(){return packSwitchInFlight||packRecoveryRequired||scoreClearInFlight||scoreSaveInFlight||finishProgressInFlight;}
+	public boolean isPackSwitchInFlight(){return packSwitchInFlight||packRecoveryRequired||scoreClearInFlight||finishProgressInFlight;}
 	/** Confirmed transition: menu worker prepares, UI publishes, game worker waits.
 	 * No Activity recreation and no UI wait on a worker Future. */
 	public void requestPackSwitch(GDActivity gd,long id,org.happysanta.gd.Game.TrackCatalog.Entry entry,
@@ -1666,7 +1656,7 @@ public class Menu
 			boolean reset,java.util.function.Consumer<Boolean> completion){
 		final LevelsManager manager=gd.levelsManager;
 		if(!gd.alive||gd.isFinishing()||gd.isDestroyed()||gd.menu!=this||!gd.isMenuShown()||
-				currentMenu==null||packSwitchInFlight||scoreClearInFlight||scoreSaveInFlight||finishProgressInFlight||rebuildingPresentation||gd.isEditorTest()||
+				currentMenu==null||packSwitchInFlight||scoreClearInFlight||finishProgressInFlight||rebuildingPresentation||gd.isEditorTest()||
 				gd.isArcadeMode()||gd.isTrainingMode()||gd.isSpeedrunMode()){
 			completion.accept(false);return;
 		}

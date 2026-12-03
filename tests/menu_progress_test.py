@@ -49,9 +49,10 @@ assert db.execute("SELECT name,unlocked_easy FROM levels ORDER BY _id").fetchall
 assert save(99,[2]*9)==0
 assert "if(value.equals(preferences.getString(key,null)))return;" in (root/"Settings.java").read_text()
 manager=(root/"Storage/LevelsManager.java").read_text()
-captured=manager.split("public synchronized void persistFinishProgress(",1)[1].split("/**",1)[0]
+captured=manager.split("public synchronized HighScores persistClassicFinish(",1)[1].split("/**",1)[0]
 assert "expected!=currentLevel" in captured and "snapshot.getId()!=expected.getId()" in captured
-assert "dataSource.updateFinishProgress(snapshot)" in captured
+assert "dataSource.commitClassicFinish(snapshot,displayed,league,name,time)" in captured
+assert "displayed.getLevelId()!=snapshot.getId()" in captured
 checked=src.split("public synchronized void updateFinishProgress(",1)[1].split("public synchronized",1)[0]
 assert checked.index("getLevel(snapshot.getId())==null")<checked.index("updateLevel(snapshot)")
 # A retry of the same captured finish is idempotent and affects only its pack.
@@ -68,4 +69,33 @@ except ValueError:
     pass
 else:
     raise AssertionError("missing pack accepted")
-print("Menu and progress no-op contracts PASS")
+transaction=src.split("public synchronized HighScores commitClassicFinish(",1)[1].split("private Level cursorToLevel(",1)[0]
+assert transaction.index("db.beginTransaction()")<transaction.index("if(name!=null)result=recordHighScore(")<transaction.index("updateFinishProgress(snapshot)")<transaction.index("db.setTransactionSuccessful()")<transaction.index("db.endTransaction()")
+assert "finally{db.endTransaction();}" in transaction
+# Model both writes on the same connection, including failure after a score insert.
+db.execute("CREATE TABLE scores(pack INTEGER,time INTEGER)")
+db.commit()
+def atomic_finish(id,v,time=None,fail=False):
+    with db:
+        if time is not None:
+            db.execute("INSERT INTO scores VALUES (?,?)",(id,time))
+        finish_save(id,v)
+        if fail:
+            raise RuntimeError("injected post-progress failure")
+old=db.execute("SELECT unlocked_easy FROM levels WHERE _id=1").fetchone()
+for id in (1,99):
+    try:
+        atomic_finish(id,[4,0,-1,0,0,0,4,0,1],100,fail=True)
+    except (RuntimeError,ValueError):
+        pass
+    else:
+        raise AssertionError("injected transaction failure ignored")
+    assert db.execute("SELECT count(*) FROM scores").fetchone()==(0,)
+    assert db.execute("SELECT unlocked_easy FROM levels WHERE _id=1").fetchone()==old
+atomic_finish(1,[4,0,-1,0,0,0,4,0,1],100)
+assert db.execute("SELECT * FROM scores").fetchall()==[(1,100)]
+assert db.execute("SELECT unlocked_easy FROM levels WHERE _id=1").fetchone()==(4,)
+atomic_finish(1,[5,0,-1,0,0,0,5,0,1])
+assert db.execute("SELECT * FROM scores").fetchall()==[(1,100)]
+assert db.execute("SELECT unlocked_easy FROM levels WHERE _id=1").fetchone()==(5,)
+print("Menu and atomic finish progress contracts PASS")

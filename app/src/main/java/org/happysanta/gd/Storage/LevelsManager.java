@@ -540,10 +540,12 @@ public class LevelsManager {
 	}
 
 	/** A captured finish must never update a replaced or different active pack. */
-	public synchronized void persistFinishProgress(Level expected,Level snapshot){
+	public synchronized HighScores persistClassicFinish(Level expected,Level snapshot,HighScores displayed,
+			int league,String name,long time){
 		if(expected==null||expected!=currentLevel||snapshot==null||snapshot.getId()<=0||
-				snapshot.getId()!=expected.getId())throw new IllegalStateException("Stale finish progress");
-		dataSource.updateFinishProgress(snapshot);
+				snapshot.getId()!=expected.getId()||displayed==null||displayed.getLevelId()!=snapshot.getId())
+			throw new IllegalStateException("Stale finish progress");
+		return dataSource.commitClassicFinish(snapshot,displayed,league,name,time);
 	}
 
 	/** Read-only content comparison, not name or source-ID comparison. */
