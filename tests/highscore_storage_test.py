@@ -81,7 +81,7 @@ assert "currentMenu!=eraseScreen||isPackSwitchInFlight()" in clear
 assert "currentMenu==confirmed" in clear and "gd.levelsManager==manager" in clear
 assert clear.index("final boolean cleared=success")<clear.index("gd.runOnUiThread(",clear.index("final boolean cleared=success"))<clear.index("scoreClearInFlight=false")
 assert "if(cleared)" in clear and "setCurrentMenu(target,false)" in clear
-assert "scoreClearInFlight||rebuildingPresentation" in menu
+assert "scoreClearInFlight||scoreSaveInFlight||rebuildingPresentation" in menu
 # The scoped delete is idempotent and preserves the other pack's entire row.
 db.execute("DELETE FROM highscores WHERE level_id=?", (key[0],))
 assert count()==1 and read_row(key) is None and read_row(legacy)[0]==legacy_id

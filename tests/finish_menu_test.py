@@ -5,8 +5,19 @@ import re
 source=pathlib.Path("app/src/main/java/org/happysanta/gd/Menu/Menu.java").read_text()
 finish=source.split("private void saveCompletedTrack() {",1)[1].split("\n\t}",1)[0]
 assert not re.search(r"(?m)^\s*(System\.gc|Runtime\.getRuntime\(\)\.gc)\(",finish)
-assert re.search(r"if\(currentScores\.getPlace\([^\n]+\)<3\)\{\s*String name=[^\n]+;\s*long begin=System\.nanoTime\(\);\s*try\{currentScores=levelsManager\.recordHighScore\([^\n]+;\}",finish)
-assert finish.count("levelsManager.recordHighScore(")==1
+assert "recordHighScore(" not in finish
+confirm=source.split("private void requestFinishScore(",1)[1].split("private void saveCompletedTrack(",1)[0]
+assert confirm.count("manager.recordHighScore(")==1
+assert "confirmed!=finishConfirmAction" in confirm and "displayed.getPlace(league,time)>=3" in confirm
+assert "displayed.getLevelId()!=manager.getCurrentId()" in confirm
+assert confirm.index("scoreSaveInFlight=true")<confirm.index("menuLoop.submit(")<confirm.index("manager.recordHighScore(displayed,league,name,time)")<confirm.index("final HighScores result=saved")
+assert confirm.index("if(result==null)")<confirm.index("finishConfirmAction=null;")<confirm.index("currentScores=result;")<confirm.index("saveCompletedTrack();")
+assert "score_save_failed" in confirm and "currentScores!=displayed" in confirm
+assert "requestFinishScore(gd,(ActionMenuElement)item);" in source
+case=source.split("case 2: // Finished",1)[1].split("case 3: // Training finish",1)[0]
+assert "finishConfirmAction=null;" in case and "finishConfirmAction=createAction(ActionMenuElement.OK);" in case
+assert "else {\n\t\t\t\t\tsaveCompletedTrack();" in case
+assert "recordHighScore(" not in case
 assert "saveAll();" in finish and "level.setUnlocked(" in finish
 assert "setCurrentMenu(finishedMenu, false);" in finish
 for label in ("score read","score write","progress write"):
