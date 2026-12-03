@@ -175,6 +175,12 @@ jobs:
           javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Levels/{LevelHeader,MrgValidator}.java app/src/main/java/org/happysanta/gd/Game/TrackHistoryKey.java tests/{MrgValidatorTest,TrackHistoryKeyTest}.java
           java -cp /tmp/gd-tests TrackHistoryKeyTest
 
+      - name: Test isolated training and speedrun accounting
+        run: |
+          mkdir -p /tmp/gd-tests
+          javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Game/{TrainingAttempt,SpeedrunSession}.java tests/ModeStatisticsTest.java
+          java -cp /tmp/gd-tests ModeStatisticsTest
+
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
 

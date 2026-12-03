@@ -519,4 +519,10 @@
     <string name="stats_geometry_unique">Прохождения по геометрии</string>
     <string name="stats_legacy_warning">История этой позиции (геометрия не подтверждена). Не включена в данные выше.</string>
     <string name="catalog_legacy_history">В этой старой позиции есть избранное или история. Они не присваиваются автоматически текущей геометрии.</string>
+    <string name="stats_modes">Статистика тренировок и спидранов</string>
+    <string name="stats_modes_note">Отдельные счётчики тренировок и спидранов. Аркада и тесты редактора исключены. Время учитывается при завершении или прерывании попытки/сессии.</string>
+    <string name="stats_checkpoints">Сохранено контрольных точек</string>
+    <string name="stats_checkpoint_restores">Восстановлений контрольных точек</string>
+    <string name="stats_speedrun_sessions">Сессии спидранов</string>
+    <string name="stats_speedrun_tracks">Трасс пройдено в спидранах</string>
 </resources>

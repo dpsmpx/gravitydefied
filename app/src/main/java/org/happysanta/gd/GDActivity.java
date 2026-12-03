@@ -126,6 +126,8 @@ public class GDActivity extends Activity implements Runnable {
 	private final java.util.concurrent.atomic.AtomicLong ghostGeneration=new java.util.concurrent.atomic.AtomicLong(),libraryGeneration=new java.util.concurrent.atomic.AtomicLong();
 	private ReplayIdentity activeReplayIdentity;
 	private PlayerStatistics playerStatistics;
+	private org.happysanta.gd.Storage.ModeStatistics modeStatistics;
+	private final TrainingAttempt trainingAttempt=new TrainingAttempt();
 	private boolean statisticsAttemptActive;
 	private RaceTelemetry raceTelemetry;
 	private String statisticsTrackKey;
@@ -172,15 +174,21 @@ public class GDActivity extends Activity implements Runnable {
 	public static long speedrunNow() { return android.os.SystemClock.elapsedRealtime(); }
 	public long getSpeedrunBest(String key) { return new SpeedrunRecords(this).best(key); }
 
-	public void startSpeedrun(SpeedrunSession session) {
+	public synchronized void startSpeedrun(SpeedrunSession session) {
+		if(session==null)throw new IllegalArgumentException("Missing session");
+		leaveSpeedrun();
 		setTrainingMode(false);
 		endStatisticsAttempt(PlayerStatistics.Outcome.ABANDONED);
 		speedrun = session;
+		modeStatistics.startSpeedrun();
 	}
 
-	public void leaveSpeedrun() {
+	public synchronized void leaveSpeedrun() {
 		SpeedrunSession session = speedrun;
-		if (session != null) session.abort(speedrunNow());
+		if (session != null){
+			session.abort(speedrunNow());
+			modeStatistics.endSpeedrun(session);
+		}
 		speedrun = null;
 	}
 
@@ -199,7 +207,7 @@ public class GDActivity extends Activity implements Runnable {
 	public boolean isTrainingMode() { return trainingMode; }
 	public boolean hasTrainingCheckpoint() { return trainingCheckpoint != null; }
 
-	public void setTrainingMode(boolean enabled) {
+	public synchronized void setTrainingMode(boolean enabled) {
 		if (enabled != trainingMode) endStatisticsAttempt(PlayerStatistics.Outcome.ABANDONED);
 		trainingMode = enabled;
 		if(!enabled){arcadeRules=null;clearArcadeSnapshots();arcadeRecoveries=0;}
@@ -220,6 +228,7 @@ public class GDActivity extends Activity implements Runnable {
 					? physEngine.captureCheckpoint() : null;
 			if (checkpoint != null) {
 				trainingCheckpoint = checkpoint;
+				if(!editorTest&&!isArcadeMode()&&!isSpeedrunMode())modeStatistics.checkpoint(false);
 				gameView.showInfoMessage(getString(R.string.checkpoint_saved), 1500);
 			} else {
 				gameView.showInfoMessage(getString(R.string.checkpoint_unavailable), 1500);
@@ -231,12 +240,17 @@ public class GDActivity extends Activity implements Runnable {
 
 	private boolean restoreTrainingCheckpoint() {
 		if (!trainingMode || !physEngine.restoreCheckpoint(trainingCheckpoint)) return false;
+		endStatisticsAttempt(PlayerStatistics.Outcome.ABANDONED);
 		replayRecorder.cancel();
 		gameView._casevV();
 		startedTime = System.currentTimeMillis();
 		m_forJ = startedTime;
 		finishedTime = pausedTime = pausedTimeStarted = m_byteJ = 0L;
 		frozenRaceElapsed=-1;finishTransition.cancel();
+		if(!editorTest&&!isArcadeMode()&&!isSpeedrunMode()){
+			modeStatistics.checkpoint(true);
+			startStatisticsAttempt();
+		}
 		gameView.showInfoMessage(getString(R.string.checkpoint_restored), 1500);
 		return true;
 	}
@@ -260,7 +274,10 @@ public class GDActivity extends Activity implements Runnable {
 		return playerStatistics.snapshot(PlayerStatistics.trackKey(levelsManager.getCurrentId(),menu.getSelectedLevel(),menu.getSelectedTrack()));
 	}
 
+	public org.happysanta.gd.Storage.ModeStatistics.Snapshot getModeStatistics(){return modeStatistics.snapshot();}
+
 	private synchronized void startStatisticsAttempt() {
+		if(trainingAttempt.begin(trainingMode,isArcadeMode(),editorTest,isSpeedrunMode()))modeStatistics.startTraining();
 		if (!trainingMode && !isSpeedrunMode() && !statisticsAttemptActive) {
 			statisticsAttemptActive = true;
 			statisticsTrackKey = PlayerStatistics.geometryKey(levelsManager.getCurrentId(),levelLoader.m_nullI,levelLoader.levels.getSourceGeometry());
@@ -277,6 +294,7 @@ public class GDActivity extends Activity implements Runnable {
 	}
 
 	private synchronized void endStatisticsAttempt(PlayerStatistics.Outcome outcome) {
+		if(trainingAttempt.end())modeStatistics.endTraining(outcome,Math.max(0,getRaceElapsedMillis()));
 		if (statisticsAttemptActive) {
 			statisticsAttemptActive = false;
 			long begin=System.nanoTime();
@@ -314,6 +332,7 @@ public class GDActivity extends Activity implements Runnable {
 
 		shared = this;
 		playerStatistics = new PlayerStatistics(this);
+		modeStatistics=new org.happysanta.gd.Storage.ModeStatistics(this);
 
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
 			getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
@@ -869,7 +888,7 @@ public class GDActivity extends Activity implements Runnable {
 					pausedTimeStarted = 0L;
 					if (!trainingMode && !isSpeedrunMode()) replayRecorder.start();
 					startStatisticsAttempt();
-					if (!editorTest && !isArcadeMode()) new TrackCatalogStore(this).markPlayed(levelsManager.getCurrentId(),levelLoader.m_nullI,levelLoader.levels.getSourceGeometry());
+					if (!trainingMode && !isSpeedrunMode() && !editorTest && !isArcadeMode()) new TrackCatalogStore(this).markPlayed(levelsManager.getCurrentId(),levelLoader.m_nullI,levelLoader.levels.getSourceGeometry());
 				}
 
 				if (k == 0 || k == 1 || k == 2) sampleStatistics(PHYSICS_STEP_NANOS);
@@ -930,6 +949,7 @@ public class GDActivity extends Activity implements Runnable {
 								logDebug("Speedrun track load failed: " + e);
 							}
 						}
+						modeStatistics.endSpeedrun(session);
 						if (session.isFinished()) new SpeedrunRecords(this).save(session.recordKey, session.elapsed(speedrunNow()));
 						menu.showMenu(4);
 						if (menu.canStartTrack()) restart(true);
@@ -959,6 +979,7 @@ public class GDActivity extends Activity implements Runnable {
 		//}
 
 		endStatisticsAttempt(PlayerStatistics.Outcome.ABANDONED);
+		leaveSpeedrun();
 		Helpers.logDebug("game thread finished, destroyApp(false) next");
 
 		// finish();

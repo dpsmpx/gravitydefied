@@ -56,7 +56,7 @@ public class Menu
 	private Command okCommand;
 	private Command backCommand;
 	private MenuScreen mainMenu;
-	private MenuScreen statisticsMenu, achievementsMenu, trackStatisticsMenu;
+	private MenuScreen statisticsMenu, achievementsMenu, trackStatisticsMenu,modeStatisticsMenu;
 	private MenuScreen trainingPauseMenu, trainingResultMenu;
 	private MenuScreen editorTestPause,editorTestResult,editorReturn;
 	private MenuScreen arcadePause,arcadeResult;
@@ -349,6 +349,7 @@ public class Menu
 				mainMenu = new MenuScreen(getString(R.string.main), null);
 				statisticsMenu = new MenuScreen(getString(R.string.player_statistics), mainMenu);
 				achievementsMenu = new MenuScreen(getString(R.string.achievements), statisticsMenu);
+				modeStatisticsMenu=new MenuScreen(getString(R.string.stats_modes),statisticsMenu);
 				playMenu = new MenuScreen(getString(R.string.play), mainMenu);
 				trackStatisticsMenu = new MenuScreen(getString(R.string.track_statistics), playMenu);
 				managerScreen = new MenuScreen(getString(R.string.mods), mainMenu);
@@ -1328,6 +1329,8 @@ public class Menu
 
 		if (newMenu == statisticsMenu && statisticsMenu != null) {
 			refreshStatistics();
+		} else if(newMenu==modeStatisticsMenu&&modeStatisticsMenu!=null){
+			refreshModeStatistics();
 		} else if (newMenu == achievementsMenu && achievementsMenu != null) {
 			refreshAchievements();
 		} else if (newMenu == trackStatisticsMenu && trackStatisticsMenu != null) {
@@ -1921,8 +1924,31 @@ public class Menu
 		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_front_landings) + ": " + stats.frontLandings));
 		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_rear_landings) + ": " + stats.rearLandings));
 		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_telemetry_note)));
+		statisticsMenu.addItem(new SimpleMenuElementNew(getString(R.string.stats_modes),modeStatisticsMenu,this));
 		statisticsMenu.addItem(new SimpleMenuElementNew(getString(R.string.achievements), achievementsMenu, this));
 		statisticsMenu.addItem(createAction(ActionMenuElement.BACK));
+	}
+
+	private void refreshModeStatistics(){
+		org.happysanta.gd.Storage.ModeStatistics.Snapshot s=getGDActivity().getModeStatistics();
+		modeStatisticsMenu.clear();
+		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_modes_note)));
+		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.training_mode)));
+		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_attempts)+": "+s.trainingAttempts));
+		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_finishes)+": "+s.trainingFinishes));
+		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_crashes)+": "+s.trainingCrashes));
+		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_abandoned)+": "+s.trainingAbandoned));
+		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_race_time)+": "+formatStatisticsTime(s.trainingMillis)));
+		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_checkpoints)+": "+s.checkpoints));
+		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_checkpoint_restores)+": "+s.restores));
+		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_speedrun_sessions)));
+		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_attempts)+": "+s.speedrunStarted));
+		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_finishes)+": "+s.speedrunFinished));
+		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_abandoned)+": "+s.speedrunAborted));
+		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_speedrun_tracks)+": "+s.speedrunTracks));
+		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_crashes)+": "+s.speedrunCrashes));
+		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_race_time)+": "+formatStatisticsTime(s.speedrunMillis)));
+		modeStatisticsMenu.addItem(createAction(ActionMenuElement.BACK));
 	}
 
 	private String ghostModeLabel() {
