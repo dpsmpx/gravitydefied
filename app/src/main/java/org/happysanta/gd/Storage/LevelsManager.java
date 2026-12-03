@@ -777,8 +777,7 @@ public class LevelsManager {
 		if(edited.exists()&&!edited.delete())throw new IOException("Unable to remove edited original");
 		ReplayStore.deleteForLevelChecked(1);
 		dataSource.resetClassicProgress();
-		Settings.resetAll();
-		Settings.setFullResetPending(false);
+		Settings.finishFullReset();
 	}
 
 	/** Retain the selected installed pack when valid; otherwise use bundled original. */

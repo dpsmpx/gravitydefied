@@ -762,11 +762,17 @@ public class GDActivity extends Activity implements Runnable {
 						levelsManager.reload();
 						// The game worker may wait for UI; the UI never waits for this worker.
 						java.util.concurrent.CountDownLatch applied=new java.util.concurrent.CountDownLatch(1);
+						java.util.concurrent.atomic.AtomicBoolean presentationReady=new java.util.concurrent.atomic.AtomicBoolean();
 						runOnUiThread(()->{
-							try{if(alive&&!isFinishing()&&!isDestroyed())applyLivePresentation(true);}
+							try{
+								if(alive&&!isFinishing()&&!isDestroyed()){
+									applyLivePresentation(true);
+									presentationReady.set(true);
+								}
+							}catch(RuntimeException failure){logDebug("Reset presentation failed: "+failure);}
 							finally{applied.countDown();}
 						});
-						if(!applied.await(5,java.util.concurrent.TimeUnit.SECONDS)||!alive)
+						if(!applied.await(5,java.util.concurrent.TimeUnit.SECONDS)||!alive||!presentationReady.get())
 							throw new IOException("Reset presentation unavailable");
 					}catch(Exception failure){
 						logDebug("Interrupted reset recovery failed: "+failure);

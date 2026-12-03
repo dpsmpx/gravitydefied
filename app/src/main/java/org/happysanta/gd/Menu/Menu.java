@@ -1590,10 +1590,14 @@ public class Menu
 						if(!reset)mapEditorController.retainDraftFrom(previousEditor);
 						if(reset)gd.physEngine._doIV(_jvI());
 						setCurrentMenu(reset?mainMenu:playMenu,false);
-						if(reset)gd.fullResetting=false;
+						if(reset){
+							if(Settings.isKeyboardInMenuEnabled())gd.showKeyboardLayout();
+							else gd.hideKeyboardLayout();
+						}
 						addCommands();gd.invalidateOptionsMenu();
 						gd.gameView.postInvalidateOnAnimation();
 						success=true;
+						if(reset)gd.fullResetting=false;
 					}
 				}catch(RuntimeException ex){logDebug("Pack publication failed: "+ex);}
 				finally{

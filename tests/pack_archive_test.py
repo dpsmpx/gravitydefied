@@ -110,16 +110,29 @@ assert "level!=manager.getCurrentLevel()" in menu_source.split("private synchron
 editor=(menu/"MapEditorController.java").read_text().split("private void savePack(",1)[1].split("private void usePack(",1)[0]
 assert "switchPackAsync(gd,savedId,null" in editor and "restartApp(" not in editor
 reset=manager.split("public synchronized void completeFullReset()",1)[1].split("public synchronized PreparedPack prepareResetPack()",1)[0]
-assert reset.index("Settings.setFullResetPending(true)")<reset.index("edited.delete()")<reset.index("ReplayStore.deleteForLevelChecked(1)")<reset.index("dataSource.resetClassicProgress()")<reset.index("Settings.resetAll()")<reset.index("Settings.setFullResetPending(false)")
+assert reset.index("Settings.setFullResetPending(true)")<reset.index("edited.delete()")<reset.index("ReplayStore.deleteForLevelChecked(1)")<reset.index("dataSource.resetClassicProgress()")<reset.index("Settings.finishFullReset()")
 assert "ReplayStore.deleteAll()" not in reset
 transaction=source.split("public synchronized void resetClassicProgress()",1)[1].split("public synchronized boolean updatePackLabels",1)[0]
 assert transaction.index("db.beginTransaction()")<transaction.index("resetAllLevelsSettings()")<transaction.index("clearHighScores(0)")<transaction.index("updateLevelMetadata(original)")<transaction.index("db.setTransactionSuccessful()")<transaction.index("db.endTransaction()")
 assert "finally{db.endTransaction();}" in transaction
 settings=(root.parent/"Settings.java").read_text()
 assert "preferences.edit().putBoolean(RESET_PENDING,pending).commit()" in settings
+defaults=settings.split("public static void finishFullReset()",1)[1].split("public static String getLanguage()",1)[0]
+assert defaults.index("preferences.edit()")<defaults.index(".putString(LANGUAGE,LANGUAGE_DEFAULT)")<defaults.index(".putBoolean(RESET_PENDING,false)")<defaults.index(".commit()")
+assert defaults.count(".commit()")==1
+assert "if(!committed)" in defaults and "setFullResetPending(true)" in defaults
+assert ".clear()" not in defaults and ".putLong(LEVEL_ID" not in defaults
+for key in ("PERSPECTIVE_ENABLED","SHADOWS_ENABLED","DRIVER_SPRITE_ENABLED","BIKE_SPRITE_ENABLED","LOOK_AHEAD_ENABLED","VIBRATE_ENABLED","KEYBOARD_IN_MENU_ENABLED","INPUT_OPTION","LEVELS_SORT","NAME","camera_viewport","analog_stick","tilt_steering","touch_layout_v1","ghost_mode","GamePalette.PREFERENCE"):
+    assert key in defaults
+assert switch.index("success=true;")<switch.index("if(reset)gd.fullResetting=false;")
+assert "if(Settings.isKeyboardInMenuEnabled())gd.showKeyboardLayout();" in switch
 activity=(root.parent/"GDActivity.java").read_text()
 assert activity.index("if(Settings.isFullResetPending())")<activity.index("levelLoader = new Loader(levelsManager.getCurrentLevelsFile())")
 assert "levelsManager.completeFullReset()" in activity
+startup=activity.split("if(Settings.isFullResetPending())",1)[1].split("levelLoader = new Loader",1)[0]
+assert startup.index("applyLivePresentation(true)")<startup.index("presentationReady.set(true)")
+assert "catch(RuntimeException failure)" in startup
+assert "!presentationReady.get()" in startup
 full=menu_source.split("private void resetAll()",1)[1].split("public void removeCommands()",1)[0]
 assert "requestPackTransition(" in full and "destroyApp(" not in full
 # SQLite rollback must preserve archived progress and scores when a later reset step fails.
