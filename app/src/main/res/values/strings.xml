@@ -436,6 +436,6 @@
     <string name="editor_restore_failed">Could not restore the original track. Test isolation remains active; retry Return or restart the app.</string>
     <string name="editor_save_copy">Save as separate pack</string>
     <string name="editor_overwrite">Overwrite installed pack</string>
-    <string name="editor_overwrite_warning">Overwriting resets the installed pack's records, unlocks and replays. Save a separate copy to preserve them. Continue?</string>
+    <string name="editor_overwrite_warning">Overwriting resets records, unlocks and replays for the installed pack. Save a separate copy to preserve them. Continue?</string>
     <string name="editor_use_copy_notice">Save the current draft as a separate pack and activate it? Existing progress is preserved.</string>
 </resources>
