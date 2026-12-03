@@ -36,22 +36,22 @@ import java.util.ArrayList;
 import java.util.HashMap;
 
 import static org.happysanta.gd.Helpers.getGDActivity;
-import static org.happysanta.gd.Helpers.getGameMenu;
-import static org.happysanta.gd.Helpers.getString;
 import static org.happysanta.gd.Helpers.getTimestamp;
-import static org.happysanta.gd.Helpers.isOnline;
 import static org.happysanta.gd.Helpers.logDebug;
-import static org.happysanta.gd.Helpers.showAlert;
 
 public class LevelsManager {
 
-	private LevelsDataSource dataSource;
+	private final GDActivity owner;
+	private final android.content.Context storageContext;
+	private final LevelsDataSource dataSource;
+	private volatile boolean closed;
 	private boolean dbOK = false;
 	private volatile Level currentLevel;
 
-	public LevelsManager() {
-		GDActivity gd = getGDActivity();
-		dataSource = new LevelsDataSource(gd);
+	public LevelsManager(GDActivity owner) {
+		this.owner=java.util.Objects.requireNonNull(owner);
+		storageContext=owner.getApplicationContext();
+		dataSource = new LevelsDataSource(storageContext);
 
 		try {
 			dataSource.open();
@@ -102,7 +102,23 @@ public class LevelsManager {
 	}
 
 	public synchronized void closeDataSource() {
+		if(closed)return;
+		closed=true;
 		dataSource.close();
+	}
+
+	private boolean ownerLive(){return !closed&&owner.ownsLiveUi()&&owner.levelsManager==this;}
+	private void requireLiveOwner()throws IOException{
+		if(!ownerLive())throw new java.io.InterruptedIOException("Pack operation cancelled");
+	}
+	private String getString(int resource){return owner.getString(resource);}
+	private void showAlert(String title,String message,Runnable listener){
+		owner.runOnUiThread(()->{
+			if(!ownerLive())return;
+			new AlertDialog.Builder(owner).setTitle(title).setMessage(message)
+				.setPositiveButton(R.string.ok,(d,w)->{if(listener!=null&&ownerLive())listener.run();})
+				.setOnCancelListener(d->{if(listener!=null&&ownerLive())listener.run();}).show();
+		});
 	}
 
 	public long getCurrentId() {
@@ -127,14 +143,14 @@ public class LevelsManager {
 
 	public File getCurrentLevelsFile() {
 		if (currentLevel.getId() > 1)
-			return getMrgFileById(currentLevel.getId());
+			return ownedMrgFile(currentLevel.getId());
 
 		File edited = getDefaultEditedLevelsFile();
 		return edited.isFile() && edited.canRead() ? edited : null;
 	}
 
 	public File getDefaultEditedLevelsFile() {
-		return new File(getLevelsDirectory(), DEFAULT_EDITED_MRG_NAME);
+		return new File(ownedLevelsDirectory(), DEFAULT_EDITED_MRG_NAME);
 	}
 
 	public LevelPackEditor.Pack readPack(Level level) throws Exception {
@@ -149,12 +165,12 @@ public class LevelsManager {
 					return LevelPackEditor.read(in, level.getName(), level.getAuthor());
 				}
 			}
-			try (InputStream in = getGDActivity().getAssets().open("levels.mrg")) {
+			try (InputStream in = storageContext.getAssets().open("levels.mrg")) {
 				return LevelPackEditor.read(in, level.getName(), level.getAuthor());
 			}
 		}
 
-		File file = getMrgFileById(level.getId());
+		File file = ownedMrgFile(level.getId());
 		if (file == null || !file.isFile() || !file.canRead()) {
 			throw new IOException("Unable to read level pack");
 		}
@@ -166,14 +182,15 @@ public class LevelsManager {
 	/** Read-only byte-for-byte export, including the unmodified bundled original. */
 	public InputStream openPackBytes(long id)throws IOException{
 		if(id<=0||dataSource.getAnyLevel(id)==null)throw new IOException("Unknown pack");
-		File file=id==1?getDefaultEditedLevelsFile():getMrgFileById(id);
-		if(id==1&&!file.isFile())return getGDActivity().getAssets().open("levels.mrg");
+		File file=id==1?getDefaultEditedLevelsFile():ownedMrgFile(id);
+		if(id==1&&!file.isFile())return storageContext.getAssets().open("levels.mrg");
 		if(!file.isFile()||!file.canRead())throw new IOException("Pack is not readable");
 		return new FileInputStream(file);
 	}
 
 	/** Metadata-only change. The bundled original keeps its upstream attribution. */
 	public synchronized void renameInstalledPack(long id,PackMetadata labels)throws IOException{
+		requireLiveOwner();
 		Level stored=dataSource.getLevel(id);
 		if(id<=1||stored==null||stored.isDefault())throw new IOException("Pack metadata is read-only");
 		if(!dataSource.updatePackLabels(id,labels))throw new IOException("Unable to update pack metadata");
@@ -197,8 +214,9 @@ public class LevelsManager {
 	}
 
 	public synchronized long saveEditedPack(long levelId, LevelPackEditor.Pack pack) throws Exception {
+		requireLiveOwner();
 		if (levelId <= 0) {
-			File temp = File.createTempFile("gravitydefied-editor-", ".mrg", getGDActivity().getCacheDir());
+			File temp = File.createTempFile("gravitydefied-editor-", ".mrg", storageContext.getCacheDir());
 			try {
 				try (OutputStream out = new FileOutputStream(temp)) {
 					LevelPackEditor.write(pack, out);
@@ -212,7 +230,7 @@ public class LevelsManager {
 		}
 
 		if(dataSource.getLevel(levelId)==null)throw new IOException("Pack is not installed");
-		File target = levelId == 1 ? getDefaultEditedLevelsFile() : getMrgFileById(levelId);
+		File target = levelId == 1 ? getDefaultEditedLevelsFile() : ownedMrgFile(levelId);
 		if (target == null) {
 			throw new IOException("Unable to save level pack");
 		}
@@ -279,7 +297,7 @@ public class LevelsManager {
 		if (id == 1) // This is default built-in levels.mrg
 			return true;
 
-		File file = getMrgFileById(id);
+		File file = ownedMrgFile(id);
 		return file != null && file.isFile() && file.canRead();
 	}
 
@@ -288,10 +306,11 @@ public class LevelsManager {
 	}
 
 	public synchronized long install(File file, String name, String author, long apiId) throws Exception {
+		requireLiveOwner();
 		if (file == null || !file.isFile() || !file.canRead()) {
 			throw new IOException("Unable to read " + (file == null ? "level file" : file.getAbsolutePath()));
 		}
-		if (!isSpaceAvailable(file.length())) {
+		if (!ownedSpaceAvailable(file.length())) {
 			throw new Exception(getString(R.string.e_no_space_left));
 		}
 
@@ -316,7 +335,7 @@ public class LevelsManager {
 			throw new Exception(getString(R.string.e_cannot_save_level));
 		}
 
-		File newFile = getMrgFileById(id);
+		File newFile = ownedMrgFile(id);
 		try {
 			copy(file, newFile);
 		} catch (Exception e) {
@@ -330,13 +349,14 @@ public class LevelsManager {
 	}
 
 	public long install(Uri uri, String name, String author, long apiId) throws Exception {
+		requireLiveOwner();
 		if (uri == null) {
 			throw new IOException("No level file selected");
 		}
 
-		File temp = File.createTempFile("gravitydefied-import-", ".mrg", getGDActivity().getCacheDir());
+		File temp = File.createTempFile("gravitydefied-import-", ".mrg", storageContext.getCacheDir());
 		try {
-			InputStream input = getGDActivity().getContentResolver().openInputStream(uri);
+			InputStream input = storageContext.getContentResolver().openInputStream(uri);
 			if (input == null) {
 				throw new IOException("Unable to open selected file");
 			}
@@ -352,12 +372,14 @@ public class LevelsManager {
 	}
 
 	public void installAsync(Uri uri, String name, String author, long apiId, final DoubleCallback callback) {
-		GDActivity gd = getGDActivity();
+		if(!ownerLive())return;
+		GDActivity gd = owner;
 		final ProgressDialog progressDialog = ProgressDialog.show(gd, getString(R.string.install), getString(R.string.installing), true);
 
 		new AsyncInstallLevel() {
 			@Override
 			protected void onPostExecute(Object result) {
+				if(!ownerLive())return;
 				progressDialog.dismiss();
 
 				if (result instanceof Throwable) {
@@ -376,12 +398,18 @@ public class LevelsManager {
 	}
 
 	public void installAsync(File file, String name, String author, long apiId, final DoubleCallback callback) {
-		GDActivity gd = getGDActivity();
+		installFileAsync(file,name,author,apiId,callback,false);
+	}
+	private void installFileAsync(File file,String name,String author,long apiId,DoubleCallback callback,boolean deleteSource){
+		if(!ownerLive()){if(deleteSource)file.delete();return;}
+		GDActivity gd = owner;
 		final ProgressDialog progressDialog = ProgressDialog.show(gd, getString(R.string.install), getString(R.string.installing), true);
 
 		new AsyncInstallLevel() {
 			@Override
 			protected void onPostExecute(Object result) {
+				if(deleteSource)file.delete();
+				if(!ownerLive())return;
 				progressDialog.dismiss();
 
 				if (result instanceof Throwable) {
@@ -410,7 +438,7 @@ public class LevelsManager {
 	}
 	public void load(Level level) throws RuntimeException {
 		if(level==null)return;
-		GDActivity gd=getGDActivity();
+		GDActivity gd=owner;
 		long id=level.getId();
 		gd.runOnUiThread(()->switchPackAsync(gd,id,null,success->{
 			if(!success)showAlert(getString(R.string.error),getString(R.string.catalog_selection_failed),null);
@@ -418,7 +446,7 @@ public class LevelsManager {
 	}
 	public void switchPackAsync(GDActivity gd,long id,org.happysanta.gd.Game.TrackCatalog.Entry entry,
 			java.util.function.Consumer<Boolean> completion){
-		if(gd.menu==null||gd.levelsManager!=this){completion.accept(false);return;}
+		if(gd!=owner||!ownerLive()||gd.menu==null){completion.accept(false);return;}
 		gd.menu.requestPackSwitch(gd,id,entry,completion);
 	}
 
@@ -427,7 +455,7 @@ public class LevelsManager {
 		Level previous=currentLevel;
 		Level target=dataSource.getLevel(id);
 		if(target==null||!mrgIsAvailable(id))throw new IOException("Pack is not available");
-		File file=id==1?getDefaultEditedLevelsFile():getMrgFileById(id);
+		File file=id==1?getDefaultEditedLevelsFile():ownedMrgFile(id);
 		if(id==1&&!file.isFile())file=null;
 		Loader candidate=new Loader(file);
 		int group=target.getSelectedLevel(),track=target.getSelectedTrack();
@@ -504,12 +532,14 @@ public class LevelsManager {
 
 	/** Soft deletion retains original identity and all files; archived packs cannot be loaded. */
 	public synchronized void archivePack(long id)throws IOException{
+		requireLiveOwner();
 		if(id<=1||id==Settings.getLevelId()||currentLevel!=null&&id==currentLevel.getId())
 			throw new IOException(getString(R.string.pack_archive_protected));
 		if(!mrgIsAvailable(id)||!dataSource.setArchived(id,true))
 			throw new IOException(getString(R.string.pack_archive_failed));
 	}
 	public synchronized void restoreArchivedPack(long id)throws IOException{
+		requireLiveOwner();
 		if(id<=1||!mrgIsAvailable(id)||!dataSource.setArchived(id,false))
 			throw new IOException(getString(R.string.pack_restore_failed));
 	}
@@ -519,7 +549,8 @@ public class LevelsManager {
 	public boolean isArchived(long id){return dataSource.isArchived(id);}
 
 	public void archiveAsync(Level level,final Runnable callback){
-		GDActivity gd=getGDActivity();
+		if(!ownerLive())return;
+		GDActivity gd=owner;
 		final ProgressDialog progress=ProgressDialog.show(gd,getString(R.string.pack_archive),getString(R.string.pack_archive_working),true,false);
 		final long id=level.getId();
 		new AsyncTask<Void,Void,Exception>(){
@@ -527,7 +558,7 @@ public class LevelsManager {
 				try{archivePack(id);return null;}catch(Exception e){return e;}
 			}
 			@Override protected void onPostExecute(Exception error){
-				if(gd.isFinishing()||gd.isDestroyed())return;
+				if(!ownerLive())return;
 				progress.dismiss();
 				if(error!=null){showAlert(getString(R.string.error),error.getMessage(),null);return;}
 				if(callback!=null)callback.run();
@@ -567,14 +598,15 @@ public class LevelsManager {
 		return 0;
 	}
 	private synchronized long installCatalogFile(File file,MrgCatalog.Pack pack,MrgCatalog.FileRef source)throws Exception{
+		requireLiveOwner();
 		long found=installedGeometry(pack.geometry);
 		if(found>0)return -found;
 		return install(file,source.name,source.author,pack.originalApiId());
 	}
 	public void downloadVerifiedCatalog(MrgCatalog.Pack pack,MrgCatalog.FileRef source){
-		final GDActivity gd=getGDActivity();
+		final GDActivity gd=owner;
 		gd.runOnUiThread(()->{
-			if(gd.isFinishing()||gd.isDestroyed())return;
+			if(!ownerLive())return;
 			ProgressDialog progress=new ProgressDialog(gd);
 			progress.setMessage(gd.getString(R.string.downloading));
 			progress.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
@@ -584,24 +616,25 @@ public class LevelsManager {
 			new Thread(()->{
 				File temp=null;long result=0;Throwable failure=null;
 				try{
+					requireLiveOwner();
 					long found=installedGeometry(pack.geometry);
 					if(found>0)result=-found;
 					else{
-						if(cancelled.get())throw new java.io.InterruptedIOException("Cancelled");
+						if(cancelled.get()||!ownerLive())throw new java.io.InterruptedIOException("Cancelled");
 						byte[] bytes=MrgDownload.fetchVerified(source,u->(java.net.HttpURLConnection)u.openConnection(),
-							p->gd.runOnUiThread(()->{if(!cancelled.get()&&progress.isShowing()){progress.setIndeterminate(false);progress.setProgress(p);}}),cancelled::get);
-						if(cancelled.get())throw new java.io.InterruptedIOException("Cancelled");
+							p->gd.runOnUiThread(()->{if(ownerLive()&&!cancelled.get()&&progress.isShowing()){progress.setIndeterminate(false);progress.setProgress(p);}}),()->cancelled.get()||!ownerLive());
+						if(cancelled.get()||!ownerLive())throw new java.io.InterruptedIOException("Cancelled");
 						temp=File.createTempFile("verified-mrg-", ".mrg",gd.getCacheDir());
 						try(FileOutputStream out=new FileOutputStream(temp)){out.write(bytes);}
-						if(cancelled.get())throw new java.io.InterruptedIOException("Cancelled");
-						gd.runOnUiThread(()->{if(progress.isShowing()){progress.setCancelable(false);progress.setMessage(gd.getString(R.string.installing));}});
+						if(cancelled.get()||!ownerLive())throw new java.io.InterruptedIOException("Cancelled");
+						gd.runOnUiThread(()->{if(ownerLive()&&progress.isShowing()){progress.setCancelable(false);progress.setMessage(gd.getString(R.string.installing));}});
 						result=installCatalogFile(temp,pack,source);
 					}
 				}catch(Exception e){failure=e;}
 				finally{if(temp!=null)temp.delete();}
 				final long installed=result;final Throwable error=failure;
 				gd.runOnUiThread(()->{
-					if(gd.isFinishing()||gd.isDestroyed())return;
+					if(!ownerLive())return;
 					progress.dismiss();
 					if(cancelled.get()&&installed==0)return;
 					if(error!=null)showAlert(getString(R.string.error),gd.getString(R.string.mrg_download_error,String.valueOf(error.getMessage())),null);
@@ -613,6 +646,7 @@ public class LevelsManager {
 	}
 
 	public void downloadLevel(final Level level, final Callback successCallback) {
+		if(!ownerLive())return;
 		// The legacy catalog has only an original API ID, not a geometry hash.
 		if(level.getApiId()>0)for(Level archived:getArchivedPacks()){
 			if(archived.getApiId()==level.getApiId()){
@@ -623,20 +657,21 @@ public class LevelsManager {
 		downloadLevelFrom(level,successCallback,null);
 	}
 	private void downloadLevelFrom(final Level level,final Callback successCallback,final MrgDownload.Expected mirror){
-		final GDActivity gd = getGDActivity();
+		if(!ownerLive())return;
+		final GDActivity gd = owner;
 		File outputDir = gd.getCacheDir();
 
 		try {
-			boolean readable = isExternalStorageReadable();
+			boolean readable = ownedLevelsDirectory().canRead();
 			if (!readable) {
 				throw new Exception(getString(R.string.e_external_storage_is_not_readable));
 			}
 
-			if (!isOnline()) {
+			if (!org.happysanta.gd.Helpers.isOnline(storageContext)) {
 				throw new Exception(getString(R.string.e_no_network_connection));
 			}
 
-			if (!isSpaceAvailable(level.getSize())) {
+			if (!ownedSpaceAvailable(level.getSize())) {
 				throw new Exception(getString(R.string.e_no_space_left));
 			}
 
@@ -657,6 +692,7 @@ public class LevelsManager {
 			final DownloadHandler handler = new DownloadHandler() {
 				@Override
 				public void onFinish(Throwable error) {
+					if(!ownerLive()){outputFile.delete();return;}
 					progress.dismiss();
 
 					if (error != null) {
@@ -667,7 +703,7 @@ public class LevelsManager {
 					}
 
 					// Install
-					installAsync(outputFile, level.getName(), level.getAuthor(), level.getApiId(), new DoubleCallback() {
+					installFileAsync(outputFile, level.getName(), level.getAuthor(), level.getApiId(), new DoubleCallback() {
 						@Override
 						public void onDone(Object... objects) {
 							long id = (long) objects[0];
@@ -681,16 +717,17 @@ public class LevelsManager {
 						public void onFail() {
 							outputFile.delete();
 						}
-					});
+					},true);
 				}
 
 				@Override
 				public void onStart() {
-					progress.show();
+					if(ownerLive())progress.show();
 				}
 
 				@Override
 				public void onProgress(int pr) {
+					if(!ownerLive())return;
 					progress.setIndeterminate(false);
 					progress.setMax(100);
 					progress.setProgress(pr);
@@ -703,6 +740,7 @@ public class LevelsManager {
 				}
 			});
 
+			downloadFile.setOwnerCancelled(()->!ownerLive());
 			downloadFile.setDownloadHandler(handler);
 			downloadFile.start();
 		} catch (Exception e) {
@@ -711,8 +749,8 @@ public class LevelsManager {
 	}
 
 	private void showDownloadFallback(Level level,Callback callback,MrgDownload.Expected attempted,Throwable error){
-		GDActivity gd=getGDActivity();
-		if(gd.isFinishing()||gd.isDestroyed())return;
+		GDActivity gd=owner;
+		if(!ownerLive())return;
 		MrgDownload.Expected candidate=null;
 		if(attempted==null)try{
 			candidate=MrgDownload.lookup(gd.getAssets().open("mrg-mirror-index.tsv"),level.getApiId());
@@ -736,7 +774,8 @@ public class LevelsManager {
 	}
 
 	public void showSuccessfullyInstalledDialog() {
-		GDActivity gd = getGDActivity();
+		if(!ownerLive())return;
+		GDActivity gd = owner;
 		AlertDialog success = new AlertDialog.Builder(gd)
 				.setTitle(getString(R.string.installed))
 				.setMessage(getString(R.string.successfully_installed))
@@ -744,10 +783,12 @@ public class LevelsManager {
 				.setNegativeButton(getString(R.string.open_installed), new DialogInterface.OnClickListener() {
 					@Override
 					public void onClick(DialogInterface dialog, int which) {
-						Menu menu = getGameMenu();
-						MenuScreen currentMenu = getGameMenu().getCurrentMenu(),
+						if(!ownerLive()||gd.menu==null)return;
+						Menu menu = gd.menu;
+						MenuScreen currentMenu = menu.getCurrentMenu(),
 								newMenu = menu.managerInstalledScreen;
 
+						if(currentMenu==null)return;
 						if (currentMenu == menu.managerDownloadScreen || currentMenu.getNavTarget() == menu.managerDownloadScreen) {
 							menu.managerDownloadScreen.onHide(menu.managerScreen);
 						}
@@ -821,7 +862,12 @@ public class LevelsManager {
 	}
 
 	public static File getLevelsDirectory() {
-		GDActivity activity = getGDActivity();
+		return levelsDirectory(getGDActivity());
+	}
+	private File ownedLevelsDirectory(){return levelsDirectory(storageContext);}
+	private File ownedMrgFile(long id){return id==1?null:new File(ownedLevelsDirectory(),id+".mrg");}
+	private boolean ownedSpaceAvailable(long bytes){return bytes<=0||new StatFs(ownedLevelsDirectory().getPath()).getAvailableBytes()>=bytes;}
+	private static File levelsDirectory(android.content.Context activity){
 		File base = activity.getExternalFilesDir(null);
 		if (base == null) {
 			base = activity.getFilesDir();

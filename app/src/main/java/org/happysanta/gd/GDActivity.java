@@ -761,7 +761,7 @@ public class GDActivity extends Activity implements Runnable {
 
 				MenuHelmetView.clearStaticFields();
 
-				levelsManager = new LevelsManager();
+				levelsManager = new LevelsManager(this);
 				if(!alive||shared!=this)return;
 				// Finish an interrupted confirmed reset before creating any live loader or menu.
 				if(Settings.isFullResetPending()){
@@ -1422,6 +1422,9 @@ public class GDActivity extends Activity implements Runnable {
 		return raceClock.elapsed(speedrunNow());
 	}
 
+	/** Publication guard for callbacks owned by this Activity. */
+	public boolean ownsLiveUi(){return shared==this&&alive&&!destroyRequested.get()&&!isFinishing()&&!isDestroyed();}
+
 	public void destroyApp(final boolean restart) {
 		if(!destroyRequested.compareAndSet(false,true))return;
 		wasDestroyed = true;
@@ -1691,14 +1694,14 @@ public class GDActivity extends Activity implements Runnable {
 
 	public void openMrgExportPicker(long id,String name){
 		runOnUiThread(()->{
-			if(isFinishing()||isDestroyed()||pendingMrgExport!=0||id<=0)return;
+			if(!ownsLiveUi()||pendingMrgExport!=0||id<=0)return;
 			pendingMrgExport=id;launchMrgExportPicker(name);
 		});
 	}
 	/** Caller supplies a detached editor snapshot, never the live editable object. */
 	public void openMrgDraftExportPicker(org.happysanta.gd.Levels.LevelPackEditor.Pack snapshot){
 		runOnUiThread(()->{
-			if(isFinishing()||isDestroyed()||pendingMrgExport!=0)return;
+			if(!ownsLiveUi()||pendingMrgExport!=0)return;
 			pendingMrgExport=-1;
 			ProgressDialog progress=ProgressDialog.show(this,getString(R.string.editor_export_draft),getString(R.string.editor_export_preparing),true,false);
 			new Thread(()->{
@@ -1709,7 +1712,7 @@ public class GDActivity extends Activity implements Runnable {
 				}catch(Exception e){logDebug("Draft MRG export: "+e);}
 				final java.io.File file=staged;
 				runOnUiThread(()->{
-					if(isFinishing()||isDestroyed()){
+					if(!ownsLiveUi()){
 						if(file!=null)file.delete();return;
 					}
 					progress.dismiss();
@@ -1736,7 +1739,7 @@ public class GDActivity extends Activity implements Runnable {
 		catch(IOException ignored){}
 	}
 	private void showMrgExportResult(boolean success){
-		if(!isFinishing()&&!isDestroyed())new AlertDialog.Builder(this)
+		if(ownsLiveUi())new AlertDialog.Builder(this)
 				.setMessage(success?R.string.mrg_export_success:R.string.mrg_export_failed)
 				.setPositiveButton(android.R.string.ok,null).show();
 	}
@@ -1748,13 +1751,17 @@ public class GDActivity extends Activity implements Runnable {
 			removeDraftSnapshot(token);showMrgExportResult(false);return;
 		}
 		final Uri uri=data.getData();
+		final LevelsManager manager=levelsManager;
+		if(!ownsLiveUi()){removeDraftSnapshot(token);return;}
 		new Thread(()->{
 			boolean ok=false;
 			try{
+				if(!ownsLiveUi())return;
 				byte[] bytes;
-				try(java.io.InputStream in=id==-1?new java.io.FileInputStream(org.happysanta.gd.Levels.MrgExportFiles.resolve(getCacheDir(),token)):levelsManager.openPackBytes(id)){
+				try(java.io.InputStream in=id==-1?new java.io.FileInputStream(org.happysanta.gd.Levels.MrgExportFiles.resolve(getCacheDir(),token)):manager.openPackBytes(id)){
 					bytes=org.happysanta.gd.Levels.MrgValidator.readBounded(in);
 				}
+				if(!ownsLiveUi())return;
 				try(java.io.OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
 					if(out==null)throw new IOException("No output stream");
 					out.write(bytes);out.flush();
