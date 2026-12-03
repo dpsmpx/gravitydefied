@@ -104,7 +104,9 @@ public class DownloadLevelsMenuScreen extends LevelsMenuScreen {
 					failPage(error.getMessage());
 				}
 			});
-		}catch(RuntimeException e){
+		}catch(Exception e){
+			// API.getLevels declares a checked exception as well as runtime failures.
+			request=null;
 			if(current(generation))failPage(getString(R.string.download_error));
 		}
 	}
@@ -205,10 +207,10 @@ public class DownloadLevelsMenuScreen extends LevelsMenuScreen {
 		}
 	}
 
+	// Removing a locally displayed row cannot rewind the remote server offset.
 	@Override
 	public void deleteElement(LevelMenuElement el) {
 		super.deleteElement(el);
-		offset=Math.max(0,offset-1);
 	}
 
 }

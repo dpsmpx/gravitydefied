@@ -310,20 +310,18 @@ public class LevelsMenuScreen extends MenuScreen {
 	}
 
 	public void deleteElement(LevelMenuElement el) {
-		View view = el.getView();
-		listLayout.removeView(view);
-
-		int index = elements.indexOf(el);
-
+		int index=elements.indexOf(el);
+		if(index<0)return;
+		listLayout.removeView(el.getView());
 		elements.remove(el);
 		levels.remove(el.level);
 
-		if (el == lastHighlighted) {
-			index--;
-			if (index < 0)
-				index = 0;
-
-			highlightElementAt(index);
+		if(el==lastHighlighted){
+			lastHighlighted=null;
+			selectedIndex=-1;
+			if(!elements.isEmpty())highlightElementAt(Math.max(0,index-1));
+		}else if(index<selectedIndex){
+			selectedIndex--;
 		}
 	}
 

@@ -69,6 +69,14 @@ assert "WaitForNetworkConnection" not in download
 assert "main.postDelayed(this,1000L)" in download
 assert download.index("final int pageOffset=offset;")<download.index("onRendered(boolean success)")<download.index("offset=pageOffset+rows.length;")
 assert "offset += API_LIMIT" not in download
+assert "catch(Exception e)" in download
+delete_remote=download.split("public void deleteElement(",1)[1]
+assert "offset" not in delete_remote
+delete_local=listing.split("public void deleteElement(",1)[1].split("public void performAction(",1)[0]
+assert "if(index<0)return;" in delete_local
+assert "lastHighlighted=null;" in delete_local and "selectedIndex=-1;" in delete_local
+assert "if(!elements.isEmpty())highlightElementAt(" in delete_local
+assert "else if(index<selectedIndex)" in delete_local and "selectedIndex--;" in delete_local
 assert "rows.length==0&&pageOffset<page.getTotalCount()" in download
 assert "if(!current(generation))return;" in download
 assert "owner.managerInstalledScreen!=this&&owner.managerDownloadScreen!=this" in listing
