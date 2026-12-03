@@ -58,6 +58,12 @@ public class Menu
 	private MenuScreen mainMenu;
 	private MenuScreen statisticsMenu, achievementsMenu, trackStatisticsMenu;
 	private MenuScreen trainingPauseMenu, trainingResultMenu;
+	private MenuScreen editorTestPause,editorTestResult,editorReturn;
+	private volatile Runnable editorRequest;
+	private org.happysanta.gd.Levels.Level editorOriginal;
+	private int editorOriginalLeague;
+	private boolean editorRestoreFailed;
+	private TextMenuElement editorTestTime;
 	private ActionMenuElement trainingStart, trainingSave, trainingRetry, trainingRestart, trainingResultRetry, trainingResultRestart;
 	private TextMenuElement trainingResultTime;
 	private MenuScreen speedrunPauseMenu, speedrunResultMenu;
@@ -357,6 +363,8 @@ public class Menu
 				ingameScreen = new MenuScreen(getString(R.string.ingame), playMenu);
 				trainingPauseMenu = new MenuScreen(getString(R.string.training_mode), playMenu);
 				trainingResultMenu = new MenuScreen(getString(R.string.training_finished), playMenu);
+				editorTestPause = new MenuScreen(getString(R.string.editor_test), mainMenu);
+				editorTestResult = new MenuScreen(getString(R.string.editor_test), mainMenu);
 				speedrunPauseMenu = new MenuScreen(getString(R.string.speedrun_mode), playMenu);
 				speedrunResultMenu = new MenuScreen(getString(R.string.speedrun_result), playMenu);
 				nameScreen = new NameInputMenuScreen(getString(R.string.enter_name), finishedMenu, nameChars);
@@ -522,6 +530,15 @@ public class Menu
 				trainingResultMenu.addItem(trainingResultRetry);
 				trainingResultMenu.addItem(trainingResultRestart);
 				trainingResultMenu.addItem(createAction(ActionMenuElement.PLAY_MENU));
+				editorTestTime=new TextMenuElement("");
+				editorTestPause.addItem(new TextMenuElement(getString(R.string.editor_test_notice)));
+				editorTestPause.addItem(new EditorActionMenuElement(getString(R.string._continue), () -> {if(!editorRestoreFailed)getGDActivity().menuToGame();}));
+				editorTestPause.addItem(new EditorActionMenuElement(getString(R.string.restart), this::restartEditorTest));
+				editorTestPause.addItem(new EditorActionMenuElement(getString(R.string.editor_return), this::requestEditorReturn));
+				editorTestResult.addItem(editorTestTime);
+				editorTestResult.addItem(new TextMenuElement(getString(R.string.editor_test_notice)));
+				editorTestResult.addItem(new EditorActionMenuElement(getString(R.string.restart), this::restartEditorTest));
+				editorTestResult.addItem(new EditorActionMenuElement(getString(R.string.editor_return), this::requestEditorReturn));
 				speedrunPauseInfo = new TextMenuElement("");
 				speedrunResultInfo = new TextMenuElement("");
 				speedrunContinue = new ActionMenuElement(getString(R.string._continue), this);
@@ -828,6 +845,56 @@ public class Menu
 		return getGDView().getScaledWidth();
 	} */
 
+	public void requestEditorTest(org.happysanta.gd.Levels.LevelPackEditor.Track track,MenuScreen returnScreen) {
+		editorRequest=()->{
+			GDActivity gd=getGDActivity();
+			if(gd.isEditorTest()||currentMenu!=returnScreen)return;
+			Loader loader=getLevelLoader();
+			editorOriginal=loader.levels;
+			editorOriginalLeague=org.happysanta.gd.Game.Physics.m_hI;
+			editorReturn=returnScreen;
+			editorRestoreFailed=false;
+			try{
+				org.happysanta.gd.Levels.Level temp=new org.happysanta.gd.Levels.Level();
+				temp.levelName=track.name;
+				temp.startX=track.points.get(track.startIndex).x*8192;
+				temp.finishX=track.points.get(track.finishIndex).x*8192;
+				temp.startY=track.startY*8192;temp.finishY=track.finishY*8192;
+				temp.points=new int[track.points.size()][2];temp.pointsCount=track.points.size();
+				for(int i=0;i<track.points.size();i++){
+					temp.points[i][0]=track.points.get(i).x*8192;temp.points[i][1]=track.points.get(i).y*8192;
+				}
+				gd.setEditorTest(true);
+				loader.load(temp);
+				gd.physEngine._avV();gd.physEngine.setLeague(editorOriginalLeague);
+				m_SZ=true;gd.menuToGame();
+			}catch(Exception e){
+				restoreEditorOriginal();
+				showAlert(getString(R.string.error),getString(R.string.editor_validation_failed),null);
+			}
+		};
+	}
+	private void restartEditorTest(){editorRequest=()->{if(getGDActivity().isEditorTest()&&!editorRestoreFailed){m_SZ=true;getGDActivity().menuToGame();}};}
+	private void requestEditorReturn(){editorRequest=this::restoreEditorOriginal;}
+	private void restoreEditorOriginal(){
+		GDActivity gd=getGDActivity();
+		if(editorOriginal==null)return;
+		try{
+			getLevelLoader().load(editorOriginal);
+			gd.physEngine.setLeague(editorOriginalLeague);
+			gd.restart(false);
+			gd.physEngine._casevV();
+			gd.setEditorTest(false);
+			editorOriginal=null;m_SZ=false;
+			if(editorReturn!=null)setCurrentMenu(editorReturn,false);
+		}catch(Exception e){
+			// Fail closed: never let a temporary track enter normal progression.
+			editorRestoreFailed=true;
+			setCurrentMenu(editorTestPause,false);
+			showAlert(getString(R.string.error),getString(R.string.editor_restore_failed),null);
+		}
+	}
+
 	public void showMenu(int k) {
 		logDebug("[Menu] showMenu()");
 		// k = 2;
@@ -846,6 +913,7 @@ public class Menu
 				break;
 
 			case 1: // Ingame
+				if(gd.isEditorTest()){m_SZ=false;setCurrentMenu(editorTestPause,false);break;}
 				levelIndex = levelSelector.getSelectedOption();
 				track = trackSelector.getSelectedOption();
 				ingameRestartAction.setText(getString(R.string.restart) + ": " + loader.getLevelName(levelIndex, track));
@@ -893,6 +961,7 @@ public class Menu
 				break;
 
 			case 3: // Training finish: no score or unlock writes.
+				if(gd.isEditorTest()){editorTestTime.setText(getString(R.string.time)+": "+getDurationString(lastTrackTime));setCurrentMenu(editorTestResult,false);break;}
 				levelIndex = levelSelector.getSelectedOption();
 				track = trackSelector.getSelectedOption();
 				trainingResultTime.setText(getString(R.string.time) + ": " + getDurationString(lastTrackTime));
@@ -919,6 +988,8 @@ public class Menu
 		do {
 			if (!gd.isMenuShown() || !gd.alive || currentMenu == null)
 				break;
+			Runnable pending=editorRequest;
+			if(pending!=null){editorRequest=null;pending.run();if(!gd.isMenuShown())break;}
 
 			if (gd.m_cZ) {
 				while (gd.m_cZ) {
@@ -1050,6 +1121,8 @@ public class Menu
 	}
 
 	public void back() {
+		if(currentMenu==editorTestPause){if(editorRestoreFailed)requestEditorReturn();else getGDActivity().menuToGame();return;}
+		if(currentMenu==editorTestResult){requestEditorReturn();return;}
 		if (currentMenu == ingameScreen || currentMenu == trainingPauseMenu || currentMenu == speedrunPauseMenu) {
 			getGDActivity().menuToGame();
 			return;
@@ -1176,6 +1249,7 @@ public class Menu
 	}
 
 	public synchronized void saveAll() {
+		if(getGDActivity().isEditorTest())return;
 		logDebug("saveAll()");
 
 		try {

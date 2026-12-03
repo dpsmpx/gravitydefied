@@ -36,10 +36,14 @@ This roadmap concerns the independent dpsmpx Android fork. Preserve the classic 
 - [ ] Visual device regression: sprite contrast, bitmap menu icons, rich-text help, all dialogs, system bars and preset switching; per-preset native widget accent refinement.
 
 ## Phase 3 — Editor and optional arcade modes
-- [ ] Editor audit and improvements: undo/redo, selection, copy/paste, mirror/flip, grid and zoom, metadata, duplicate detection and start/finish validation.
-- [ ] Editor test mode: quick test and return without affecting normal progress; warn about potentially invalid tracks without claiming proof of solvability.
+- [x] Editor history v1: bounded 32-step undo/redo of point and marker edits, one entry per drag, cancellation rollback, tap-only add/delete, pinch isolation, coordinate/point limits and fit redraw; host history test.
+- [x] Editor improvements v2: range anchor, cross-track clipboard within the editor controller, paste with suffix shift, horizontal/vertical mirror, bounded translation, grid snapping, editable marker heights, exact geometry duplicate warning within working pack and structural validation. Existing name/author/difficulty metadata retained.
+- [x] Editor test mode v1: temporary in-memory geometry, original loader/league restored on return, dedicated pause/result screens, training-mode isolation plus explicit recent-track guard; structural and heuristic warnings, not solvability proof.
+- [x] Editor save safety: save as a separate pack by default, explicit destructive overwrite warning, use-pack saves current draft as a copy, same-directory replacement without deleting the original first.
+- [x] Editor random-track generator: deterministic seed, bounded rolling geometry, undoable replacement and confirmation.
+- [ ] Editor device regression: gestures, all transforms, MRG round trip, test finish/crash/pause/return, verify no record/statistics/recent/ghost/progression mutation; pack-wide duplicate index performance optional refinement.
 - [ ] Arcade: adjustable simulation speed, optional invulnerability and experimental rules; separate records/progression from normal mode.
-- [ ] Random-track generation, with deterministic seeds and validity checks.
+- [ ] Random-track generation for arcade mode and optional difficulty controls (editor seeded generation implemented).
 
 ## Phase 4 — Optional community features
 - [ ] Reliable offline MRG import/export and local pack management first.

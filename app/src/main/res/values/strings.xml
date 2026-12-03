@@ -409,4 +409,33 @@
         <item>Dark</item>
         <item>High contrast</item>
     </string-array>
+    <string name="editor_undo">Undo</string>
+    <string name="editor_redo">Redo</string>
+    <string name="editor_history_empty">No more changes in this direction.</string>
+    <string name="editor_range_start">Set selection anchor</string>
+    <string name="editor_range_clear">Clear range</string>
+    <string name="editor_copy_range">Copy selected range</string>
+    <string name="editor_paste_range">Paste after selection</string>
+    <string name="editor_mirror_x">Mirror horizontally</string>
+    <string name="editor_mirror_y">Flip vertically</string>
+    <string name="editor_translate">Translate range (dx,dy)</string>
+    <string name="editor_grid">Grid snapping (0 = off)</string>
+    <string name="editor_marker_heights">Start/finish Y (startY,finishY)</string>
+    <string name="editor_validate">Validate track</string>
+    <string name="editor_test">Editor test</string>
+    <string name="editor_generate">Generate seeded track</string>
+    <string name="editor_seed">Seed (integer)</string>
+    <string name="editor_generate_confirm">Replace the current geometry? You can undo this operation.</string>
+    <string name="editor_operation_invalid">Select a point or range first. The operation must preserve coordinate limits and increasing X.</string>
+    <string name="editor_validation_failed">Invalid geometry or markers. Check coordinate limits and start/finish order.</string>
+    <string name="editor_validation_ok">Structural checks passed. Solvability is not guaranteed.</string>
+    <string name="editor_validation_warning">Warning: steep terrain, boundary start or low spawn clearance. Test the track.</string>
+    <string name="editor_duplicate_warning">Identical geometry and markers already exist in this working pack.</string>
+    <string name="editor_test_notice">Temporary test. No records, unlocks, ghosts, statistics or recent-track updates.</string>
+    <string name="editor_return">Return to editor</string>
+    <string name="editor_restore_failed">Could not restore the original track. Test isolation remains active; retry Return or restart the app.</string>
+    <string name="editor_save_copy">Save as separate pack</string>
+    <string name="editor_overwrite">Overwrite installed pack</string>
+    <string name="editor_overwrite_warning">Overwriting resets records, unlocks and replays for the installed pack. Save a separate copy to preserve them. Continue?</string>
+    <string name="editor_use_copy_notice">Save the current draft as a separate pack and activate it? Existing progress is preserved.</string>
 </resources>

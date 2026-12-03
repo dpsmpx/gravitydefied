@@ -126,6 +126,9 @@ public class GDActivity extends Activity implements Runnable {
 	private String statisticsTrackKey;
 	private boolean statisticsDifficultTrack;
 	private volatile boolean trainingMode;
+	private volatile boolean editorTest;
+	public boolean isEditorTest(){return editorTest;}
+	public void setEditorTest(boolean enabled){setTrainingMode(enabled);editorTest=enabled;}
 	private volatile SpeedrunSession speedrun;
 	private boolean speedrunCrashCounted;
 
@@ -786,7 +789,7 @@ public class GDActivity extends Activity implements Runnable {
 					pausedTimeStarted = 0L;
 					if (!trainingMode && !isSpeedrunMode()) replayRecorder.start();
 					startStatisticsAttempt();
-					new TrackCatalogStore(this).markPlayed(levelsManager.getCurrentId(), levelLoader.m_nullI,
+					if (!editorTest) new TrackCatalogStore(this).markPlayed(levelsManager.getCurrentId(), levelLoader.m_nullI,
 							levelLoader.m_fI, levelLoader.getLevelName(levelLoader.m_nullI, levelLoader.m_fI));
 				}
 
@@ -1101,7 +1104,7 @@ public class GDActivity extends Activity implements Runnable {
 		pausedTimeStarted = 0;
 		m_byteJ = 0;
 		if (flag)
-			gameView.showInfoMessage(levelLoader.getLevelName(levelLoader.m_nullI, levelLoader.m_fI), 3000);
+			gameView.showInfoMessage(editorTest ? getString(R.string.editor_test) : levelLoader.getLevelName(levelLoader.m_nullI, levelLoader.m_fI), 3000);
 		// logDebug("[GDActivity] restart(): 2");
 		gameView._casevV();
 		// logDebug("[GDActivity] restart(): 3");

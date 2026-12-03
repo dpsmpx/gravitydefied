@@ -188,9 +188,7 @@ public class LevelsManager {
 			try (OutputStream out = new FileOutputStream(temp)) {
 				LevelPackEditor.write(pack, out);
 			}
-			if (target.exists() && !target.delete()) {
-				throw new IOException("Unable to replace level pack");
-			}
+			// Same-directory rename replaces the target atomically on Android; never delete first.
 			if (!temp.renameTo(target)) {
 				throw new IOException("Unable to finalize level pack");
 			}
