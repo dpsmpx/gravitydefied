@@ -55,24 +55,43 @@ public class Settings {
 		preferences = getGDActivity().getSharedPreferences("GDSettings", Context.MODE_PRIVATE);
 	}
 
-	public static void resetAll() {
-		setLanguage(LANGUAGE_DEFAULT);
-		setPerspectiveEnabled(PERSPECTIVE_ENABLED_DEFAULT);
-		setShadowsEnabled(SHADOWS_ENABLED_DEFAULT);
-		setDriverSpriteEnabled(DRIVER_SPRITE_ENABLED_DEFAULT);
-		setBikeSpriteEnabled(BIKE_SPRITE_ENABLED_DEFAULT);
-		setLookAheadEnabled(LOOK_AHEAD_ENABLED_DEFAULT);
-		setCameraViewport(0);
-		setVisualPreset(0);
-		setVibrateOnTouchEnabled(VIBRATE_ENABLED_DEFAULT);
-		setKeyboardInMenuEnabled(KEYBOARD_IN_MENU_ENABLED_DEFAULT);
-		setInputOption(INPUT_OPTION_DEFAULT);
-		setAnalogStickEnabled(false);
-		setTiltEnabled(false);
-		setTouchLayout(TouchLayoutProfile.CLASSIC);
-		setGhostMode(1);
-		setLevelsSort(LEVELS_SORT_DEFAULT);
-		setName(NAME_CHARS_DEFALUT);
+	// Durable intent: an interrupted destructive reset is retried before gameplay on startup.
+	private static final String RESET_PENDING="full_reset_pending_v1";
+	public static boolean isFullResetPending(){return preferences.getBoolean(RESET_PENDING,false);}
+	public static void setFullResetPending(boolean pending)throws java.io.IOException{
+		if(!preferences.edit().putBoolean(RESET_PENDING,pending).commit())
+			throw new java.io.IOException("Unable to persist reset intent");
+	}
+
+	/** All default values and the completion marker share one durable preference write.
+	 * Do not clear the entire preference file: pack selection and unrelated data survive. */
+	public static void finishFullReset()throws java.io.IOException{
+		boolean committed=preferences.edit()
+			.putString(LANGUAGE,LANGUAGE_DEFAULT)
+			.putBoolean(PERSPECTIVE_ENABLED,PERSPECTIVE_ENABLED_DEFAULT)
+			.putBoolean(SHADOWS_ENABLED,SHADOWS_ENABLED_DEFAULT)
+			.putBoolean(DRIVER_SPRITE_ENABLED,DRIVER_SPRITE_ENABLED_DEFAULT)
+			.putBoolean(BIKE_SPRITE_ENABLED,BIKE_SPRITE_ENABLED_DEFAULT)
+			.putBoolean(LOOK_AHEAD_ENABLED,LOOK_AHEAD_ENABLED_DEFAULT)
+			.putInt("camera_viewport",0)
+			.putInt(GamePalette.PREFERENCE,0)
+			.putBoolean(VIBRATE_ENABLED,VIBRATE_ENABLED_DEFAULT)
+			.putBoolean(KEYBOARD_IN_MENU_ENABLED,KEYBOARD_IN_MENU_ENABLED_DEFAULT)
+			.putInt(INPUT_OPTION,INPUT_OPTION_DEFAULT)
+			.putBoolean("analog_stick",false)
+			.putBoolean("tilt_steering",false)
+			.putString("touch_layout_v1",TouchLayoutProfile.CLASSIC.encode())
+			.putInt("ghost_mode",1)
+			.putInt(LEVELS_SORT,LEVELS_SORT_DEFAULT)
+			.putString(NAME,NAME_DEFAULT)
+			.putBoolean(RESET_PENDING,false)
+			.commit();
+		if(!committed){
+			// A failed commit may already have changed the in-memory preference map.
+			// Restore the intent, while keeping the original failure visible to the caller.
+			try{setFullResetPending(true);}catch(java.io.IOException ignored){}
+			throw new java.io.IOException("Unable to persist reset defaults");
+		}
 	}
 
 	public static String getLanguage() {

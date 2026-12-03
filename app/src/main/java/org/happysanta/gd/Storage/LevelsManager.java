@@ -19,6 +19,7 @@ import org.happysanta.gd.Levels.LevelHeader;
 import org.happysanta.gd.Levels.LevelPackEditor;
 import org.happysanta.gd.Levels.Reader;
 import org.happysanta.gd.Levels.MrgValidator;
+import org.happysanta.gd.Levels.Loader;
 import org.happysanta.gd.Menu.Menu;
 import org.happysanta.gd.Menu.MenuScreen;
 import org.happysanta.gd.R;
@@ -46,7 +47,7 @@ public class LevelsManager {
 
 	private LevelsDataSource dataSource;
 	private boolean dbOK = false;
-	private Level currentLevel;
+	private volatile Level currentLevel;
 
 	public LevelsManager() {
 		GDActivity gd = getGDActivity();
@@ -398,34 +399,70 @@ public class LevelsManager {
 		}.execute(file, name, author, apiId);
 	}
 
+	/** A complete candidate is prepared before the live pack identity is changed. */
+	public static final class PreparedPack{
+		public final Level level;
+		public final Loader loader;
+		private final Level previous;
+		private PreparedPack(Level previous,Level level,Loader loader){
+			this.previous=previous;this.level=level;this.loader=loader;
+		}
+	}
 	public void load(Level level) throws RuntimeException {
-		/*File file = getMrgFileById(level.getId());
-		if (!mrgIsAvailable(level.getId())) {
-			throw new RuntimeException("Unable to load levels \"" +level.getName() + "\"");
-		}*/
-
-		// Loader loader = getLevelLoader();
-		// Menu menu = getGameMenu();
-
-		// loader.setLevelsFile(file);
-		// menu.reloadLevels();
-
-		setCurrentId(level.getId());
-		getGDActivity().restartApp();
+		if(level==null)return;
+		GDActivity gd=getGDActivity();
+		long id=level.getId();
+		gd.runOnUiThread(()->switchPackAsync(gd,id,null,success->{
+			if(!success)showAlert(getString(R.string.error),getString(R.string.catalog_selection_failed),null);
+		}));
+	}
+	public void switchPackAsync(GDActivity gd,long id,org.happysanta.gd.Game.TrackCatalog.Entry entry,
+			java.util.function.Consumer<Boolean> completion){
+		if(gd.menu==null||gd.levelsManager!=this){completion.accept(false);return;}
+		gd.menu.requestPackSwitch(gd,id,entry,completion);
 	}
 
-	/** Recheck the target against current files and progress before changing the active pack. */
-	public synchronized void selectInstalledTrack(long id,org.happysanta.gd.Game.TrackCatalog.Entry entry)throws IOException{
+	/** Game-menu worker only. Validate target, exact catalog identity and selected geometry. */
+	public synchronized PreparedPack prepareLivePack(long id,org.happysanta.gd.Game.TrackCatalog.Entry entry)throws Exception{
+		Level previous=currentLevel;
 		Level target=dataSource.getLevel(id);
-		int g=entry.group,t=entry.track;
-		if(target==null||entry.packId!=id||entry.geometry==null||g<0||g>=4||t<0||
-				g>target.getUnlockedLevels()||t>target.getUnlocked(g))throw new IOException("Track is not unlocked");
-		try(InputStream in=openPackBytes(id)){
-			if(!MrgValidator.matchesTrack(MrgValidator.readBounded(in),g,t,entry.name,entry.geometry))
-				throw new IOException("Track changed");
+		if(target==null||!mrgIsAvailable(id))throw new IOException("Pack is not available");
+		File file=id==1?getDefaultEditedLevelsFile():getMrgFileById(id);
+		if(id==1&&!file.isFile())file=null;
+		Loader candidate=new Loader(file);
+		int group=target.getSelectedLevel(),track=target.getSelectedTrack();
+		if(entry!=null){
+			group=entry.group;track=entry.track;
+			if(entry.packId!=id||entry.geometry==null||group<0||group>=4||track<0||
+					group>target.getUnlockedLevels()||track>target.getUnlocked(group))
+				throw new IOException("Track is not unlocked");
+			try(InputStream in=openPackBytes(id)){
+				if(!MrgValidator.matchesTrack(MrgValidator.readBounded(in),group,track,entry.name,entry.geometry))
+					throw new IOException("Track changed");
+			}
+		}else{
+			if(group<0||group>=candidate.names.length||candidate.names[group]==null||candidate.names[group].length==0)
+				group=0;
+			if(track<0||track>=candidate.names[group].length)track=0;
 		}
-		if(!dataSource.selectTrack(id,g,t))throw new IOException("Unable to select track");
-		setCurrentId(id);
+		if(group<0||group>=candidate.names.length||candidate.names[group]==null||
+				track<0||track>=candidate.names[group].length)
+			throw new IOException("Invalid selected track");
+		if(!candidate.commitSelection(candidate.prepareSelection(group,track)))
+			throw new IOException("Unable to prepare pack");
+		target.setSelectedLevel(group);target.setSelectedTrack(track);
+		target.setSelectedLeague(Math.max(0,Math.min(target.getSelectedLeague(),Math.min(3,Math.max(0,target.getUnlockedLeagues())))));
+		// Only the target's selected coordinates are written, never its progression.
+		if(entry!=null&&!dataSource.selectTrack(id,group,track))throw new IOException("Unable to select track");
+		return new PreparedPack(previous,target,candidate);
+	}
+
+	/** UI publication after preparation, with no file or database reads. */
+	public synchronized boolean activatePreparedPack(PreparedPack prepared){
+		if(prepared==null||currentLevel!=prepared.previous)return false;
+		Settings.setLevelId(prepared.level.getId());
+		currentLevel=prepared.level;
+		return true;
 	}
 
 	public boolean isApiIdInstalled(long apiId) {
@@ -711,9 +748,12 @@ public class LevelsManager {
 	}
 
 	public HighScores getHighScores(int level, int track) {
-		HighScores scores = dataSource.getHighScores(currentLevel.getId(), level, track);
-		// logDebug("LevelsManager.getHighScores: " + scores);
-		return scores;
+		return getHighScoresForPack(currentLevel.getId(),level,track);
+	}
+
+	/** Read a captured pack, not whichever pack happens to be active when the worker runs. */
+	public HighScores getHighScoresForPack(long packId,int level,int track){
+		return dataSource.getHighScores(packId,level,track);
 	}
 
 	public HighScores recordHighScore(HighScores displayed,int league,String name,long time) {
@@ -729,29 +769,25 @@ public class LevelsManager {
 		dataSource.clearHighScores(0);
 	}
 
-	public void resetAllLevelsSettings() {
-		dataSource.resetAllLevelsSettings();
-		ReplayStore.deleteForLevel(1);
-		deleteDefaultEditedLevels();
-
-		Level defaultLevel = dataSource.getLevel(1);
-		if (defaultLevel != null) {
-			defaultLevel.setName("GDTR original");
-			defaultLevel.setAuthor("Codebrew Software");
-			defaultLevel.setCount(10, 10, 10, 1);
-			defaultLevel.setSize(8105);
-			dataSource.updateLevelMetadata(defaultLevel);
-			dataSource.updateLevel(defaultLevel);
-		}
-
-		logDebug("All levels now: " + dataSource.getAllLevels());
-		logDebug("Level#1: " + dataSource.getLevel(1));
+	/** Idempotent storage reset. Call only while gameplay and old menu saves are blocked.
+	 * The marker spans SQLite, files and preferences, which cannot share a transaction. */
+	public synchronized void completeFullReset()throws IOException{
+		Settings.setFullResetPending(true);
+		File edited=getDefaultEditedLevelsFile();
+		if(edited.exists()&&!edited.delete())throw new IOException("Unable to remove edited original");
+		ReplayStore.deleteForLevelChecked(1);
+		dataSource.resetClassicProgress();
+		Settings.finishFullReset();
 	}
 
-	private void deleteDefaultEditedLevels() {
-		File file = getDefaultEditedLevelsFile();
-		if (file.isFile() && !file.delete()) {
-			logDebug("LevelsManager: unable to delete default edited level file");
+	/** Retain the selected installed pack when valid; otherwise use bundled original. */
+	public synchronized PreparedPack prepareResetPack()throws Exception{
+		long selected=getCurrentId();
+		completeFullReset();
+		try{return prepareLivePack(selected,null);}
+		catch(Exception ex){
+			if(selected==1)throw ex;
+			return prepareLivePack(1,null);
 		}
 	}
 

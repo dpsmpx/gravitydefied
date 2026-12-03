@@ -493,6 +493,12 @@ public class GameView extends View {
 		}
 	}
 
+	/** UI-only: existing renderer keeps its canvas, sprites and current race. */
+	public void refreshPresentationPalette(){
+		if(timerFont!=null)timerFont.setColor(activity.palette().text);
+		postInvalidateOnAnimation();
+	}
+
 	public void setMenu(Menu menu) {
 		this.menu = menu;
 	}

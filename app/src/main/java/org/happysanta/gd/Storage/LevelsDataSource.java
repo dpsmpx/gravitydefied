@@ -118,6 +118,23 @@ public class LevelsDataSource {
 		logDebug("LevelsDataSource.resetAllLevelsSettings: result = " + result);
 	}
 
+	/** All classic progress, records and bundled metadata commit together. */
+	public synchronized void resetClassicProgress(){
+		db.beginTransaction();
+		try{
+			resetAllLevelsSettings();
+			clearHighScores(0);
+			Level original=getLevel(1);
+			if(original==null)throw new IllegalStateException("Missing original pack");
+			original.setName("GDTR original");
+			original.setAuthor("Codebrew Software");
+			original.setCount(10,10,10,1);
+			original.setSize(8105);
+			updateLevelMetadata(original);
+			db.setTransactionSuccessful();
+		}finally{db.endTransaction();}
+	}
+
 	/** Update only display fields: preserve identifiers, counts, progress and records. */
 	public synchronized boolean updatePackLabels(long id,PackMetadata labels){
 		ContentValues values=new ContentValues();

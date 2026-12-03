@@ -44,10 +44,11 @@ public class LevelsResponse {
 					));
 				}
 			} catch (JSONException e) {
+				// A partial page cannot safely advance the server offset.
 				e.printStackTrace();
-			} finally {
-				this.levels = levels.toArray(new Level[0]);
+				return;
 			}
+			this.levels = levels.toArray(new Level[0]);
 		} catch (JSONException e) {
 			e.printStackTrace();
 		}

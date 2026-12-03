@@ -58,6 +58,17 @@ public class MapEditorController {
         buildHome();
     }
 
+    /** Preserve any in-memory draft model across a presentation-only rebuild. */
+    void retainDraftFrom(MapEditorController previous){
+        if(previous==null)return;
+        workingPack=previous.workingPack;
+        workingLevelId=previous.workingLevelId;
+        workingGroup=previous.workingGroup;
+        workingTrack=previous.workingTrack;
+        rangeClipboard=previous.rangeClipboard;
+        lastSearch=previous.lastSearch;
+    }
+
     private void buildHome() {
         home.clear();
         home.setTitle(getString(R.string.map_editor));
@@ -579,11 +590,11 @@ public class MapEditorController {
                     levelsManager.load(saved);
                 }
             } else if (savedId == levelsManager.getCurrentId()) {
-                showAlert(
-                        getString(R.string.editor_saved),
-                        getString(R.string.editor_saved_restart),
-                        () -> getGDActivity().restartApp()
-                );
+                GDActivity gd=getGDActivity();
+                levelsManager.switchPackAsync(gd,savedId,null,success->{
+                    if(success)showAlert(getString(R.string.editor_saved),getString(R.string.editor_saved_text),null);
+                    else showAlert(getString(R.string.error),getString(R.string.editor_reload_failed),null);
+                });
             } else {
                 showAlert(getString(R.string.editor_saved), getString(R.string.editor_saved_text), this::showPack);
             }

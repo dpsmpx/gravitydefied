@@ -2,6 +2,8 @@ package org.happysanta.gd.Menu;
 
 import android.content.Context;
 import android.os.AsyncTask;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -15,7 +17,6 @@ import org.happysanta.gd.Storage.Level;
 import org.happysanta.gd.Storage.LevelsManager;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Vector;
 
@@ -45,9 +46,12 @@ public class LevelsMenuScreen extends MenuScreen {
 	protected TextMenuElement errorText;
 	protected AsyncAddElements addElements = null;
 	protected boolean leftFromScreen = false;
+	protected final GDActivity listActivity;
+	private boolean retired;
 
 	public LevelsMenuScreen(String title, MenuScreen navTarget) {
 		super(title, navTarget);
+		listActivity=getGDActivity();
 
 		elements = new Vector();
 		levels = new ArrayList<>();
@@ -118,10 +122,12 @@ public class LevelsMenuScreen extends MenuScreen {
 		levels.clear();
 		listLayout.removeAllViews();
 		lastHighlighted = null;
+		selectedIndex = -1;
 		// System.gc();
 	}
 
 	protected void showError(String error) {
+		hideLoading();
 		clearList();
 		errorText.setText(error);
 		addListItem(errorText);
@@ -133,6 +139,7 @@ public class LevelsMenuScreen extends MenuScreen {
 		// clearList();
 
 		if (elements.isEmpty()) {
+			if(progressWrap.getParent()==listLayout)return;
 			if (progressBar.getParent() == listLayout) {
 				listLayout.removeView(progressBar);
 			} else if (progressBar.getParent() != progressWrap) {
@@ -146,8 +153,10 @@ public class LevelsMenuScreen extends MenuScreen {
 			listLayout.addView(progressWrap);
 		} else {
 			if (progressBar.getParent() == progressWrap) {
+				hideLoading();
 				progressWrap.removeView(progressBar);
-			} else if (progressBar.getParent() != listLayout) {
+			}
+			if (progressBar.getParent() != listLayout) {
 				listLayout.addView(progressBar, new LinearLayout.LayoutParams(
 						LinearLayout.LayoutParams.MATCH_PARENT,
 						LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -192,8 +201,23 @@ public class LevelsMenuScreen extends MenuScreen {
 	}
 
 	protected void load() {
-		clearList();
 		loadLevels();
+	}
+
+	/** A retained detail screen belongs to exactly one live list. */
+	protected boolean isLiveList(){
+		Menu owner=listActivity.menu;
+		if(retired||!listActivity.alive||listActivity.isFinishing()||listActivity.isDestroyed()||owner==null||
+				!listActivity.isMenuShown()||(owner.managerInstalledScreen!=this&&owner.managerDownloadScreen!=this))return false;
+		MenuScreen screen=owner.getCurrentMenu();
+		return screen==this||(screen!=null&&screen==owner.levelScreen&&screen.getNavTarget()==this);
+	}
+
+	/** Called before replacing the menu graph or destroying its Activity. */
+	public final void retire(){
+		if(retired)return;
+		retired=true;
+		onHide(null);
 	}
 
 	protected void loadLevels() {
@@ -232,9 +256,10 @@ public class LevelsMenuScreen extends MenuScreen {
 
 	@Override
 	public void onHide(MenuScreen newMenu) {
-		GDActivity activity = getGDActivity();
+		GDActivity activity = listActivity;
+		Menu owner=activity.menu;
 
-		if (newMenu != getGameMenu().levelScreen) {
+		if (newMenu==null||owner==null||newMenu!=owner.levelScreen||newMenu.getNavTarget()!=this) {
 			if (addElements != null) {
 				addElements.cancel(true);
 				addElements = null;
@@ -266,12 +291,15 @@ public class LevelsMenuScreen extends MenuScreen {
 			addElements = null;
 		}
 
+		hideLoading();
 		clearList();
+		setStatus(Statuses.NORMAL);
 		loadLevels();
 	}
 
 	public LevelMenuElement getElementByLevelId(long id, long apiId) {
 		for (Object _el : elements) {
+			if(!(_el instanceof LevelMenuElement))continue;
 			LevelMenuElement el = (LevelMenuElement) _el;
 
 			if ((id > 0 && el.level.getId() == id) || apiId > 0 && el.level.getApiId() == apiId)
@@ -282,20 +310,18 @@ public class LevelsMenuScreen extends MenuScreen {
 	}
 
 	public void deleteElement(LevelMenuElement el) {
-		View view = el.getView();
-		listLayout.removeView(view);
-
-		int index = elements.indexOf(el);
-
+		int index=elements.indexOf(el);
+		if(index<0)return;
+		listLayout.removeView(el.getView());
 		elements.remove(el);
 		levels.remove(el.level);
 
-		if (el == lastHighlighted) {
-			index--;
-			if (index < 0)
-				index = 0;
-
-			highlightElementAt(index);
+		if(el==lastHighlighted){
+			lastHighlighted=null;
+			selectedIndex=-1;
+			if(!elements.isEmpty())highlightElementAt(Math.max(0,index-1));
+		}else if(index<selectedIndex){
+			selectedIndex--;
 		}
 	}
 
@@ -362,68 +388,68 @@ public class LevelsMenuScreen extends MenuScreen {
 		scrollToItem(el);
 	}
 
+	/** Read metadata off-main; create/attach views only in bounded main-thread batches.
+	 * The task identity remains current until the final batch is rendered. */
 	protected class AsyncAddElements extends AsyncTask<Level[], Void, Void> {
+		private static final int BATCH_SIZE=12;
+		private final GDActivity activity=getGDActivity();
+		private final LevelsManager manager=activity.levelsManager;
+		private final Handler main=new Handler(Looper.getMainLooper());
+		private final boolean checkInstalled=getThis() instanceof DownloadLevelsMenuScreen;
+		private final boolean checkActive=getThis() instanceof InstalledLevelsMenuScreen;
+		private Level[] rows;
+		private HashMap<Long,Long> installed;
+		private long activeId;
+		private int cursor;
+		private boolean failed;
 
 		@Override
-		protected Void doInBackground(Level[]... params) {
-			Level[] _levels = params[0];
-			boolean checkInstalled = getThis() instanceof DownloadLevelsMenuScreen;
-			boolean checkActive = getThis() instanceof InstalledLevelsMenuScreen;
-
-			ArrayList<Long> ids;
-			HashMap<Long, Long> installed = null;
-			LevelsManager levelsManager = getLevelsManager();
-
-			if (checkInstalled) {
-				ids = new ArrayList<>();
-
-				for (Level level : _levels) {
-					ids.add(level.getApiId());
+		protected Void doInBackground(Level[]... params){
+			rows=params[0];
+			try{
+				if(checkInstalled){
+					ArrayList<Long> ids=new ArrayList<>();
+					for(Level row:rows){if(isCancelled())return null;ids.add(row.getApiId());}
+					installed=manager.findInstalledLevels(ids);
 				}
-
-				installed = getGDActivity().levelsManager.findInstalledLevels(ids);
-			}
-
-			boolean alreadyHl = false;
-
-			for (Level level : _levels) {
-				if (isCancelled()) {
-					clearList();
-					return null;
-				}
-
-				LevelMenuElement el = new LevelMenuElement(level, getThis());
-				boolean toHl = false;
-
-				if (hideDate())
-					el.setShowDate(false);
-
-				if (checkInstalled && installed.containsKey(level.getApiId())) {
-					level.setId(installed.get(level.getApiId()));
-					el.setInstalled(true);
-				}
-				if (checkActive && level.getId() == levelsManager.getCurrentId()) {
-					el.setActive(true);
-					toHl = true;
-				}
-
-				if (!isCancelled()) {
-					int index = addListItem(el);
-					if (toHl && !alreadyHl) {
-						highlightElementAt(index);
-						// scrollToItem(index);
-						alreadyHl = true;
-					}
-
-					if (lastHighlighted == null)
-						highlightFirstElement();
-				}
-			}
-
-			levels.addAll(Arrays.asList(_levels));
+				if(checkActive)activeId=manager.getCurrentId();
+			}catch(RuntimeException e){failed=true;}
 			return null;
 		}
-
+		private boolean current(){
+			return addElements==this&&!isCancelled()&&isLiveList()&&activity.levelsManager==manager;
+		}
+		@Override protected final void onPostExecute(Void ignored){
+			if(!current())return;
+			if(failed||rows==null){
+				addElements=null;
+				showError(getString(R.string.download_error));
+				onRendered(false);
+				return;
+			}
+			renderBatch();
+		}
+		private void renderBatch(){
+			if(!current())return;
+			int end=Math.min(rows.length,cursor+BATCH_SIZE);
+			while(cursor<end){
+				Level row=rows[cursor++];
+				boolean alreadyInstalled=checkInstalled&&installed!=null&&installed.containsKey(row.getApiId());
+				if(alreadyInstalled)row.setId(installed.get(row.getApiId()));
+				LevelMenuElement el=new LevelMenuElement(row,getThis());
+				if(hideDate())el.setShowDate(false);
+				if(alreadyInstalled)el.setInstalled(true);
+				boolean active=checkActive&&row.getId()==activeId;
+				if(active)el.setActive(true);
+				int index=addListItem(el);
+				levels.add(row);
+				if(lastHighlighted==null||active)highlightElementAt(index);
+			}
+			if(cursor<rows.length){main.postDelayed(this::renderBatch,16L);return;}
+			addElements=null;
+			onRendered(true);
+		}
+		protected void onRendered(boolean success){}
 	}
 
 }

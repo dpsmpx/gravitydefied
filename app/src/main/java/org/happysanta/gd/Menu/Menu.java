@@ -71,6 +71,7 @@ public class Menu
 	private TextMenuElement arcadePauseInfo,arcadeResultInfo;
 	private final MenuLoopSignal menuLoop=new MenuLoopSignal();
 	private final java.util.concurrent.atomic.AtomicLong trackStartGeneration=new java.util.concurrent.atomic.AtomicLong();
+	private final java.util.concurrent.atomic.AtomicLong trackStatsGeneration=new java.util.concurrent.atomic.AtomicLong();
 	public void cancelTrackStart(){trackStartGeneration.incrementAndGet();}
 	public void wakeLoop(){menuLoop.signal();}
 	private volatile Loader.RestorePoint editorOriginal;
@@ -100,6 +101,10 @@ public class Menu
 	private OptionsMenuElement leagueSelector;
 	private MenuScreen leagueSelectorCurrentMenu;
 	private MenuScreen highScoreMenu;
+	// Browsing snapshot only; never reused by the finish/write path.
+	private HighScores browsingScores;
+	private String browsingScoreName;
+	private boolean browsingScoreFailed;
 	private SimpleMenuElementNew highscoreItem;
 	private ActionMenuElement startItem, trackBrowserAction, ghostModeAction, replayLibraryAction, touchLayoutAction;
 	private OptionsMenuElement perspectiveOptionItem;
@@ -171,6 +176,9 @@ public class Menu
 	// private EmptyLineMenuElement emptyLineBeforeAction;
 	// private AlertDialog alertDialog = null;
 	private Paint bgPaint;
+	private boolean rebuildingPresentation;
+	private volatile boolean packSwitchInFlight,packRecoveryRequired;
+	private boolean installingPackPresentation;
 	public MenuScreen managerScreen;
 	public InstalledLevelsMenuScreen managerInstalledScreen;
 	public DownloadLevelsMenuScreen managerDownloadScreen;
@@ -349,6 +357,8 @@ public class Menu
 				break;
 
 			case 4:
+				retirePackLists();
+				final int presentationGroup=rebuildingPresentation?levelSelector.getSelectedOption():level.getSelectedLevel();
 				mainMenu = new MenuScreen(getString(R.string.main), null);
 				statisticsMenu = new MenuScreen(getString(R.string.player_statistics), mainMenu);
 				achievementsMenu = new MenuScreen(getString(R.string.achievements), statisticsMenu);
@@ -404,11 +414,11 @@ public class Menu
 				}
 				mainMenu.addItem(createAction(ActionMenuElement.EXIT));
 
-				levelSelector = new OptionsMenuElement(getString(R.string.level), level.getSelectedLevel(), this, difficultyLevels, false, playMenu);
-				trackSelector = new OptionsMenuElement(getString(R.string.track), selectedTrack[level.getSelectedLevel()], this, trackNames[level.getSelectedLevel()], false, playMenu);
+				levelSelector = new OptionsMenuElement(getString(R.string.level), presentationGroup, this, difficultyLevels, false, playMenu);
+				trackSelector = new OptionsMenuElement(getString(R.string.track), selectedTrack[presentationGroup], this, trackNames[presentationGroup], false, playMenu);
 				leagueSelector = new OptionsMenuElement(getString(R.string.league), selectedLeague, this, leagues, false, playMenu);
 				try {
-					trackSelector.setUnlockedCount(level.getUnlocked(level.getSelectedLevel()));
+					trackSelector.setUnlockedCount(level.getUnlocked(presentationGroup));
 				} catch (ArrayIndexOutOfBoundsException _ex) {
 					trackSelector.setUnlockedCount(0);
 				}
@@ -594,7 +604,7 @@ public class Menu
 				nameAction = new ActionMenuElement(getString(R.string.name) + " - " + new String(nameChars), 0, this);
 				okCommand = new Command(getString(R.string.ok), 4, 1);
 				backCommand = new Command(getString(R.string.back), 2, 1);
-				setCurrentMenu(mainMenu, false);
+				if(!rebuildingPresentation&&!installingPackPresentation)setCurrentMenu(mainMenu, false);
 
 				// LevelsManager
 				managerInstalledScreen = new InstalledLevelsMenuScreen(getString(R.string.installed_mods), managerScreen);
@@ -1225,6 +1235,7 @@ public class Menu
 				// Recheck lifecycle and screen before touching physics.
 				continue;
 			}
+			if(isPackSwitchInFlight()){menuLoop.awaitChange(observed,250_000_000L);nextTick=System.nanoTime();continue;}
 			if(gd.physEngine!=null&&gd.physEngine._gotovZ()){
 				long now=System.nanoTime();
 				long remaining=nextTick-now;
@@ -1278,7 +1289,7 @@ public class Menu
 	}
 
 	public void keyPressed(int k) {
-		if (currentMenu != null && !menuDisabled)
+		if (currentMenu != null && !menuDisabled&&!isPackSwitchInFlight())
 			switch (getGDView().getGameAction(k)) {
 				case MenuScreen.KEY_UP: // up
 					currentMenu.performAction(MenuScreen.KEY_UP);
@@ -1324,6 +1335,7 @@ public class Menu
 	}
 
 	public void back() {
+		if(isPackSwitchInFlight())return;
 		cancelTrackStart();
 		if(currentMenu==editorTestPause){if(editorRestoreFailed)requestEditorReturn();else getGDActivity().menuToGame();return;}
 		if(currentMenu==editorTestResult){requestEditorReturn();return;}
@@ -1338,6 +1350,7 @@ public class Menu
 	}
 
 	public void ok() {
+		if(isPackSwitchInFlight())return;
 		if (currentMenu != null) {
 			currentMenu.performAction(1);
 			return;
@@ -1349,6 +1362,7 @@ public class Menu
 	}
 
 	public void setCurrentMenu(MenuScreen newMenu, boolean flag) {
+		if(isPackSwitchInFlight()&&!installingPackPresentation)return;
 		if(arcadeOriginal!=null&&(newMenu==playMenu||newMenu==mainMenu)){
 			menuLoop.submit(()->restoreRandomArcade(newMenu));return;
 		}
@@ -1368,17 +1382,14 @@ public class Menu
 		if (newMenu != mainMenu && newMenu != finishedMenu && newMenu != null)
 			view.addCommand(backCommand);
 
-		if (newMenu == statisticsMenu && statisticsMenu != null) {
-			refreshStatistics();
-		} else if(newMenu==modeStatisticsMenu&&modeStatisticsMenu!=null){
-			refreshModeStatistics();
-		} else if (newMenu == achievementsMenu && achievementsMenu != null) {
-			refreshAchievements();
-		} else if (newMenu == trackStatisticsMenu && trackStatisticsMenu != null) {
-			refreshTrackStatistics();
+		if (isSummaryScreen(newMenu)||newMenu==trackStatisticsMenu&&newMenu!=null) {
+			renderReadStatus(newMenu,R.string.please_wait);
 		} else if (newMenu == highScoreMenu) {
 			selectedLeague = leagueSelector.getSelectedOption();
-			showHighScoreMenu(selectedLeague);
+			browsingScores=null;
+			browsingScoreFailed=false;
+			browsingScoreName=getLevelLoader().getLevelName(getSelectedLevel(),getSelectedTrack());
+			renderHighScoreMenu(selectedLeague);
 		} else if (newMenu == finishedMenu) {
 			// logDebug("it's finished!!!");
 			nameChars = nameScreen.getChars();
@@ -1398,15 +1409,23 @@ public class Menu
 			if (gd.physEngine != null) gd.physEngine._casevV();
 		}
 
-		if (currentMenu != null)
+		if(currentMenu!=null){
+			if(currentMenu==levelScreen&&currentMenu.getNavTarget() instanceof LevelsMenuScreen&&newMenu!=currentMenu.getNavTarget())
+				currentMenu.getNavTarget().onHide(newMenu);
 			currentMenu.onHide(newMenu);
+		}
 
 		trackStartGeneration.incrementAndGet();
+		final long statsGeneration=trackStatsGeneration.incrementAndGet();
+		if(newMenu!=highScoreMenu){browsingScores=null;browsingScoreName=null;browsingScoreFailed=false;}
 		currentMenu = newMenu;
 		wakeLoop();
 		if (currentMenu != null) {
 			gd.setMenu(currentMenu.getLayout());
 			currentMenu.onShow();
+			if(newMenu==trackStatisticsMenu)requestTrackStatistics(statsGeneration);
+			else if(newMenu==highScoreMenu)requestHighScores(statsGeneration);
+			else if(isSummaryScreen(newMenu))requestSummary(newMenu,statsGeneration);
 
 			// getGDActivity().setMenu(currentMenu.getTable());
 			// if (!isOnOffToggle) currentMenu.scrollUp();
@@ -1418,18 +1437,50 @@ public class Menu
 		// */
 	}
 
+	private boolean currentHighScores(GDActivity gd,Loader loader,long packId,long revision,long generation,int group,int track){
+		return gd.alive&&!gd.isFinishing()&&!gd.isDestroyed()&&gd.isMenuShown()&&
+			currentMenu==highScoreMenu&&trackStatsGeneration.get()==generation&&
+			getLevelLoader()==loader&&getLevelsManager().getCurrentId()==packId&&
+			loader.getSelectionRevision()==revision&&getSelectedLevel()==group&&getSelectedTrack()==track;
+	}
+	private void requestHighScores(long generation){
+		final GDActivity gd=getGDActivity();
+		final Loader loader=getLevelLoader();
+		final long packId=getLevelsManager().getCurrentId(),revision=loader.getSelectionRevision();
+		final int group=getSelectedLevel(),track=getSelectedTrack();
+		menuLoop.submit(()->{
+			if(!currentHighScores(gd,loader,packId,revision,generation,group,track))return;
+			HighScores loaded;
+			try{loaded=getLevelsManager().getHighScoresForPack(packId,group,track);}
+			catch(RuntimeException e){logDebug("High score read failed: "+e);loaded=null;}
+			final HighScores result=loaded;
+			gd.runOnUiThread(()->{
+				if(!currentHighScores(gd,loader,packId,revision,generation,group,track))return;
+				browsingScores=result;
+				browsingScoreFailed=result==null;
+				renderHighScoreMenu(selectedLeague);
+			});
+		});
+	}
 	public void showHighScoreMenu(int league) {
-		HighScores highScores = getLevelsManager().getHighScores(levelSelector.getSelectedOption(), trackSelector.getSelectedOption());
-
+		if(currentMenu==highScoreMenu)renderHighScoreMenu(league);
+	}
+	private void renderHighScoreMenu(int league){
 		highScoreMenu.clear();
-		highScoreMenu.setTitle(getString(R.string.highscores) + ": " + getLevelLoader().getLevelName(levelSelector.getSelectedOption(), trackSelector.getSelectedOption()));
+		highScoreMenu.setTitle(getString(R.string.highscores) + ": " + browsingScoreName);
 
 		HighScoreTextMenuElement subtitle = new HighScoreTextMenuElement(Html.fromHtml(getString(R.string.league) + ": " + leagueSelector.getOptions()[league]));
 		subtitle.setIsSubtitle(true);
 
 		highScoreMenu.addItem(subtitle);
 
-		String[] scores = highScores.getScores(league);
+		if(browsingScores==null){
+			highScoreMenu.addItem(new TextMenuElement(getString(browsingScoreFailed?R.string.error:R.string.please_wait)));
+			highScoreMenu.addItem(createAction(ActionMenuElement.BACK));
+			highScoreMenu.highlightElement();
+			return;
+		}
+		String[] scores = browsingScores.getScores(league);
 
 		for (int place = 0; place < scores.length; place++) {
 			if (scores[place] == null)
@@ -1457,39 +1508,175 @@ public class Menu
 		// System.gc();
 	}
 
+	private void retirePackLists(){
+		if(managerInstalledScreen!=null)managerInstalledScreen.retire();
+		if(managerDownloadScreen!=null)managerDownloadScreen.retire();
+	}
+
 	public synchronized void destroy() {
+		retirePackLists();
 		trackStartGeneration.incrementAndGet();
 		currentMenu = null;
+		trackStatsGeneration.incrementAndGet();
+		browsingScores=null;
 		menuLoop.close();
 	}
 
 	public synchronized void saveAll() {
-		if(getGDActivity().isEditorTest()||getGDActivity().isArcadeMode())return;
-		logDebug("saveAll()");
+		if(isPackSwitchInFlight()||getGDActivity().isEditorTest()||getGDActivity().isArcadeMode())return;
+		try{saveProgressOrThrow();}
+		catch(Exception e){logDebug("saveAll exception: "+e);}
+	}
+	private synchronized void saveProgressOrThrow(){
+		LevelsManager manager=getLevelsManager();
+		// An editor overwrite replaces the stored Level object; never write stale selectors back.
+		if(level==null||level!=manager.getCurrentLevel())return;
+		Settings.setName(nameChars);
+		level.setUnlockedLeagues(leagueSelector.getUnlockedCount());
+		level.setUnlockedLevels(levelSelector.getUnlockedCount());
+		level.setSelectedLevel(levelSelector.getSelectedOption());
+		level.setSelectedTrack(trackSelector.getSelectedOption());
+		level.setSelectedLeague(leagueSelector.getSelectedOption());
+		long progressBegin=System.nanoTime();
+		try{manager.updateLevelSettings();}
+		finally{reportFinishStage(progressWriteProbe,"progress write",progressBegin);}
+	}
 
-		try {
-			if (level != null) {
-				Settings.setName(nameChars);
-
-				level.setUnlockedLeagues(leagueSelector.getUnlockedCount());
-				level.setUnlockedLevels(levelSelector.getUnlockedCount());
-
-				level.setSelectedLevel(levelSelector.getSelectedOption());
-				level.setSelectedTrack(trackSelector.getSelectedOption());
-				level.setSelectedLeague(leagueSelector.getSelectedOption());
-
-				long progressBegin=System.nanoTime();
-				try{getLevelsManager().updateLevelSettings();}
-				finally{reportFinishStage(progressWriteProbe,"progress write",progressBegin);}
-			} else {
-				logDebug("saveAll(): level == null");
-			}
-		} catch (Exception e) {
-			logDebug("saveAll exception: " + e);
+	public boolean isPackSwitchInFlight(){return packSwitchInFlight||packRecoveryRequired;}
+	/** Confirmed transition: menu worker prepares, UI publishes, game worker waits.
+	 * No Activity recreation and no UI wait on a worker Future. */
+	public void requestPackSwitch(GDActivity gd,long id,org.happysanta.gd.Game.TrackCatalog.Entry entry,
+			java.util.function.Consumer<Boolean> completion){
+		requestPackTransition(gd,id,entry,false,completion);
+	}
+	private void requestPackTransition(GDActivity gd,long id,org.happysanta.gd.Game.TrackCatalog.Entry entry,
+			boolean reset,java.util.function.Consumer<Boolean> completion){
+		final LevelsManager manager=gd.levelsManager;
+		if(!gd.alive||gd.isFinishing()||gd.isDestroyed()||gd.menu!=this||!gd.isMenuShown()||
+				currentMenu==null||packSwitchInFlight||rebuildingPresentation||gd.isEditorTest()||
+				gd.isArcadeMode()||gd.isTrainingMode()||gd.isSpeedrunMode()){
+			completion.accept(false);return;
 		}
+		packSwitchInFlight=true;
+		if(reset){packRecoveryRequired=true;gd.fullResetting=true;}
+		cancelTrackStart();trackStatsGeneration.incrementAndGet();
+		final ProgressDialog progress=ProgressDialog.show(gd,getString(reset?R.string.full_reset:R.string.mods),getString(R.string.please_wait),true,false);
+		menuLoop.submit(()->{
+			LevelsManager.PreparedPack prepared=null;
+			try{
+				if(gd.alive&&gd.menu==this&&gd.levelsManager==manager){
+					if(reset){
+						gd.abandonStatisticsAttempt();
+						prepared=manager.prepareResetPack();
+					}else{
+						if(id!=manager.getCurrentId()&&!packRecoveryRequired)saveProgressOrThrow();
+						prepared=manager.prepareLivePack(id,entry);
+					}
+				}
+			}catch(Exception ex){logDebug("Pack preparation failed: "+ex);}
+			final LevelsManager.PreparedPack candidate=prepared;
+			gd.runOnUiThread(()->{
+				if(!gd.alive||gd.isFinishing()||gd.isDestroyed()||gd.menu!=this||gd.levelsManager!=manager){
+					packSwitchInFlight=false;wakeLoop();return;
+				}
+				boolean success=false,activated=false;
+				try{
+					if(candidate!=null&&manager.activatePreparedPack(candidate)){
+						activated=true;
+						installingPackPresentation=true;
+						MapEditorController previousEditor=mapEditorController;
+						removeCommands();
+						if(reset){
+							gd.applyLivePresentation(true);
+							bgPaint.setColor(gd.palette().menuOverlay);
+						}
+						gd.installLivePack(candidate.loader,candidate.level.getSelectedLeague());
+						java.util.Arrays.fill(selectedTrack,0);
+						m_SZ=false;
+						currentScores=null;browsingScores=null;
+						levelSelectorCurrentMenu=null;trackSelectorCurrentMenu=null;leagueSelectorCurrentMenu=null;
+						for(int step=1;step<=4;step++)load(step);
+						// A full reset discards the old in-memory draft, as the old restart did.
+						if(!reset)mapEditorController.retainDraftFrom(previousEditor);
+						if(reset)gd.physEngine._doIV(_jvI());
+						setCurrentMenu(reset?mainMenu:playMenu,false);
+						if(reset){
+							if(Settings.isKeyboardInMenuEnabled())gd.showKeyboardLayout();
+							else gd.hideKeyboardLayout();
+						}
+						addCommands();gd.invalidateOptionsMenu();
+						gd.gameView.postInvalidateOnAnimation();
+						success=true;
+						if(reset)gd.fullResetting=false;
+					}
+				}catch(RuntimeException ex){logDebug("Pack publication failed: "+ex);}
+				finally{
+					packRecoveryRequired=!success&&(packRecoveryRequired||activated||level!=manager.getCurrentLevel());
+					installingPackPresentation=false;
+					packSwitchInFlight=false;
+					progress.dismiss();wakeLoop();
+				}
+				// If an active editor overwrite was saved but could not be reloaded,
+				// old selectors must not be used to start a race against the new file.
+				if(packRecoveryRequired){
+					new AlertDialog.Builder(gd).setMessage(reset?R.string.reset_failed:R.string.editor_reload_failed)
+						.setCancelable(false)
+						.setPositiveButton(R.string.ok,(d,w)->requestPackTransition(gd,manager.getCurrentId(),null,reset,completion))
+						.setNegativeButton(R.string.exit,(d,w)->{gd.exiting=true;gd.destroyApp(false);}).show();
+					return;
+				}
+				completion.accept(success);
+			});
+		});
+	}
+
+	/** Only ordinary settings screens can rebuild their presentation. The game loop,
+	 * physics, race clock, loader, replay state and statistics stay attached to this Menu. */
+	private boolean canRefreshPresentation(GDActivity gd){
+		return gd.alive&&!gd.isFinishing()&&!gd.isDestroyed()&&gd.isMenuShown()&&
+			gd.menu==this&&currentMenu==optionsMenu&&!rebuildingPresentation&&!isPackSwitchInFlight()&&
+			!gd.isEditorTest()&&!gd.isArcadeMode()&&!gd.isSpeedrunMode()&&!gd.isTrainingMode();
+	}
+	private void rebuildPresentation(GDActivity gd,boolean languageChanged){
+		if(!canRefreshPresentation(gd))return;
+		boolean fromPause=optionsMenu.getNavTarget()==ingameScreen;
+		int group=levelSelector.getSelectedOption(),selected=trackSelector.getSelectedOption();
+		int groupUnlocked=levelSelector.getUnlockedCount(),trackUnlocked=trackSelector.getUnlockedCount();
+		int leagueUnlocked=leagueSelector.getUnlockedCount();
+		selectedLeague=leagueSelector.getSelectedOption();
+		selectedTrack[group]=selected;
+		MapEditorController previousEditor=mapEditorController;
+		cancelTrackStart();
+		trackStatsGeneration.incrementAndGet();
+		removeCommands();
+		rebuildingPresentation=true;
+		try{
+			gd.applyLivePresentation(languageChanged);
+			bgPaint.setColor(gd.palette().menuOverlay);
+			onOffStrings=getStringArray(R.array.on_off);
+			keysetStrings=getStringArray(R.array.keyset);
+			difficultyLevels=getStringArray(R.array.difficulty);
+			fullLeaguesList=getStringArray(R.array.leagues_full);
+			leagues=leagueUnlocked<3?getStringArray(R.array.leagues):fullLeaguesList;
+			load(4);
+			mapEditorController.retainDraftFrom(previousEditor);
+			levelSelector.setUnlockedCount(groupUnlocked);
+			trackSelector.setUnlockedCount(trackUnlocked);
+			leagueSelector.setUnlockedCount(leagueUnlocked);
+			levelSelectorCurrentMenu=null;trackSelectorCurrentMenu=null;leagueSelectorCurrentMenu=null;
+			if(fromPause){
+				optionsMenu.setNavTarget(ingameScreen);
+				ingameRestartAction.setText(getString(R.string.restart)+": "+getLevelLoader().getLevelName(levelIndex,track));
+			}
+			setCurrentMenu(optionsMenu,false);
+			addCommands();
+			gd.invalidateOptionsMenu();
+			gd.gameView.postInvalidateOnAnimation();
+		}finally{rebuildingPresentation=false;}
 	}
 
 	public void handleAction(MenuElement item) {
+		if(isPackSwitchInFlight())return;
 		cancelTrackStart();
 		final GDActivity gd = getGDActivity();
 
@@ -1504,11 +1691,10 @@ public class Menu
 				new android.app.AlertDialog.Builder(gd).setTitle(R.string.visual_preset)
 						.setSingleChoiceItems(R.array.visual_presets, selected[0], (dialog, index) -> selected[0] = index)
 						.setNegativeButton(android.R.string.cancel, null)
-						.setPositiveButton(R.string.visual_apply_restart, (dialog, which) -> {
-							if (selected[0] == Settings.getVisualPreset()) return;
+						.setPositiveButton(R.string.visual_apply, (dialog, which) -> {
+							if (selected[0] == Settings.getVisualPreset()||!canRefreshPresentation(gd)) return;
 							Settings.setVisualPreset(selected[0]);
-							saveAll();
-							gd.restartApp();
+							rebuildPresentation(gd,false);
 						}).show();
 			});
 			return;
@@ -1581,9 +1767,16 @@ public class Menu
 		}
 
 		if (item == languageOptionItem) {
-			Settings.setLanguage(languageOptionItem.getSelectedOption() == 1 ? LanguageManager.RUSSIAN : LanguageManager.ENGLISH);
-			saveAll();
-			gd.restartApp();
+			if(languageOptionItem._charvZ()){
+				setCurrentMenu(languageOptionItem.getCurrentMenu(),false);
+				return;
+			}
+			final String language=languageOptionItem.getSelectedOption()==1?LanguageManager.RUSSIAN:LanguageManager.ENGLISH;
+			gd.runOnUiThread(()->{
+				if(!canRefreshPresentation(gd)||language.equals(Settings.getLanguage()))return;
+				Settings.setLanguage(language);
+				rebuildPresentation(gd,true);
+			});
 			return;
 		}
 
@@ -2067,8 +2260,47 @@ public class Menu
 		});
 	}
 
-	private void refreshStatistics() {
-		PlayerStatistics.Snapshot stats = getGDActivity().getPlayerStatistics();
+	private boolean isSummaryScreen(MenuScreen screen){
+		return screen!=null&&(screen==statisticsMenu||screen==modeStatisticsMenu||screen==achievementsMenu);
+	}
+	private boolean currentSummary(GDActivity gd,MenuScreen screen,long generation){
+		return gd.alive&&!gd.isFinishing()&&!gd.isDestroyed()&&gd.isMenuShown()&&
+			currentMenu==screen&&trackStatsGeneration.get()==generation;
+	}
+	private void renderReadStatus(MenuScreen screen,int message){
+		screen.clear();
+		screen.addItem(new TextMenuElement(getString(message)));
+		// Subscreens stay reachable even if the global statistics store cannot be read.
+		if(screen==statisticsMenu){
+			screen.addItem(new SimpleMenuElementNew(getString(R.string.stats_modes),modeStatisticsMenu,this));
+			screen.addItem(new SimpleMenuElementNew(getString(R.string.achievements),achievementsMenu,this));
+		}
+		screen.addItem(createAction(ActionMenuElement.BACK));
+		screen.highlightElement();
+	}
+	private void requestSummary(MenuScreen screen,long generation){
+		final GDActivity gd=getGDActivity();
+		menuLoop.submit(()->{
+			if(!currentSummary(gd,screen,generation))return;
+			PlayerStatistics.Snapshot player=null;
+			org.happysanta.gd.Storage.ModeStatistics.Snapshot modes=null;
+			try{
+				if(screen==modeStatisticsMenu)modes=gd.getModeStatistics();
+				else player=gd.getPlayerStatistics();
+			}catch(RuntimeException e){logDebug("Statistics read failed: "+e);}
+			final PlayerStatistics.Snapshot playerResult=player;
+			final org.happysanta.gd.Storage.ModeStatistics.Snapshot modeResult=modes;
+			gd.runOnUiThread(()->{
+				if(!currentSummary(gd,screen,generation))return;
+				if(screen==modeStatisticsMenu&&modeResult!=null)renderModeStatistics(modeResult);
+				else if(screen==statisticsMenu&&playerResult!=null)renderStatistics(playerResult);
+				else if(screen==achievementsMenu&&playerResult!=null)renderAchievements(playerResult);
+				else{renderReadStatus(screen,R.string.error);return;}
+				screen.highlightElement();
+			});
+		});
+	}
+	private void renderStatistics(PlayerStatistics.Snapshot stats) {
 		statisticsMenu.clear();
 		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_attempts) + ": " + stats.attempts));
 		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_crashes) + ": " + stats.crashes));
@@ -2096,8 +2328,7 @@ public class Menu
 		statisticsMenu.addItem(createAction(ActionMenuElement.BACK));
 	}
 
-	private void refreshModeStatistics(){
-		org.happysanta.gd.Storage.ModeStatistics.Snapshot s=getGDActivity().getModeStatistics();
+	private void renderModeStatistics(org.happysanta.gd.Storage.ModeStatistics.Snapshot s){
 		modeStatisticsMenu.clear();
 		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_modes_note)));
 		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.training_mode)));
@@ -2124,33 +2355,61 @@ public class Menu
 				mode == 4 ? R.string.ghost_all : mode == 3 ? R.string.ghost_imported : mode == 2 ? R.string.ghost_last : R.string.ghost_best);
 	}
 
-	private boolean selectCatalogTrack(long packId, org.happysanta.gd.Game.TrackCatalog.Entry entry) {
+	private void selectCatalogTrack(long packId, org.happysanta.gd.Game.TrackCatalog.Entry entry,
+			java.util.function.Consumer<Boolean> completion) {
 		cancelTrackStart();
-		if (currentMenu != playMenu) return false;
+		GDActivity gd=getGDActivity();
+		if (currentMenu != playMenu||!gd.alive||gd.isFinishing()||gd.isDestroyed()){
+			completion.accept(false);return;
+		}
 		if(getLevelsManager().getCurrentId()!=packId){
-			try{
-				getLevelsManager().selectInstalledTrack(packId,entry);
-				getGDActivity().restartApp();return true;
-			}catch(Exception e){return false;}
+			getLevelsManager().switchPackAsync(gd,packId,entry,completion);
+			return;
 		}
 		String[][] names = getLevelLoader().names;
 		int group = entry.group, track = entry.track;
 		if (group < 0 || group >= names.length || group >= selectedTrack.length
 				|| group > levelSelector.getUnlockedCount() || names[group] == null
 				|| track < 0 || track >= names[group].length || track > level.getUnlocked(group)
-				|| !entry.name.equals(names[group][track])) return false;
+				|| !entry.name.equals(names[group][track])){
+			completion.accept(false);return;
+		}
 		levelSelector.setSelectedOption(group);
 		trackSelector.setOptions(names[group], false);
 		trackSelector.setUnlockedCount(level.getUnlocked(group));
 		trackSelector.setSelectedOption(track);
 		selectedTrack[group] = track;
-		return true;
+		completion.accept(true);
 	}
 
-	private void refreshTrackStatistics() {
-		PlayerStatistics.Snapshot stats = getGDActivity().getSelectedTrackStatistics();
+	private boolean currentTrackStats(GDActivity gd,Loader loader,long packId,long revision,long generation,int group,int track){
+		return gd.alive&&!gd.isFinishing()&&!gd.isDestroyed()&&gd.isMenuShown()&&
+			currentMenu==trackStatisticsMenu&&trackStatsGeneration.get()==generation&&
+			getLevelLoader()==loader&&getLevelsManager().getCurrentId()==packId&&
+			loader.getSelectionRevision()==revision&&getSelectedLevel()==group&&getSelectedTrack()==track;
+	}
+	private void requestTrackStatistics(long generation){
+		final GDActivity gd=getGDActivity();
+		final Loader loader=getLevelLoader();
+		final long packId=getLevelsManager().getCurrentId(),revision=loader.getSelectionRevision();
+		final int group=getSelectedLevel(),track=getSelectedTrack();
+		final String name=loader.getLevelName(group,track);
+		// Read-only request survives an Activity pause when the same screen remains open.
+		menuLoop.submit(()->{
+			if(!currentTrackStats(gd,loader,packId,revision,generation,group,track))return;
+			PlayerStatistics.Snapshot stats=gd.getTrackStatistics(loader,packId,group,track);
+			PlayerStatistics.Snapshot legacy=gd.getLegacyTrackStatistics(packId,group,track);
+			gd.runOnUiThread(()->{
+				if(!currentTrackStats(gd,loader,packId,revision,generation,group,track))return;
+				renderTrackStatistics(name,stats,legacy);
+			});
+		});
+	}
+	private void renderTrackStatistics(String name,PlayerStatistics.Snapshot stats,PlayerStatistics.Snapshot legacy) {
 		trackStatisticsMenu.clear();
-		trackStatisticsMenu.addItem(new TextMenuElement(getLevelLoader().getLevelName(getSelectedLevel(), getSelectedTrack())));
+		trackStatisticsMenu.addItem(new TextMenuElement(name));
+		if(stats==null)trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.e_level_damaged)));
+		else{
 		trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_attempts) + ": " + stats.attempts));
 		trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_crashes) + ": " + stats.crashes));
 		trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_finishes) + ": " + stats.finishes));
@@ -2158,7 +2417,7 @@ public class Menu
 		trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_race_time) + ": " + formatStatisticsTime(stats.raceMillis)));
 		trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_best_time) + ": " +
 				(stats.bestMillis > 0 ? formatStatisticsTime(stats.bestMillis) : "—")));
-		PlayerStatistics.Snapshot legacy=getGDActivity().getLegacySelectedTrackStatistics();
+		}
 		if(legacy.attempts>0||legacy.finishes>0||legacy.crashes>0||legacy.abandoned>0){
 			trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_legacy_warning)));
 			trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_attempts)+": "+legacy.attempts));
@@ -2172,8 +2431,7 @@ public class Menu
 		trackStatisticsMenu.addItem(createAction(ActionMenuElement.BACK));
 	}
 
-	private void refreshAchievements() {
-		PlayerStatistics.Snapshot s = getGDActivity().getPlayerStatistics();
+	private void renderAchievements(PlayerStatistics.Snapshot s) {
 		achievementsMenu.clear();
 		achievementsMenu.addItem(new TextMenuElement(getString(R.string.achievement_note)));
 		achievementsMenu.addItem(new TextMenuElement(getString(R.string.achievement_current_streak)+": "+s.currentStreak));
@@ -2223,12 +2481,10 @@ public class Menu
 	}*/
 
 	private void resetAll() {
-		Settings.resetAll();
-		getLevelsManager().resetAllLevelsSettings();
-		getLevelsManager().clearAllHighScores();
-
-		getGDActivity().fullResetting = true;
-		getGDActivity().destroyApp(true);
+		GDActivity gd=getGDActivity();
+		gd.runOnUiThread(()->requestPackTransition(gd,getLevelsManager().getCurrentId(),null,true,success->{
+			if(!success)showAlert(getString(R.string.error),getString(R.string.reset_failed),null);
+		}));
 	}
 
 	public void removeCommands() {

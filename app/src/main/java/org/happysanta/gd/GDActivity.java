@@ -54,7 +54,8 @@ import static org.happysanta.gd.Helpers.logDebug;
 public class GDActivity extends Activity implements Runnable {
 
 	public static GDActivity shared = null;
-	private GamePalette palette = GamePalette.of(GamePalette.CLASSIC);
+	private volatile GamePalette palette = GamePalette.of(GamePalette.CLASSIC);
+	private static final String[] BUTTON_RESOURCES={"btn_br","btn_br","btn_b","btn_br","btn_br","btn_b","btn_r","btn_r","btn_n"};
 	public GamePalette palette() { return palette; }
 	public static final int MENU_TITLE_LAYOUT_TOP_PADDING = 25;
 	public static final int MENU_TITLE_LAYOUT_BOTTOM_PADDING = 13;
@@ -275,15 +276,16 @@ public class GDActivity extends Activity implements Runnable {
 		return playerStatistics.snapshot();
 	}
 
-	public PlayerStatistics.Snapshot getSelectedTrackStatistics() {
+	/** Read-only snapshots for an explicitly captured pack and selection; caller runs off UI. */
+	public PlayerStatistics.Snapshot getTrackStatistics(Loader loader,long packId,int group,int track){
 		try{
-			int g=menu.getSelectedLevel(),t=menu.getSelectedTrack();
-			org.happysanta.gd.Levels.Level selected=levelLoader.readReplayTrack(g,t);
-			return playerStatistics.snapshot(PlayerStatistics.geometryKey(levelsManager.getCurrentId(),g,selected.getSourceGeometry()));
-		}catch(Exception e){return playerStatistics.snapshot((String)null);}
+			org.happysanta.gd.Levels.Level selected=loader.readReplayTrack(group,track);
+			String key=PlayerStatistics.geometryKey(packId,group,selected.getSourceGeometry());
+			return key==null?null:playerStatistics.snapshot(key);
+		}catch(Exception e){return null;}
 	}
-	public PlayerStatistics.Snapshot getLegacySelectedTrackStatistics(){
-		return playerStatistics.snapshot(PlayerStatistics.trackKey(levelsManager.getCurrentId(),menu.getSelectedLevel(),menu.getSelectedTrack()));
+	public PlayerStatistics.Snapshot getLegacyTrackStatistics(long packId,int group,int track){
+		return playerStatistics.snapshot(PlayerStatistics.trackKey(packId,group,track));
 	}
 
 	public org.happysanta.gd.Storage.ModeStatistics.Snapshot getModeStatistics(){return modeStatistics.snapshot();}
@@ -515,11 +517,6 @@ public class GDActivity extends Activity implements Runnable {
 			scrollView.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT, 1));
 
 			// Keyboard
-			String[] buttonResources = {
-					"btn_br", "btn_br", "btn_b",
-					"btn_br", "btn_br", "btn_b",
-					"btn_r", "btn_r", "btn_n"
-			};
 			if (getString(R.string.screen_type).equals("tablet")) {
 				buttonHeight = 85;
 			} else if (Global.density < 1.5) {
@@ -543,7 +540,7 @@ public class GDActivity extends Activity implements Runnable {
 					btnText.setTextColor(palette.text);
 					btnText.setTextSize(17);
 					if (palette.dark()) btn.setBackground(ThemeViews.key(palette));
-					else btn.setBackgroundResource(getResources().getIdentifier(buttonResources[i * 3 + j], "drawable", getPackageName()));
+					else btn.setBackgroundResource(getResources().getIdentifier(BUTTON_RESOURCES[i * 3 + j], "drawable", getPackageName()));
 					btn.addView(btnText, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 					btn.setGravity(Gravity.CENTER);
 					btn.setWeightSum(1);
@@ -758,6 +755,36 @@ public class GDActivity extends Activity implements Runnable {
 				MenuHelmetView.clearStaticFields();
 
 				levelsManager = new LevelsManager();
+				// Finish an interrupted confirmed reset before creating any live loader or menu.
+				if(Settings.isFullResetPending()){
+					try{
+						levelsManager.completeFullReset();
+						levelsManager.reload();
+						// The game worker may wait for UI; the UI never waits for this worker.
+						java.util.concurrent.CountDownLatch applied=new java.util.concurrent.CountDownLatch(1);
+						java.util.concurrent.atomic.AtomicBoolean presentationReady=new java.util.concurrent.atomic.AtomicBoolean();
+						runOnUiThread(()->{
+							try{
+								if(alive&&!isFinishing()&&!isDestroyed()){
+									applyLivePresentation(true);
+									presentationReady.set(true);
+								}
+							}catch(RuntimeException failure){logDebug("Reset presentation failed: "+failure);}
+							finally{applied.countDown();}
+						});
+						if(!applied.await(5,java.util.concurrent.TimeUnit.SECONDS)||!alive||!presentationReady.get())
+							throw new IOException("Reset presentation unavailable");
+					}catch(Exception failure){
+						logDebug("Interrupted reset recovery failed: "+failure);
+						fullResetting=true;
+						runOnUiThread(()->{
+							if(!alive||isFinishing()||isDestroyed())return;
+							new AlertDialog.Builder(this).setMessage(R.string.reset_startup_failed).setCancelable(false)
+								.setPositiveButton(R.string.exit,(dialog,which)->{exiting=true;destroyApp(false);}).show();
+						});
+						return;
+					}
+				}
 				try {
 					levelLoader = new Loader(levelsManager.getCurrentLevelsFile());
 				} catch (IOException e) {
@@ -1268,6 +1295,28 @@ public class GDActivity extends Activity implements Runnable {
 			android.util.Log.w("GDPerf","speedrun next transition ms="+((end-begin)/1_000_000L));
 	}
 
+	/** Only called by the menu publication path while its worker is quiescent.
+	 * Reuse the Activity, render view, game thread and persistent stores. */
+	public void installLivePack(Loader candidate,int league){
+		abandonStatisticsAttempt();
+		finishTransition.cancel();
+		leaveSpeedrun();
+		setTrainingMode(false);
+		ghostGeneration.incrementAndGet();libraryGeneration.incrementAndGet();
+		ReplayStore.cancelReads(ghostReadOwner);ReplayStore.cancelReads(libraryReadOwner);
+		gameView.setGhosts(null);
+		int sprites=physEngine._bytevI();
+		Physics next=new Physics(candidate);
+		levelLoader=candidate;
+		physEngine=next;
+		gameView.setPhysicsEngine(next);
+		setMode(1);
+		physEngine.setLeague(league);
+		physEngine._doIV(sprites);
+		restart(false);
+		physEngine._charvV();
+	}
+
 	public void restart(boolean flag) {
 		// logDebug("[GDActivity] restart()");
 		if (!alive) {
@@ -1410,6 +1459,35 @@ public class GDActivity extends Activity implements Runnable {
 		}
 
 		if (levelsManager != null) levelsManager.closeDataSource();
+	}
+
+	/** Refresh only presentation on the UI thread, never the Activity or game resources. */
+	public void applyLivePresentation(boolean languageChanged){
+		if(languageChanged)LanguageManager.applyTo(this,Settings.getLanguage());
+		palette=GamePalette.of(Settings.getVisualPreset());
+		setTheme(palette.dark()?R.style.AppThemeDark:R.style.AppTheme);
+		frame.setBackgroundColor(palette.background);
+		menuTitleTextView.setTextColor(palette.text);
+		portedTextView.setText(Html.fromHtml(getString(R.string.ported_text)));
+		portedTextView.setTextColor(palette.text);
+		if(palette.dark())menuBtn.setColorFilter(palette.text);
+		else menuBtn.clearColorFilter();
+		if(Build.VERSION.SDK_INT>=21){
+			int bar=palette.dark()?palette.background:0xff000000;
+			getWindow().setStatusBarColor(bar);
+			getWindow().setNavigationBarColor(bar);
+		}
+		for(int i=0;i<keyboardLayout.getChildCount();i++){
+			LinearLayout row=(LinearLayout)keyboardLayout.getChildAt(i);
+			for(int j=0;j<row.getChildCount();j++){
+				LinearLayout btn=(LinearLayout)row.getChildAt(j);
+				((TextView)btn.getChildAt(0)).setTextColor(palette.text);
+				if(palette.dark())btn.setBackground(ThemeViews.key(palette));
+				else btn.setBackgroundResource(getResources().getIdentifier(BUTTON_RESOURCES[i*3+j],"drawable",getPackageName()));
+			}
+		}
+		applyTouchLayout();
+		gameView.refreshPresentationPalette();
 	}
 
 	/** Apply customization only during gameplay; preserve menu keyboard geometry. */
@@ -1795,6 +1873,7 @@ public class GDActivity extends Activity implements Runnable {
 	}
 
 	public void menuToGame() {
+		if(menu!=null&&menu.isPackSwitchInFlight())return;
 		libraryGeneration.incrementAndGet();ReplayStore.cancelReads(libraryReadOwner);
 		Helpers.logDebug("menuToGame()");
 

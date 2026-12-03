@@ -76,7 +76,7 @@
 	<string name="editor_no_pack">Pack could not be loaded.</string>
 	<string name="editor_saved">Saved</string>
 	<string name="editor_saved_text">Changes saved to the game.</string>
-	<string name="editor_saved_restart">Changes saved. The current pack will reload after restart.</string>
+	<string name="editor_reload_failed">Could not reload the edited pack. Retry loading or exit safely.</string>
 	<string name="highscores">High Scores</string>
 	<string name="finished">Finished!</string>
 	<string name="ingame">Ingame</string>
@@ -108,7 +108,9 @@
 	<string name="clear_highscore">Clear highscore</string>
 	<string name="full_reset">Full Reset</string>
 	<string name="reset">Reset</string>
-	<string name="reset_text">Master reset. Application will be restarted.</string>
+	<string name="reset_text">Reset classic progress, records and settings?</string>
+	<string name="reset_failed">Reset could not be completed. Retry or exit safely.</string>
+	<string name="reset_startup_failed">The previous reset could not be completed. Exit and reopen the game to retry.</string>
 
 	<string name="installed_mods">Installed mods</string>
 	<string name="download_mods">Download mods</string>
@@ -121,7 +123,7 @@
 	<string name="cleared_text">Highscores have been cleared</string>
 	<string name="erase_text1">Clearing the highscores cannot be undone. It will remove all the registered times on all tracks.</string>
 	<string name="erase_text2">Would you like to clear the highscores?</string>
-	<string name="reset_text1">A full reset cannot be undone. It will relock all tracks and leagues and clear back all settings to default. A full reset will restart the application.</string>
+	<string name="reset_text1">A full reset cannot be undone. It resets classic track and league progress, classic records, settings and the edited original pack. Installed packs are retained.</string>
 	<string name="reset_text2">Would you like to do a full reset?</string>
 
 	<string name="objective">Objective</string>
@@ -404,7 +406,7 @@
         <item>Fixed 400</item>
     </string-array>
     <string name="visual_preset">Visual preset</string>
-    <string name="visual_apply_restart">Apply and restart</string>
+    <string name="visual_apply">Apply</string>
     <string-array name="visual_presets">
         <item>Classic</item>
         <item>Dark</item>
@@ -510,7 +512,7 @@
     <string name="catalog_length_value">%1$d world units</string>
     <string name="catalog_skipped_packs">Skipped packs: %1$d</string>
     <string name="catalog_index_limit">Index limit reached</string>
-    <string name="catalog_switch_pack_notice">Switch to this pack and select the track? The game will restart. Existing progress is preserved.</string>
+    <string name="catalog_switch_pack_notice">Switch to this pack and select the track? Existing progress is preserved.</string>
     <string name="stats_unique_lower_bound">Distinct completed tracks (at least)</string>
     <string name="stats_legacy_unique">Historical positional completions</string>
     <string name="stats_geometry_unique">Content-bound completions</string>

@@ -76,7 +76,7 @@
 	<string name="editor_no_pack">Не удалось загрузить пакет.</string>
 	<string name="editor_saved">Сохранено</string>
 	<string name="editor_saved_text">Изменения сохранены в игре.</string>
-	<string name="editor_saved_restart">Изменения сохранены. Текущий пакет будет перезагружен после перезапуска.</string>
+	<string name="editor_reload_failed">Не удалось обновить изменённый пакет. Повторите загрузку или безопасно выйдите.</string>
 
 	<string name="highscores">Рекорды</string>
 	<string name="finished">Финиш!</string>
@@ -109,7 +109,9 @@
 	<string name="clear_highscore">Очистить рекорды</string>
 	<string name="full_reset">Полный сброс</string>
 	<string name="reset">Сброс</string>
-	<string name="reset_text">Полный сброс. Приложение будет перезапущено.</string>
+	<string name="reset_text">Сбросить классический прогресс, рекорды и настройки?</string>
+	<string name="reset_failed">Не удалось завершить сброс. Повторите попытку или безопасно выйдите.</string>
+	<string name="reset_startup_failed">Не удалось завершить предыдущий сброс. Выйдите и откройте игру снова для повторной попытки.</string>
 
 	<string name="installed_mods">Установленные моды</string>
 	<string name="download_mods">Скачать моды</string>
@@ -122,7 +124,7 @@
 	<string name="cleared_text">Рекорды очищены.</string>
 	<string name="erase_text1">Очистку рекордов нельзя отменить. Все сохранённые времена на всех трассах будут удалены.</string>
 	<string name="erase_text2">Очистить рекорды?</string>
-	<string name="reset_text1">Полный сброс нельзя отменить. Все трассы и лиги будут заблокированы, а настройки возвращены к значениям по умолчанию. После этого приложение будет перезапущено.</string>
+	<string name="reset_text1">Полный сброс нельзя отменить. Будут сброшены классический прогресс, рекорды, настройки и изменённый стандартный пакет. Установленные пакеты сохранятся.</string>
 	<string name="reset_text2">Выполнить полный сброс?</string>
 
 	<string name="objective">Цель</string>
@@ -408,7 +410,7 @@
         <item>Фикс. 400</item>
     </string-array>
     <string name="visual_preset">Оформление</string>
-    <string name="visual_apply_restart">Применить и перезапустить</string>
+    <string name="visual_apply">Применить</string>
     <string-array name="visual_presets">
         <item>Классическое</item>
         <item>Тёмное</item>
@@ -514,7 +516,7 @@
     <string name="catalog_length_value">%1$d игровых единиц</string>
     <string name="catalog_skipped_packs">Пропущено пакетов: %1$d</string>
     <string name="catalog_index_limit">Достигнут лимит индекса</string>
-    <string name="catalog_switch_pack_notice">Переключить пакет и выбрать трассу? Игра перезапустится. Прогресс сохранится.</string>
+    <string name="catalog_switch_pack_notice">Переключиться на этот пакет и выбрать трассу? Существующий прогресс сохранится.</string>
     <string name="stats_unique_lower_bound">Уникальных пройденных трасс (не менее)</string>
     <string name="stats_legacy_unique">Исторические прохождения по позиции</string>
     <string name="stats_geometry_unique">Прохождения по геометрии</string>
