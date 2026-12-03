@@ -71,6 +71,7 @@ public class Menu
 	private TextMenuElement arcadePauseInfo,arcadeResultInfo;
 	private final MenuLoopSignal menuLoop=new MenuLoopSignal();
 	private final java.util.concurrent.atomic.AtomicLong trackStartGeneration=new java.util.concurrent.atomic.AtomicLong();
+	private final java.util.concurrent.atomic.AtomicLong trackStatsGeneration=new java.util.concurrent.atomic.AtomicLong();
 	public void cancelTrackStart(){trackStartGeneration.incrementAndGet();}
 	public void wakeLoop(){menuLoop.signal();}
 	private volatile Loader.RestorePoint editorOriginal;
@@ -1375,7 +1376,9 @@ public class Menu
 		} else if (newMenu == achievementsMenu && achievementsMenu != null) {
 			refreshAchievements();
 		} else if (newMenu == trackStatisticsMenu && trackStatisticsMenu != null) {
-			refreshTrackStatistics();
+			trackStatisticsMenu.clear();
+			trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.please_wait)));
+			trackStatisticsMenu.addItem(createAction(ActionMenuElement.BACK));
 		} else if (newMenu == highScoreMenu) {
 			selectedLeague = leagueSelector.getSelectedOption();
 			showHighScoreMenu(selectedLeague);
@@ -1402,11 +1405,13 @@ public class Menu
 			currentMenu.onHide(newMenu);
 
 		trackStartGeneration.incrementAndGet();
+		final long statsGeneration=trackStatsGeneration.incrementAndGet();
 		currentMenu = newMenu;
 		wakeLoop();
 		if (currentMenu != null) {
 			gd.setMenu(currentMenu.getLayout());
 			currentMenu.onShow();
+			if(newMenu==trackStatisticsMenu)requestTrackStatistics(statsGeneration);
 
 			// getGDActivity().setMenu(currentMenu.getTable());
 			// if (!isOnOffToggle) currentMenu.scrollUp();
@@ -1460,6 +1465,7 @@ public class Menu
 	public synchronized void destroy() {
 		trackStartGeneration.incrementAndGet();
 		currentMenu = null;
+		trackStatsGeneration.incrementAndGet();
 		menuLoop.close();
 	}
 
@@ -2147,10 +2153,34 @@ public class Menu
 		return true;
 	}
 
-	private void refreshTrackStatistics() {
-		PlayerStatistics.Snapshot stats = getGDActivity().getSelectedTrackStatistics();
+	private boolean currentTrackStats(GDActivity gd,Loader loader,long packId,long revision,long generation,int group,int track){
+		return gd.alive&&!gd.isFinishing()&&!gd.isDestroyed()&&gd.isMenuShown()&&
+			currentMenu==trackStatisticsMenu&&trackStatsGeneration.get()==generation&&
+			getLevelLoader()==loader&&getLevelsManager().getCurrentId()==packId&&
+			loader.getSelectionRevision()==revision&&getSelectedLevel()==group&&getSelectedTrack()==track;
+	}
+	private void requestTrackStatistics(long generation){
+		final GDActivity gd=getGDActivity();
+		final Loader loader=getLevelLoader();
+		final long packId=getLevelsManager().getCurrentId(),revision=loader.getSelectionRevision();
+		final int group=getSelectedLevel(),track=getSelectedTrack();
+		final String name=loader.getLevelName(group,track);
+		// Read-only request survives an Activity pause when the same screen remains open.
+		menuLoop.submit(()->{
+			if(!currentTrackStats(gd,loader,packId,revision,generation,group,track))return;
+			PlayerStatistics.Snapshot stats=gd.getTrackStatistics(loader,packId,group,track);
+			PlayerStatistics.Snapshot legacy=gd.getLegacyTrackStatistics(packId,group,track);
+			gd.runOnUiThread(()->{
+				if(!currentTrackStats(gd,loader,packId,revision,generation,group,track))return;
+				renderTrackStatistics(name,stats,legacy);
+			});
+		});
+	}
+	private void renderTrackStatistics(String name,PlayerStatistics.Snapshot stats,PlayerStatistics.Snapshot legacy) {
 		trackStatisticsMenu.clear();
-		trackStatisticsMenu.addItem(new TextMenuElement(getLevelLoader().getLevelName(getSelectedLevel(), getSelectedTrack())));
+		trackStatisticsMenu.addItem(new TextMenuElement(name));
+		if(stats==null)trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.e_level_damaged)));
+		else{
 		trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_attempts) + ": " + stats.attempts));
 		trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_crashes) + ": " + stats.crashes));
 		trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_finishes) + ": " + stats.finishes));
@@ -2158,7 +2188,7 @@ public class Menu
 		trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_race_time) + ": " + formatStatisticsTime(stats.raceMillis)));
 		trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_best_time) + ": " +
 				(stats.bestMillis > 0 ? formatStatisticsTime(stats.bestMillis) : "—")));
-		PlayerStatistics.Snapshot legacy=getGDActivity().getLegacySelectedTrackStatistics();
+		}
 		if(legacy.attempts>0||legacy.finishes>0||legacy.crashes>0||legacy.abandoned>0){
 			trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_legacy_warning)));
 			trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_attempts)+": "+legacy.attempts));

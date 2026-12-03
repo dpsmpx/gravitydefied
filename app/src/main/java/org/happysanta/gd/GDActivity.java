@@ -275,15 +275,16 @@ public class GDActivity extends Activity implements Runnable {
 		return playerStatistics.snapshot();
 	}
 
-	public PlayerStatistics.Snapshot getSelectedTrackStatistics() {
+	/** Read-only snapshots for an explicitly captured pack and selection; caller runs off UI. */
+	public PlayerStatistics.Snapshot getTrackStatistics(Loader loader,long packId,int group,int track){
 		try{
-			int g=menu.getSelectedLevel(),t=menu.getSelectedTrack();
-			org.happysanta.gd.Levels.Level selected=levelLoader.readReplayTrack(g,t);
-			return playerStatistics.snapshot(PlayerStatistics.geometryKey(levelsManager.getCurrentId(),g,selected.getSourceGeometry()));
-		}catch(Exception e){return playerStatistics.snapshot((String)null);}
+			org.happysanta.gd.Levels.Level selected=loader.readReplayTrack(group,track);
+			String key=PlayerStatistics.geometryKey(packId,group,selected.getSourceGeometry());
+			return key==null?null:playerStatistics.snapshot(key);
+		}catch(Exception e){return null;}
 	}
-	public PlayerStatistics.Snapshot getLegacySelectedTrackStatistics(){
-		return playerStatistics.snapshot(PlayerStatistics.trackKey(levelsManager.getCurrentId(),menu.getSelectedLevel(),menu.getSelectedTrack()));
+	public PlayerStatistics.Snapshot getLegacyTrackStatistics(long packId,int group,int track){
+		return playerStatistics.snapshot(PlayerStatistics.trackKey(packId,group,track));
 	}
 
 	public org.happysanta.gd.Storage.ModeStatistics.Snapshot getModeStatistics(){return modeStatistics.snapshot();}
