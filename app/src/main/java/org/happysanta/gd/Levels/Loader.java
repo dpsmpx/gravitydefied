@@ -1,6 +1,5 @@
 package org.happysanta.gd.Levels;
 
-import org.happysanta.gd.GDActivity;
 import org.happysanta.gd.Game.GameView;
 import org.happysanta.gd.Menu.SimpleMenuElement;
 import org.happysanta.gd.Game.Physics;
@@ -57,13 +56,20 @@ public class Loader {
 	private long selectionRevision;
 	private PreparedTrack currentPrepared;
 
-	public Loader() throws IOException {
-		reset();
+	/** Reopen the same bundled source for every decode, independent of Activity lifetime. */
+	@FunctionalInterface public interface AssetSource {
+		InputStream open(String name)throws IOException;
+	}
+	private final AssetSource assets;
+
+	/** File-only loader for host tools; bundled packs require an explicit source. */
+	public Loader(File levelsFile) throws IOException {
+		this(levelsFile,name->{throw new IOException("Bundled asset source required");});
 	}
 
-	public Loader(File levelsFile) throws IOException {
-		if (levelsFile != null)
-			this.levelsFile = levelsFile;
+	public Loader(File levelsFile,AssetSource assets) throws IOException {
+		this.assets=java.util.Objects.requireNonNull(assets);
+		this.levelsFile=levelsFile;
 		reset();
 	}
 
@@ -93,7 +99,7 @@ public class Loader {
 
 	public void setLevelsFile(File file) throws IOException {
 		synchronized(selectionLock){
-			Loader candidate=new Loader(file);
+			Loader candidate=new Loader(file,assets);
 			if(candidate.levels==null)throw new IOException("Unable to load pack");
 			synchronized(this){
 				levelsFile=candidate.levelsFile;
@@ -112,7 +118,7 @@ public class Loader {
 
 	public InputStream getLevelsInputStream(String s) throws IOException {
 		if (levelsFile == null)
-			return GDActivity.shared.getAssets().open(s);
+			return assets.open(s);
 		else
 			return new FileInputStream(levelsFile);
 	}

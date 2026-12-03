@@ -10,8 +10,6 @@ import org.happysanta.gd.Levels.Level;
 import org.happysanta.gd.Menu.SimpleMenuElement;
 import org.happysanta.gd.Storage.Replay;
 
-import static org.happysanta.gd.Helpers.getGDActivity;
-import static org.happysanta.gd.Helpers.getLevelLoader;
 
 public class Physics {
 
@@ -221,6 +219,12 @@ public class Physics {
 	};
 	private int replayInputX;
 	private int replayInputY;
+	private Runnable flagAnimation=()->{};
+
+	/** The owning view supplies an instance-local animation update before publication. */
+	public synchronized void setFlagAnimation(Runnable update){
+		flagAnimation=java.util.Objects.requireNonNull(update);
+	}
 
 	public Physics(Loader f1) {
 		m_vaI = 0;
@@ -685,7 +689,7 @@ public class Physics {
 		m_wZ = m_rZ;
 		if (m_vZ)
 			_pvV();
-		GameView._dovV();
+		flagAnimation.run();
 		_qvV();
 		int j;
 		if ((j = _uII(m_YI)) == 5 || m_mZ)
@@ -1321,7 +1325,7 @@ public class Physics {
 		int j1 = (int) ((long) (i1 = frameRadius) * 58982L >> 16);
 		int k1 = (int) ((long) i1 * 45875L >> 16);
 		gameView.setColor(0, 0, 0);
-		if (getGDActivity().isMenuShown()) {
+		if (gameView.isMenuShown()) {
 			gameView.drawLineWheel((pose[1].x << 2) >> 16, (pose[1].y << 2) >> 16, (i1 + i1 << 2) >> 16);
 			gameView.drawLineWheel((pose[1].x << 2) >> 16, (pose[1].y << 2) >> 16, (j1 + j1 << 2) >> 16);
 			gameView.drawLineWheel((pose[2].x << 2) >> 16, (pose[2].y << 2) >> 16, (i1 + i1 << 2) >> 16);
@@ -1627,7 +1631,7 @@ public class Physics {
 
 		if (bikeSprite)
 			_aiIV(j,pose,i1,j1);
-		if (!getGDActivity().isMenuShown())
+		if (!j.isMenuShown())
 			_aiV(j,pose);
 		_doiV(j,pose);
 		if (bikeSprite)

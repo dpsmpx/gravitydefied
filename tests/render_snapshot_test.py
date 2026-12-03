@@ -41,4 +41,19 @@ assert "palette=GamePalette.of(Settings.getVisualPreset())" in apply
 assert "gameView.refreshPresentationPalette()" in apply
 assert "setBackgroundResource(" in apply and "menuBtn.clearColorFilter()" in apply
 assert "restartApp(" not in apply and "recreate(" not in apply
-print("Render snapshot and live settings presentation contracts PASS")
+assert "private final GDActivity activity;" in v and "activity=micro;" in v
+assert "getGDActivity()" not in v and "getLevelLoader()" not in v and "GDActivity.shared" not in v
+assert "private static int m_VI" not in v and "private static int m_vcI" not in v
+assert "private volatile int m_VI" in v and "private void advanceFlagAnimation()" in v
+assert "b1.setFlagAnimation(this::advanceFlagAnimation);" in v
+assert "GameView._dovV()" not in p and "flagAnimation.run();" in p
+assert "m_VI=next>0x38000?0:next;" in v
+for method in ("drawStartFlag","drawFinishFlag"):
+    flag=v.split("public void "+method+"(",1)[1].split("\n\tpublic ",1)[0]
+    assert "m_VI >> 16" in flag and "m_VI =" not in flag
+assert "if(!activity.ownsLiveUi())return;" in v
+assert "gameView.isMenuShown()" in p and "j.isMenuShown()" in p
+assert "getGDActivity()" not in p
+level=(root.parent/"Levels/Level.java").read_text()
+assert "view.isTrackShadowsEnabled()" in level and "getLevelLoader()" not in level
+print("Render snapshot, owner isolation and live settings presentation contracts PASS")

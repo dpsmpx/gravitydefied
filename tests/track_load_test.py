@@ -10,7 +10,7 @@ with tempfile.TemporaryDirectory() as tmp:
         "android/content/SharedPreferences":'package android.content; public interface SharedPreferences {long getLong(String key,long fallback); String getString(String key,String fallback); Editor edit(); interface Editor {Editor putLong(String key,long value); Editor putString(String key,String value); void apply();}}',
         "GDActivity":'package org.happysanta.gd; public class GDActivity { public static GDActivity shared; public Assets getAssets(){return new Assets();} public static class Assets {public java.io.InputStream open(String s)throws java.io.IOException{throw new java.io.IOException();}}}',
         "Helpers":'package org.happysanta.gd; public class Helpers {public static org.happysanta.gd.Levels.Loader getLevelLoader(){return null;} public static void logDebug(String s){}}',
-        "Game/GameView":'package org.happysanta.gd.Game; public class GameView {public void setColor(int a,int b,int c){} public void _aIIIV(int a,int b,int c,int d){} public void drawStartFlag(int a,int b){} public void drawFinishFlag(int a,int b){}}',
+        "Game/GameView":'package org.happysanta.gd.Game; public class GameView {public void setColor(int a,int b,int c){} public void _aIIIV(int a,int b,int c,int d){} public void drawStartFlag(int a,int b){} public void drawFinishFlag(int a,int b){} public boolean isTrackShadowsEnabled(){return true;}}',
         "Game/Physics":'package org.happysanta.gd.Game; public class Physics {public static int[] m_foraI={0x1c000,0x10000,32768}; public static int _doIII(int x,int y){int a=Math.abs(x),b=Math.abs(y);return (int)(64448L*Math.max(a,b)>>16)+(int)(28224L*Math.min(a,b)>>16);}}',
         "Menu/SimpleMenuElement":'package org.happysanta.gd.Menu; public class SimpleMenuElement {public int x,y,m_eI,m_dI;}',
     }
@@ -73,6 +73,11 @@ assert start.index("!loader.commitSelection(prepared)")<start.index("gd.startSpe
 assert "gd.leaveSpeedrun()" not in start and "setCurrentMenu(" not in start
 assert "loader._doIII(" not in start
 assert "public synchronized long getSelectionRevision()" in loader
+assert "private final AssetSource assets;" in loader and "return assets.open(s);" in loader
+assert "new Loader(file,assets)" in loader and "GDActivity" not in loader
+assert "getApplicationContext().getAssets()::open" in activity
+manager=(root/"Storage/LevelsManager.java").read_text()
+assert "new Loader(file,storageContext.getAssets()::open)" in manager
 assert "restoreTemporary(arcadeOriginal)" in menu and "restoreTemporary(editorOriginal)" in menu
 assert "load(arcadeOriginal)" not in menu and "load(editorOriginal)" not in menu
 restore=loader.split("public synchronized boolean restoreTemporary(",1)[1].split("private void addImpossibleBoundaryPlatforms(",1)[0]

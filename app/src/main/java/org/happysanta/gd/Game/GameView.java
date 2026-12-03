@@ -19,8 +19,8 @@ import static org.happysanta.gd.Helpers.*;
 
 public class GameView extends View {
 
-	private static int m_VI = 0;
-	private static int m_vcI = 0;
+	private volatile int m_VI = 0;
+	private int m_vcI = 0;
 	private final int[] startFlagIndexes = {
 			2, 0, 1, 0
 	};
@@ -65,7 +65,7 @@ public class GameView extends View {
 	private String deltaText;
 	private int m_TI;
 	private int m_QI;
-	private GDActivity activity;
+	private final GDActivity activity;
 	private Paint infoFont;
 	private Paint timerFont;
 	private boolean m_ahZ;
@@ -195,7 +195,8 @@ public class GameView extends View {
 
 	public GameView(GDActivity micro) {
 		super(micro);
-		// clear static
+		activity=micro;
+		// Initialize instance-local animation
 		m_vcI = 0;
 		m_VI = 0;
 
@@ -204,7 +205,6 @@ public class GameView extends View {
 		menu = null;
 		m_TI = 0;
 		m_QI = 0;
-		activity = null;
 		infoFont = null;
 		m_ahZ = false;
 		drawTimer = true;
@@ -235,7 +235,6 @@ public class GameView extends View {
 
 		invalidate();
 		m_KZ = false;
-		activity = micro;
 		_ifvV();
 
 		infoFont = new Paint();
@@ -276,10 +275,11 @@ public class GameView extends View {
 		g.drawBitmap(b.bitmap,null,bitmapBounds,null);
 	}
 
-	public static void _dovV() {
+	private void advanceFlagAnimation() {
 		m_vcI += 655;
 		int j = 32768 + ((FPMath.sin(m_vcI) >= 0 ? FPMath.sin(m_vcI) : -FPMath.sin(m_vcI)) >> 1);
-		m_VI += (int) (6553L * (long) j >> 16);
+		int next=m_VI+(int)(6553L*(long)j>>16);
+		m_VI=next>0x38000?0:next;
 	}
 
 	/*
@@ -408,11 +408,20 @@ public class GameView extends View {
 	}
 
 	public void setPhysicsEngine(Physics b1) {
+		b1.setFlagAnimation(this::advanceFlagAnimation);
 		physEngine = b1;
 		physEngine._caseIV(m_abI >= m_dI ? m_dI : m_abI);
 	}
 
-	public void setGhosts(GhostSet value){setGhosts(value,getLevelLoader()==null?null:getLevelLoader().levels);}
+	public void setGhosts(GhostSet value){
+		org.happysanta.gd.Levels.Loader loader=activity.levelLoader;
+		setGhosts(value,loader==null?null:loader.levels);
+	}
+	public boolean isMenuShown(){return activity.isMenuShown();}
+	public boolean isTrackShadowsEnabled(){
+		org.happysanta.gd.Levels.Loader loader=activity.levelLoader;
+		return loader!=null&&loader.isShadowsEnabled();
+	}
 	public void setGhosts(GhostSet value,org.happysanta.gd.Levels.Level track){ghosts=value==null?null:new TrackGhosts(track,value);}
 	public Replay getGhostReplay(){
 		TrackGhosts binding=ghosts;
@@ -457,7 +466,7 @@ public class GameView extends View {
 		long centiseconds=delta/10;
 		if(deltaText==null||displayedDelta!=centiseconds){
 			displayedDelta=centiseconds;
-			deltaText=getGDActivity().getString(GHOST_LABELS[value.referenceSlot])+" "+
+			deltaText=activity.getString(GHOST_LABELS[value.referenceSlot])+" "+
 				(centiseconds>0?"+":centiseconds<0?"-":"")+
 				String.format(java.util.Locale.ROOT,"%.2f",Math.abs(centiseconds)/100.0);
 		}
@@ -527,7 +536,7 @@ public class GameView extends View {
 	}
 
 	private float offsetY(float j) {
-		float keyboardOffset=worldViewport==null?getGDActivity().getButtonsLayoutHeight()/2:frameKeyboardOffset;
+		float keyboardOffset=worldViewport==null?activity.getButtonsLayoutHeight()/2:frameKeyboardOffset;
 		return -j + m_BI - keyboardOffset;
 	}
 
@@ -662,16 +671,12 @@ public class GameView extends View {
 	}
 
 	public void drawStartFlag(int j, int k) {
-		if (m_VI > 0x38000)
-			m_VI = 0;
 		setColor(0, 0, 0);
 		_aIIIV(j, k, j, k + 32);
 		drawBitmap(Bitmap.get(Bitmap.FLAGS, startFlagIndexes[m_VI >> 16]), offsetX(j), offsetY(k) - 32);
 	}
 
 	public void drawFinishFlag(int j, int k) {
-		if (m_VI > 0x38000)
-			m_VI = 0;
 		setColor(0, 0, 0);
 		_aIIIV(j, k, j, k + 32);
 		drawBitmap(Bitmap.get(Bitmap.FLAGS, finishFlagIndexes[m_VI >> 16]), offsetX(j), offsetY(k) - 32);
@@ -736,7 +741,7 @@ public class GameView extends View {
 
 	public void setColor(int r, int g, int b) {
 		GDActivity _tmp = activity;
-		if (getGDActivity().isMenuShown() && !activity.palette().dark()) {
+		if (activity.isMenuShown() && !activity.palette().dark()) {
 			r += 128;
 			g += 128;
 			b += 128;
@@ -753,7 +758,7 @@ public class GameView extends View {
 
 	// Draw boot logos and something else
 	public void drawGame(Canvas g) {
-		final GDActivity gd = getGDActivity();
+		final GDActivity gd = activity;
 		label0:
 		{
 			int j;
@@ -865,7 +870,7 @@ public class GameView extends View {
 	}
 
 	private void _ifIIV(int j, int k) {
-		if (!getGDActivity().isMenuShown()) {
+		if (!activity.isMenuShown()) {
 			byte byte0 = 0;
 			byte byte1 = 0;
 			m_aiI = j;
@@ -907,12 +912,12 @@ public class GameView extends View {
 	}
 
 	public void _pointerPressedIIV(int j, int k) {
-		if (!getGDActivity().isMenuShown())
+		if (!activity.isMenuShown())
 			_ifIIV(j, k);
 	}
 
 	public void _pointerReleasedIIV(int j, int k) {
-		if (!getGDActivity().isMenuShown()) {
+		if (!activity.isMenuShown()) {
 			m_aiI = 0;
 			m_agI = 0;
 			physEngine._nullvV();
@@ -920,7 +925,7 @@ public class GameView extends View {
 	}
 
 	public void _pointerDraggedIIV(int j, int k) {
-		if (!getGDActivity().isMenuShown())
+		if (!activity.isMenuShown())
 			_ifIIV(j, k);
 	}
 
@@ -977,14 +982,15 @@ public class GameView extends View {
 	}
 
 	public void showMenu() {
+		if(!activity.ownsLiveUi())return;
 		if (menu != null) {
 			menu.m_blZ = true;
-			getGDActivity().gameToMenu();
+			activity.gameToMenu();
 		}
 	}
 
 	/* protected void hideNotify() {
-		if (!getGDActivity().isMenuShown()) {
+		if (!activity.isMenuShown()) {
 			GDActivity.m_cZ = true;
 			activity.gameToMenu();
 		}
@@ -995,12 +1001,12 @@ public class GameView extends View {
 	} */
 
 	protected void keyRepeated(int j) {
-		if (getGDActivity().isMenuShown() && menu != null)
+		if (activity.isMenuShown() && menu != null)
 			menu._tryIV(j);
 	}
 
 	public synchronized void keyPressed(int j) {
-		if (getGDActivity().isMenuShown() && menu != null)
+		if (activity.isMenuShown() && menu != null)
 			menu.keyPressed(j);
 		processKeyPressed(j);
 	}
@@ -1017,8 +1023,8 @@ public class GameView extends View {
 	private boolean previousMenuFrame;
 	@Override
 	public void onDraw(Canvas g) {
+		if(activity.isFinishing()||activity.isDestroyed())return;
 		long begin=System.nanoTime();
-		GDActivity activity=getGDActivity();
 		boolean menuFrame=activity.isMenuShown();
 		boolean focused=activity.inited&&!activity.m_cZ&&hasWindowFocus();
 		boolean gameplay=focused&&!menuFrame;
@@ -1032,7 +1038,7 @@ public class GameView extends View {
 		g.save();
 		if (!Global.DISABLE_SCALING)
 			g.scale(Global.density, Global.density);
-		if (getGDActivity().isMenuShown() && menu != null) {
+		if (activity.isMenuShown() && menu != null) {
 			menu.draw(g);
 		} else {
 			drawGame(g);
@@ -1047,7 +1053,8 @@ public class GameView extends View {
 	}
 
 	public void commandAction(Command command) {
-		if (getGDActivity().isMenuShown() && menu != null) {
+		if(!activity.ownsLiveUi())return;
+		if (activity.isMenuShown() && menu != null) {
 			menu.onCommand(command);
 		} else {
 			showMenu();
@@ -1080,11 +1087,11 @@ public class GameView extends View {
 	}
 
 	public void addCommand(Command cmd) {
-		GDActivity.shared.addCommand(cmd);
+		activity.addCommand(cmd);
 	}
 
 	public void removeCommand(Command cmd) {
-		GDActivity.shared.removeCommand(cmd);
+		activity.removeCommand(cmd);
 	}
 
 	public int getScaledWidth() {

@@ -794,14 +794,14 @@ public class GDActivity extends Activity implements Runnable {
 					}
 				}
 				try {
-					levelLoader = new Loader(levelsManager.getCurrentLevelsFile());
+					levelLoader = new Loader(levelsManager.getCurrentLevelsFile(),getApplicationContext().getAssets()::open);
 				} catch (IOException e) {
 					e.printStackTrace();
 					// logDebug("Reset level id now");
 					levelsManager.resetId();
 					levelsManager.reload();
 
-					levelLoader = new Loader(levelsManager.getCurrentLevelsFile());
+					levelLoader = new Loader(levelsManager.getCurrentLevelsFile(),getApplicationContext().getAssets()::open);
 				}
 
 				if(!alive||shared!=this)return;
