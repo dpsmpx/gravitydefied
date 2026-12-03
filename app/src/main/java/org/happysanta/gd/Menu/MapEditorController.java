@@ -7,6 +7,7 @@ import android.widget.EditText;
 
 import org.happysanta.gd.GDActivity;
 import org.happysanta.gd.Levels.LevelPackEditor;
+import org.happysanta.gd.Levels.EditorGeometry;
 import org.happysanta.gd.Levels.LevelPackEditor.Pack;
 import org.happysanta.gd.Levels.LevelPackEditor.Track;
 import org.happysanta.gd.R;
@@ -40,6 +41,7 @@ public class MapEditorController {
     private int workingGroup;
     private int workingTrack;
     private MapEditorView editorView;
+    private int[] rangeClipboard;
     private String lastSearch = "";
 
     public MapEditorController(MenuScreen mainMenu) {
@@ -153,7 +155,8 @@ public class MapEditorController {
         }
 
         packScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_track_library), this::openLibrary));
-        packScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_save_pack), () -> savePack(false)));
+        packScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_save_copy), () -> savePack(false, true)));
+        if(workingLevelId>0)packScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_overwrite), this::confirmOverwrite));
         packScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_use_pack), this::usePack));
         packScreen.addItem(new EditorActionMenuElement(getString(R.string.back), () -> show(home)));
         show(packScreen);
@@ -192,6 +195,7 @@ public class MapEditorController {
     private void openTrackEditor() {
         final Track track = workingPack.groups[workingGroup].get(workingTrack);
         editorView = new MapEditorView(getGDActivity(), track);
+        editorView.setClipboard(rangeClipboard);
         editorView.setMinimumHeight(dp(480));
 
         trackEditorScreen.clear();
@@ -207,6 +211,18 @@ public class MapEditorController {
         trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_select_mode), () -> setEditorMode(MapEditorView.MODE_SELECT)));
         trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_add_mode), () -> setEditorMode(MapEditorView.MODE_ADD)));
         trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_delete_mode), () -> setEditorMode(MapEditorView.MODE_DELETE)));
+        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_range_start), () -> editResult(editorView.markRange())));
+        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_range_clear), editorView::clearRange));
+        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_copy_range), () -> {if(editorView.copyRange())rangeClipboard=editorView.getClipboard();else editResult(false);}));
+        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_paste_range), () -> editResult(editorView.pasteRange())));
+        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_mirror_x), () -> editResult(editorView.transformRange(true,true,0,0))));
+        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_mirror_y), () -> editResult(editorView.transformRange(true,false,0,0))));
+        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_translate), () -> askPair(R.string.editor_translate, "0,0", (x,y) -> editResult(editorView.transformRange(false,false,x,y)))));
+        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_grid), this::chooseGrid));
+        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_marker_heights), () -> askPair(R.string.editor_marker_heights, track.startY+","+track.finishY, (x,y) -> editResult(editorView.setMarkerHeights(x,y)))));
+        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_validate), () -> validateTrack(track,false)));
+        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_test), () -> validateTrack(track,true)));
+        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_generate), this::generateTrack));
         trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_set_start), this::setStartMarker));
         trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_set_finish), this::setFinishMarker));
         trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_zoom_in), () -> editorView.zoomBy(1.35f)));
@@ -215,6 +231,58 @@ public class MapEditorController {
         trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_save_track), () -> showTrack(workingGroup, workingTrack)));
         trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.back), () -> show(trackScreen)));
         show(trackEditorScreen);
+    }
+
+    private void editResult(boolean ok) {
+        if(!ok) showAlert(getString(R.string.error),getString(R.string.editor_operation_invalid),null);
+    }
+    private interface PairCallback {void apply(int x,int y);}
+    private void askPair(int title,String value,PairCallback callback){
+        askText(getString(title),value,text -> {
+            try {
+                String[] parts=text.split(",",-1);
+                if(parts.length!=2)throw new NumberFormatException();
+                callback.apply(Integer.parseInt(parts[0].trim()),Integer.parseInt(parts[1].trim()));
+            }catch(NumberFormatException e){editResult(false);}
+        });
+    }
+    private void chooseGrid(){
+        GDActivity gd=getGDActivity();
+        gd.runOnUiThread(() -> new AlertDialog.Builder(gd).setTitle(R.string.editor_grid)
+                .setItems(new String[]{"0","1","5","10","20"},(d,i)->editorView.setGrid(new int[]{0,1,5,10,20}[i]))
+                .setNegativeButton(android.R.string.cancel,null).show());
+    }
+    private void generateTrack(){
+        askText(getString(R.string.editor_seed),"42",value -> {
+            try {
+                long seed=Long.parseLong(value.trim());
+                showConfirm(getString(R.string.editor_generate),getString(R.string.editor_generate_confirm),()->editorView.generate(seed),null);
+            }catch(NumberFormatException e){editResult(false);}
+        });
+    }
+    private boolean duplicateGeometry(Track track){
+        for(int group=0;group<LevelPackEditor.GROUPS;group++)for(Track other:workingPack.groups[group]){
+            if(other==track||other.points.size()!=track.points.size()||other.startIndex!=track.startIndex
+                    ||other.finishIndex!=track.finishIndex||other.startY!=track.startY||other.finishY!=track.finishY)continue;
+            boolean same=true;
+            for(int i=0;i<track.points.size();i++)if(other.points.get(i).x!=track.points.get(i).x||other.points.get(i).y!=track.points.get(i).y){same=false;break;}
+            if(same)return true;
+        }
+        return false;
+    }
+    private void validateTrack(Track track,boolean test){
+        int[] xy=editorView.geometry();
+        if(!EditorGeometry.markers(xy,track.startIndex,track.finishIndex,track.startY,track.finishY)){
+            showAlert(getString(R.string.error),getString(R.string.editor_validation_failed),null);return;
+        }
+        String report=getString(R.string.editor_validation_ok);
+        boolean warning=EditorGeometry.warning(xy,track.startIndex,track.startY);
+        if(warning)report+="\n"+getString(R.string.editor_validation_warning);
+        if(duplicateGeometry(track))report+="\n"+getString(R.string.editor_duplicate_warning);
+        if(test){
+            Track copy=track.copy();
+            showConfirm(getString(R.string.editor_test),report,()->getGameMenu().requestEditorTest(copy,trackEditorScreen),null);
+        }else showAlert(getString(R.string.editor_validate),report,null);
     }
 
     private void setEditorMode(int mode) {
@@ -489,13 +557,17 @@ public class MapEditorController {
         getGDActivity().openMrgFilePicker();
     }
 
-    private void savePack(boolean thenLoad) {
+    private void confirmOverwrite(){
+        showConfirm(getString(R.string.editor_overwrite),getString(R.string.editor_overwrite_warning),()->savePack(false,false),null);
+    }
+
+    private void savePack(boolean thenLoad, boolean asCopy) {
         if (workingPack == null) {
             return;
         }
 
         try {
-            long savedId = levelsManager.saveEditedPack(workingLevelId, workingPack);
+            long savedId = levelsManager.saveEditedPack(asCopy ? 0 : workingLevelId, workingPack.copy());
             workingLevelId = savedId;
 
             if (thenLoad) {
@@ -520,15 +592,7 @@ public class MapEditorController {
     }
 
     private void usePack() {
-        if (workingLevelId == 0) {
-            savePack(true);
-            return;
-        }
-
-        Level saved = levelsManager.getLeveL(workingLevelId);
-        if (saved != null) {
-            levelsManager.load(saved);
-        }
+        showConfirm(getString(R.string.editor_use_pack), getString(R.string.editor_use_copy_notice), () -> savePack(true,true), null);
     }
 
     private void askText(String title, String value, final TextCallback callback) {

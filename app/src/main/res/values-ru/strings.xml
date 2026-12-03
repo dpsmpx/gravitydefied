@@ -416,4 +416,30 @@
     <string name="editor_undo">Отменить действие</string>
     <string name="editor_redo">Повторить действие</string>
     <string name="editor_history_empty">Нет изменений в этом направлении.</string>
+    <string name="editor_range_start">Отметить начало выделения</string>
+    <string name="editor_range_clear">Снять выделение диапазона</string>
+    <string name="editor_copy_range">Копировать диапазон</string>
+    <string name="editor_paste_range">Вставить после выделения</string>
+    <string name="editor_mirror_x">Отразить по горизонтали</string>
+    <string name="editor_mirror_y">Отразить по вертикали</string>
+    <string name="editor_translate">Сместить диапазон (dx,dy)</string>
+    <string name="editor_grid">Привязка к сетке (0 = выкл.)</string>
+    <string name="editor_marker_heights">Высота старта и финиша (Y,Y)</string>
+    <string name="editor_validate">Проверить трассу</string>
+    <string name="editor_test">Тест редактора</string>
+    <string name="editor_generate">Сгенерировать трассу</string>
+    <string name="editor_seed">Seed (целое число)</string>
+    <string name="editor_generate_confirm">Заменить текущую геометрию? Операцию можно отменить.</string>
+    <string name="editor_operation_invalid">Выберите точку или диапазон. Операция должна сохранять границы координат и возрастающий X.</string>
+    <string name="editor_validation_failed">Некорректная геометрия или маркеры. Проверьте координаты и порядок старта и финиша.</string>
+    <string name="editor_validation_ok">Структурные проверки пройдены. Проходимость не гарантируется.</string>
+    <string name="editor_validation_warning">Внимание: крутые участки, старт на краю или малая высота старта. Проверьте трассу в игре.</string>
+    <string name="editor_duplicate_warning">В рабочем пакете уже есть трасса с идентичной геометрией и маркерами.</string>
+    <string name="editor_test_notice">Временный тест. Без рекордов, открытий, призраков, статистики и истории трасс.</string>
+    <string name="editor_return">Вернуться в редактор</string>
+    <string name="editor_restore_failed">Не удалось восстановить исходную трассу. Изоляция теста сохранена; повторите возврат или перезапустите приложение.</string>
+    <string name="editor_save_copy">Сохранить отдельным пакетом</string>
+    <string name="editor_overwrite">Перезаписать установленный пакет</string>
+    <string name="editor_overwrite_warning">Перезапись сбросит рекорды, разблокировки и повторы установленного пакета. Для их сохранения создайте отдельную копию. Продолжить?</string>
+    <string name="editor_use_copy_notice">Сохранить текущий черновик отдельным пакетом и активировать его? Существующий прогресс сохранится.</string>
 </resources>

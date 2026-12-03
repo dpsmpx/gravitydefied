@@ -8,6 +8,7 @@ import android.view.View;
 import android.content.Context;
 
 import org.happysanta.gd.Levels.LevelPackEditor.Point;
+import org.happysanta.gd.Levels.EditorGeometry;
 import org.happysanta.gd.Levels.LevelPackEditor.Track;
 
 public class MapEditorView extends View {
@@ -42,7 +43,9 @@ public class MapEditorView extends View {
     private float downX, downY;
     private int[] dragBefore;
     private final org.happysanta.gd.Levels.EditorHistory history = new org.happysanta.gd.Levels.EditorHistory(32);
-    private static final int COORD_LIMIT = 262143, MAX_POINTS = 32767;
+    private static final int COORD_LIMIT = org.happysanta.gd.Levels.EditorGeometry.LIMIT, MAX_POINTS = 32767;
+    private int anchor=-1, snapGrid=0;
+    private int[] clipboard;
 
     public MapEditorView(Context context, Track track) {
         super(context);
@@ -81,20 +84,20 @@ public class MapEditorView extends View {
 
     // Include all marker fields and selected point so history restores the entire edit.
     private int[] snapshot() {
-        int[] s = new int[7 + track.points.size() * 2];
+        int[] s = new int[8 + track.points.size() * 2];
         s[0]=track.startIndex; s[1]=track.finishIndex; s[2]=track.startX; s[3]=track.startY;
-        s[4]=track.finishX; s[5]=track.finishY; s[6]=selectedIndex;
+        s[4]=track.finishX; s[5]=track.finishY; s[6]=selectedIndex; s[7]=anchor;
         for (int i=0;i<track.points.size();i++) {
-            s[7+2*i]=track.points.get(i).x; s[8+2*i]=track.points.get(i).y;
+            s[8+2*i]=track.points.get(i).x; s[9+2*i]=track.points.get(i).y;
         }
         return s;
     }
     private void restore(int[] s) {
         if (s == null) return;
         track.startIndex=s[0]; track.finishIndex=s[1]; track.startX=s[2]; track.startY=s[3];
-        track.finishX=s[4]; track.finishY=s[5]; selectedIndex=s[6];
+        track.finishX=s[4]; track.finishY=s[5]; selectedIndex=s[6]; anchor=s[7];
         track.points.clear();
-        for (int i=7;i<s.length;i+=2) track.points.add(new Point(s[i],s[i+1]));
+        for (int i=8;i<s.length;i+=2) track.points.add(new Point(s[i],s[i+1]));
         invalidate();
     }
     private void record(int[] before) { history.record(before,snapshot()); }
@@ -122,7 +125,13 @@ public class MapEditorView extends View {
         if (start ? selectedIndex>=track.finishIndex : selectedIndex<=track.startIndex) return;
         finishDrag(false);
         int[] before=snapshot();
-        if (start) track.startIndex=selectedIndex; else track.finishIndex=selectedIndex;
+        if (start) {
+            int clearance=track.startY-track.points.get(track.startIndex).y;
+            track.startIndex=selectedIndex; track.startY=boundedCoordinate(track.points.get(selectedIndex).y+clearance);
+        } else {
+            int clearance=track.finishY-track.points.get(track.finishIndex).y;
+            track.finishIndex=selectedIndex; track.finishY=boundedCoordinate(track.points.get(selectedIndex).y+clearance);
+        }
         updateMarkers();
         record(before);
         invalidate();
@@ -131,6 +140,61 @@ public class MapEditorView extends View {
         return Math.max(-COORD_LIMIT,Math.min(COORD_LIMIT,Math.round(value)));
     }
 
+    public int[] geometry() {
+        int[] xy=new int[track.points.size()*2];
+        for(int i=0;i<track.points.size();i++){xy[2*i]=track.points.get(i).x;xy[2*i+1]=track.points.get(i).y;}
+        return xy;
+    }
+    private void replaceGeometry(int[] xy) {
+        track.points.clear();
+        for(int i=0;i<xy.length;i+=2) track.points.add(new Point(xy[i],xy[i+1]));
+        updateMarkers();invalidate();
+    }
+    private int lo(){return anchor<0?selectedIndex:Math.min(anchor,selectedIndex);}
+    private int hi(){return anchor<0?selectedIndex:Math.max(anchor,selectedIndex);}
+    private boolean range(){return selectedIndex>=0&&lo()>=0&&hi()<track.points.size();}
+    public boolean markRange(){if(selectedIndex<0)return false;anchor=selectedIndex;invalidate();return true;}
+    public void clearRange(){anchor=-1;invalidate();}
+    public boolean copyRange(){if(!range())return false;clipboard=EditorGeometry.copy(geometry(),lo(),hi());return clipboard!=null;}
+    public int[] getClipboard(){return clipboard==null?null:clipboard.clone();}
+    public void setClipboard(int[] value){clipboard=value==null?null:value.clone();}
+    public boolean pasteRange(){
+        if(!range()||clipboard==null)return false;
+        int at=hi(), n=clipboard.length/2;
+        int[] next=EditorGeometry.paste(geometry(),at,clipboard);
+        if(next==null)return false;
+        int[] before=snapshot();
+        if(track.startIndex>at)track.startIndex+=n;
+        if(track.finishIndex>at)track.finishIndex+=n;
+        anchor=at+1;selectedIndex=at+n;
+        replaceGeometry(next);record(before);return true;
+    }
+    public boolean transformRange(boolean mirror,boolean horizontal,int dx,int dy){
+        if(!range())return false;
+        int lo=lo(),hi=hi();
+        int[] next=mirror?EditorGeometry.mirror(geometry(),lo,hi,horizontal):EditorGeometry.translate(geometry(),lo,hi,dx,dy);
+        if(next==null)return false;
+        // Markers retain their logical index and vertical clearance relative to terrain.
+        int sy=track.startY-track.points.get(track.startIndex).y;
+        int fy=track.finishY-track.points.get(track.finishIndex).y;
+        long start=(long)next[2*track.startIndex+1]+sy,finish=(long)next[2*track.finishIndex+1]+fy;
+        if(Math.abs(start)>COORD_LIMIT||Math.abs(finish)>COORD_LIMIT)return false;
+        int[] before=snapshot();
+        track.startY=(int)start;track.finishY=(int)finish;
+        replaceGeometry(next);record(before);return true;
+    }
+    public boolean setMarkerHeights(int sy,int fy){
+        if(Math.abs((long)sy)>COORD_LIMIT||Math.abs((long)fy)>COORD_LIMIT)return false;
+        int[] before=snapshot();track.startY=sy;track.finishY=fy;record(before);invalidate();return true;
+    }
+    public void generate(long seed){
+        int[] before=snapshot(),xy=EditorGeometry.generate(seed);
+        anchor=selectedIndex=-1;track.startIndex=4;track.finishIndex=xy.length/2-5;
+        track.startY=xy[2*track.startIndex+1]+15;track.finishY=xy[2*track.finishIndex+1];
+        replaceGeometry(xy);record(before);fitTrack();
+    }
+    public void setGrid(int value){snapGrid=value;invalidate();}
+    private int editCoordinate(float value){return EditorGeometry.snap(value,snapGrid);}
     public void zoomBy(float factor) {
         zoom = clamp(zoom * factor, 0.2f, 40f);
         invalidate();
@@ -204,8 +268,8 @@ public class MapEditorView extends View {
 
     private void addPointAt(float x, float y) {
         if (track.points.size() >= MAX_POINTS) return;
-        int newX = boundedCoordinate(worldX(x));
-        int newY = boundedCoordinate(worldY(y));
+        int newX = editCoordinate(worldX(x));
+        int newY = editCoordinate(worldY(y));
 
         int position = 0;
         while (position < track.points.size() && track.points.get(position).x < newX) {
@@ -244,7 +308,7 @@ public class MapEditorView extends View {
             track.finishIndex = track.points.size() - 1;
         }
 
-        selectedIndex = position;
+        selectedIndex = position; anchor=-1;
         updateMarkers();
         record(before);
         invalidate();
@@ -257,6 +321,9 @@ public class MapEditorView extends View {
         }
 
         int[] before = snapshot();
+        int sy=track.startY-track.points.get(track.startIndex).y;
+        int fy=track.finishY-track.points.get(track.finishIndex).y;
+        boolean removedStart=index==track.startIndex, removedFinish=index==track.finishIndex;
         track.points.remove(index);
 
         if (track.startIndex == index) {
@@ -276,8 +343,10 @@ public class MapEditorView extends View {
             track.finishIndex = track.points.size() - 1;
         }
 
-        selectedIndex = Math.min(index, track.points.size() - 1);
+        selectedIndex = Math.min(index, track.points.size() - 1); anchor=-1;
         updateMarkers();
+        if(removedStart||track.startIndex==0&&before[0]>0)track.startY=boundedCoordinate(track.points.get(track.startIndex).y+sy);
+        if(removedFinish||track.finishIndex==track.points.size()-1&&before[1]<before.length/2-5)track.finishY=boundedCoordinate(track.points.get(track.finishIndex).y+fy);
         record(before);
         invalidate();
     }
@@ -287,8 +356,8 @@ public class MapEditorView extends View {
             return;
         }
 
-        int newX = boundedCoordinate(worldX(x));
-        int newY = boundedCoordinate(worldY(y));
+        int newX = editCoordinate(worldX(x));
+        int newY = editCoordinate(worldY(y));
 
         if (selectedIndex > 0) {
             newX = Math.max(newX, track.points.get(selectedIndex - 1).x + 1);
@@ -298,6 +367,9 @@ public class MapEditorView extends View {
         }
 
         Point point = track.points.get(selectedIndex);
+        int dy=newY-point.y;
+        if(selectedIndex==track.startIndex)track.startY=boundedCoordinate(track.startY+dy);
+        if(selectedIndex==track.finishIndex)track.finishY=boundedCoordinate(track.finishY+dy);
         point.x = newX;
         point.y = newY;
         updateMarkers();
@@ -347,12 +419,13 @@ public class MapEditorView extends View {
 
         for (int i = 0; i < track.points.size(); i++) {
             Point point = track.points.get(i);
-            float radius = i == selectedIndex ? 9f : 6f;
+            boolean selected = range() && i>=lo() && i<=hi();
+            float radius = selected ? 9f : 6f;
             canvas.drawCircle(
                     screenX(point.x),
                     screenY(point.y),
                     radius,
-                    i == selectedIndex ? selectedPaint : pointPaint
+                    selected ? selectedPaint : pointPaint
             );
         }
 
@@ -373,7 +446,8 @@ public class MapEditorView extends View {
     }
 
     private void drawGrid(Canvas canvas) {
-        int spacing = zoom >= 8f ? 5 : 10;
+        int spacing = snapGrid>0 ? snapGrid : (zoom >= 8f ? 5 : 10);
+        while (spacing*zoom<8f) spacing*=2;
         int firstX = floorTo(worldX(0), spacing);
         int lastX = ceilTo(worldX(getWidth()), spacing);
         int firstY = floorTo(worldY(getHeight()), spacing);

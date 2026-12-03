@@ -310,8 +310,9 @@ public final class LevelPackEditor {
                 validateCoordinate(track.finishX);
                 validateCoordinate(track.finishY);
                 for (Point point : track.points) {
-                    validateCoordinate(point.x);
-                    validateCoordinate(point.y);
+                    if (point.x < -32768 || point.x > 32767 || point.y < -32768 || point.y > 32767) {
+                        throw new IOException("Track point exceeds raw MRG coordinate range");
+                    }
                 }
 
                 if (track.startIndex < 0 || track.startIndex >= track.points.size()) {

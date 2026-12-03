@@ -103,6 +103,12 @@ jobs:
           javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Levels/EditorHistory.java tests/EditorHistoryTest.java
           java -cp /tmp/gd-tests EditorHistoryTest
 
+      - name: Test editor geometry
+        run: |
+          mkdir -p /tmp/gd-tests
+          javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Levels/EditorGeometry.java tests/EditorGeometryTest.java
+          java -cp /tmp/gd-tests EditorGeometryTest
+
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
 
