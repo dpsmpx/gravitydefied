@@ -4,14 +4,20 @@ menu=(root/"Menu/Menu.java").read_text()
 activity=(root/"GDActivity.java").read_text()
 loop=menu.split("long nextTick=System.nanoTime();",1)[1].split('logDebug("[Menu.showMenu] out loop");',1)[0]
 assert "Thread.sleep" not in loop and "new Object()" not in loop
-assert loop.index("menuLoop.version()")<loop.index("if(!gd.isMenuShown()")<loop.index("if(gd.m_cZ)")<loop.index("menuLoop.take()")
+assert loop.index("menuLoop.version()")<loop.index("if(!gd.isMenuShown()")<loop.index("if(gd.m_cZ)")<loop.index("menuLoop.take(!isPackSwitchInFlight())")
 assert "pending.run();" in loop and "continue;" in loop
 assert loop.index("pending.run();")<loop.index("if(isPackSwitchInFlight())")<loop.index("gd.physEngine._gotovZ()")
 assert "if(menu!=null&&menu.isPackSwitchInFlight())return;" in activity
 assert "nextTick=now+50_000_000L;" in loop
 assert "menuLoop.clear();" in loop
-assert "editorRequest" not in menu and menu.count("menuLoop.submit(")==14 and menu.count("menuReads.submit(")==3
+assert "editorRequest" not in menu and menu.count("menuLoop.submit(")==10 and menu.count("menuLoop.submitRequired(")==4 and menu.count("menuReads.submit(")==3
 assert "menuLoop.close();" in menu
+valid=menu.split("private boolean validModeStart(",1)[1].split("private boolean validTrackStart(",1)[0]
+assert "gd.menu==this&&!isPackSwitchInFlight()" in valid
+for method in ("restartArcade","restartEditorTest"):
+    restart=menu.split("private void "+method+"()",1)[1].split("\n\tprivate ",1)[0]
+    assert "trackStartGeneration.incrementAndGet()" in restart
+    assert restart.index("gd.runOnUiThread(")<restart.index("validModeStart(gd,loader,screen,generation)")<restart.index("gd.menuToGame()")
 for marker in ("wasPaused = true;","wasDestroyed = true;","menuShown = true;","menuShown = false;"):
     assert "menu.wakeLoop();" in activity.split(marker)[-1][:300] or marker=="menuShown = false;"
 assert "menuShown = false;\n\t\tif(menu!=null)menu.wakeLoop();" in activity

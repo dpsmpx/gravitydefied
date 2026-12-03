@@ -21,7 +21,7 @@ assert show.index("gd.gameToMenu();")<show.index("if(k==2)beginClassicFinish(gd)
 begin=source.split("private void beginClassicFinish(",1)[1].split("private boolean currentFinishRead(",1)[0]
 assert begin.index("gd.runOnUiThread(")<begin.index("finishedMenu.clear()")<begin.index("setCurrentMenuInternal(finishedMenu,false,true)")<begin.index("requestClassicFinishScores(")
 read=source.split("private void requestClassicFinishScores(",1)[1].split("private void requestFinishScore(",1)[0]
-assert read.index("menuLoop.submit(")<read.index("manager.getHighScoresForPack(packId,group,index)")<read.index("gd.runOnUiThread(")
+assert read.index("menuLoop.submitRequired(")<read.index("manager.getHighScoresForPack(packId,group,index)")<read.index("gd.runOnUiThread(")
 assert "expected!=manager.getCurrentLevel()" in read and "scores.getLevelId()!=packId" in read
 assert "scores.getLevel()!=group" in read and "scores.getTrack()!=index" in read
 assert "finish_read_failed" in read and "requestClassicFinishScores(gd,manager,expected,packId,group,index,league,time)" in read
@@ -31,7 +31,7 @@ assert "menuReads.submit(" not in read and "recordHighScore(" not in read
 assert "level.setUnlocked(" in finish and finish.count("captureFinishProgress()")==1
 assert finish.index("finishProgressInFlight=true;")<finish.index("level.setUnlocked(")<finish.index("setCurrentMenuInternal(finishedMenu,false,true);")<finish.index("captureFinishProgress()")<finish.index("gd.runOnUiThread(")
 persist=source.split("private void persistClassicFinish(",1)[1].split("//public void _hvV()",1)[0]
-assert persist.index("menuLoop.submit(")<persist.index("manager.persistClassicFinish(expected,snapshot,displayed,scoreLeague,scoreName,scoreTime)")<persist.index("final HighScores result=saved")<persist.index("gd.runOnUiThread(")
+assert persist.index("menuLoop.submitRequired(")<persist.index("manager.persistClassicFinish(expected,snapshot,displayed,scoreLeague,scoreName,scoreTime)")<persist.index("final HighScores result=saved")<persist.index("gd.runOnUiThread(")
 assert "saveCompletedTrack(" not in persist and "recordHighScore(" not in persist
 assert "if(result==null)" in persist and "finish_transaction_failed" in persist
 assert "persistClassicFinish(gd,manager,expected,snapshot,displayed,scoreLeague,scoreName,scoreTime,playerName,unlockedLeague,resultItems)" in persist

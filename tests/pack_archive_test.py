@@ -119,7 +119,7 @@ assert "switchPackAsync(gd,packId,entry,completion)" in select
 assert "restartApp()" not in select
 assert "completion.accept(true)" in select
 switch=menu_source.split("public void requestPackSwitch(",1)[1].split("private boolean canRefreshPresentation(",1)[0]
-assert switch.index("packSwitchInFlight=true")<switch.index("menuLoop.submit(")<switch.index("manager.prepareLivePack(")<switch.index("gd.runOnUiThread(")<switch.index("manager.activatePreparedPack(")<switch.index("gd.installLivePack(")
+assert switch.index("packSwitchInFlight=true")<switch.index("menuLoop.submitRequired(")<switch.index("manager.prepareLivePack(")<switch.index("gd.runOnUiThread(")<switch.index("manager.activatePreparedPack(")<switch.index("gd.installLivePack(")
 assert "if(id!=manager.getCurrentId()&&!packRecoveryRequired)saveProgressOrThrow();" in switch
 assert "if(reset){packRecoveryRequired=true;gd.fullResetting=true;}" in switch
 assert switch.index("gd.abandonStatisticsAttempt()")<switch.index("manager.prepareResetPack()")
