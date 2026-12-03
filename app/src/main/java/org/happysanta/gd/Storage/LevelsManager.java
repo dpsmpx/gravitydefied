@@ -72,7 +72,7 @@ public class LevelsManager {
 		// SharedPreferences settings = getSharedPreferences();
 		// long levelId = settings.getLong(PREFS_LEVEL_ID, 0);
 		long levelId = Settings.getLevelId();
-		if (levelId < 1 || !mrgIsAvailable(levelId)) {
+		if (levelId < 1 || dataSource.getLevel(levelId)==null || !mrgIsAvailable(levelId)) {
 			logDebug("LevelsManager: levelId = " + levelId + ", < 1 or mrg is not available; now: reset id");
 			/*SharedPreferences.Editor editor = settings.edit();
 			editor.putLong(PREFS_LEVEL_ID, 1);
@@ -108,7 +108,8 @@ public class LevelsManager {
 		return currentLevel.getId();
 	}
 
-	public void setCurrentId(long id) {
+	public synchronized void setCurrentId(long id) {
+		if(dataSource.getLevel(id)==null||!mrgIsAvailable(id))throw new IllegalArgumentException("Pack is not available");
 		// currentId = id;
 		Settings.setLevelId(id);
 		/*SharedPreferences settings = getSharedPreferences();
@@ -163,7 +164,7 @@ public class LevelsManager {
 
 	/** Read-only byte-for-byte export, including the unmodified bundled original. */
 	public InputStream openPackBytes(long id)throws IOException{
-		if(id<=0||getLeveL(id)==null)throw new IOException("Unknown pack");
+		if(id<=0||dataSource.getAnyLevel(id)==null)throw new IOException("Unknown pack");
 		File file=id==1?getDefaultEditedLevelsFile():getMrgFileById(id);
 		if(id==1&&!file.isFile())return getGDActivity().getAssets().open("levels.mrg");
 		if(!file.isFile()||!file.canRead())throw new IOException("Pack is not readable");
@@ -209,6 +210,7 @@ public class LevelsManager {
 			}
 		}
 
+		if(dataSource.getLevel(levelId)==null)throw new IOException("Pack is not installed");
 		File target = levelId == 1 ? getDefaultEditedLevelsFile() : getMrgFileById(levelId);
 		if (target == null) {
 			throw new IOException("Unable to save level pack");
@@ -449,31 +451,37 @@ public class LevelsManager {
 		return stat;
 	}
 
-	public void delete(Level level) {
-		dataSource.deleteLevel(level);
-		ReplayStore.deleteForLevel(level.getId());
-		File file = getMrgFileById(level.getId());
-		try {
-			if (file.exists()) {
-				file.delete();
-			}
-		} catch (Exception e) {
-			e.printStackTrace();
-		}
+	/** Soft deletion retains original identity and all files; archived packs cannot be loaded. */
+	public synchronized void archivePack(long id)throws IOException{
+		if(id<=1||id==Settings.getLevelId()||currentLevel!=null&&id==currentLevel.getId())
+			throw new IOException(getString(R.string.pack_archive_protected));
+		if(!mrgIsAvailable(id)||!dataSource.setArchived(id,true))
+			throw new IOException(getString(R.string.pack_archive_failed));
 	}
+	public synchronized void restoreArchivedPack(long id)throws IOException{
+		if(id<=1||!mrgIsAvailable(id)||!dataSource.setArchived(id,false))
+			throw new IOException(getString(R.string.pack_restore_failed));
+	}
+	public Level[] getArchivedPacks(){
+		return dataSource.getArchivedLevels().toArray(new Level[0]);
+	}
+	public boolean isArchived(long id){return dataSource.isArchived(id);}
 
-	public void deleteAsync(Level level, final Runnable callback) {
-		GDActivity gd = getGDActivity();
-		final ProgressDialog progressDialog = ProgressDialog.show(gd, getString(R.string.delete), getString(R.string.deleting), true);
-
-		new AsyncDeleteLevel() {
-			@Override
-			protected void onPostExecute(Void v) {
-				progressDialog.dismiss();
-				if (callback != null)
-					callback.run();
+	public void archiveAsync(Level level,final Runnable callback){
+		GDActivity gd=getGDActivity();
+		final ProgressDialog progress=ProgressDialog.show(gd,getString(R.string.pack_archive),getString(R.string.pack_archive_working),true,false);
+		final long id=level.getId();
+		new AsyncTask<Void,Void,Exception>(){
+			@Override protected Exception doInBackground(Void... unused){
+				try{archivePack(id);return null;}catch(Exception e){return e;}
 			}
-		}.execute(level);
+			@Override protected void onPostExecute(Exception error){
+				if(gd.isFinishing()||gd.isDestroyed())return;
+				progress.dismiss();
+				if(error!=null){showAlert(getString(R.string.error),error.getMessage(),null);return;}
+				if(callback!=null)callback.run();
+			}
+		}.execute();
 	}
 
 	public void updateLevelSettings() {
@@ -482,10 +490,12 @@ public class LevelsManager {
 
 	/** Read-only content comparison, not name or source-ID comparison. */
 	private long installedGeometry(String geometry){
-		for(Level level:getAllInstalledLevels()){
-			try(InputStream in=openPackBytes(level.getId())){
-				if(geometry.equals(MrgValidator.geometryHash(MrgValidator.readBounded(in))))return level.getId();
-			}catch(Exception ignored){}
+		for(Level[] set:new Level[][]{getAllInstalledLevels(),getArchivedPacks()}){
+			for(Level level:set){
+				try(InputStream in=openPackBytes(level.getId())){
+					if(geometry.equals(MrgValidator.geometryHash(MrgValidator.readBounded(in))))return level.getId();
+				}catch(Exception ignored){}
+			}
 		}
 		return 0;
 	}
@@ -528,7 +538,7 @@ public class LevelsManager {
 					progress.dismiss();
 					if(cancelled.get()&&installed==0)return;
 					if(error!=null)showAlert(getString(R.string.error),gd.getString(R.string.mrg_download_error,String.valueOf(error.getMessage())),null);
-					else if(installed<0)showAlert(getString(R.string.installed),getString(R.string.mrg_catalog_duplicate_installed),null);
+					else if(installed<0)showAlert(getString(R.string.installed),getString(isArchived(-installed)?R.string.pack_duplicate_archived:R.string.mrg_catalog_duplicate_installed),null);
 					else if(installed>0)showSuccessfullyInstalledDialog();
 				});
 			},"VerifiedMrgInstall").start();
@@ -536,6 +546,13 @@ public class LevelsManager {
 	}
 
 	public void downloadLevel(final Level level, final Callback successCallback) {
+		// The legacy catalog has only an original API ID, not a geometry hash.
+		if(level.getApiId()>0)for(Level archived:getArchivedPacks()){
+			if(archived.getApiId()==level.getApiId()){
+				showAlert(getString(R.string.pack_archive_list),getString(R.string.pack_duplicate_archived),null);
+				return;
+			}
+		}
 		downloadLevelFrom(level,successCallback,null);
 	}
 	private void downloadLevelFrom(final Level level,final Callback successCallback,final MrgDownload.Expected mirror){
@@ -784,14 +801,6 @@ public class LevelsManager {
 		}
 		StatFs stat = new StatFs(getLevelsDirectory().getPath());
 		return stat.getAvailableBytes() >= bytes;
-	}
-
-	private class AsyncDeleteLevel extends AsyncTask<Level, Void, Void> {
-		@Override
-		protected Void doInBackground(Level... levels) {
-			delete(levels[0]);
-			return null;
-		}
 	}
 
 	private class AsyncInstallLevel extends AsyncTask<Object, Void, Object> {
