@@ -55,4 +55,16 @@ for method,end in (("private void chooseArcade(","private void chooseRandomArcad
         assert block.index("loader.commitSelection(prepared)")<block.index("Original=original;")
 assert "private boolean validModeStart(" in menu
 assert "public Selection prepareTemporary(Level candidate)" in loader
+speedrun=menu.split("private boolean validSpeedrunStart(",1)[1].split("private int speedrunCategory(",1)[0]
+assert "gd.getSpeedrun()==previous" in speedrun
+assert speedrun.count("menuLoop.submit(")==2
+assert "loader.getSelectionRevision()" in speedrun
+start=speedrun.split("private void startSpeedrunRoute(",1)[1]
+assert start.index("SpeedrunRecords.categoryKey(")<start.index("loader.prepareSelection(")
+assert start.index("loader.prepareSelection(")<start.index("gd.runOnUiThread(")
+assert start.count("loader.getSelectionRevision()!=revision")==2
+assert start.index("!loader.commitSelection(prepared)")<start.index("gd.startSpeedrun(session);")
+assert "gd.leaveSpeedrun()" not in start and "setCurrentMenu(" not in start
+assert "loader._doIII(" not in start
+assert "public synchronized long getSelectionRevision()" in loader
 print("Track load and prepared identity contracts PASS")

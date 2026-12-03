@@ -151,6 +151,9 @@ public class Loader {
 		}
 	}
 
+	/** Changes on every successful geometry publication or pack replacement. */
+	public synchronized long getSelectionRevision(){return selectionRevision;}
+
 	/** Opaque prepared selection, tied to this loader and its publication revision. */
 	public static final class Selection {
 		private final Loader owner;
