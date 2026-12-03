@@ -725,9 +725,10 @@ public class Menu
 		LevelsManager levelsManager = getLevelsManager();
 
 		try {
-			if(currentScores.saveHighScore(leagueSelector.getSelectedOption(), new String(nameChars, "UTF-8"), lastTrackTime)){
+			if(currentScores.getPlace(leagueSelector.getSelectedOption(),lastTrackTime)<3){
+				String name=new String(nameChars,"UTF-8");
 				long begin=System.nanoTime();
-				try{levelsManager.saveHighScores(currentScores);}
+				try{currentScores=levelsManager.recordHighScore(currentScores,leagueSelector.getSelectedOption(),name,lastTrackTime);}
 				finally{reportFinishStage(scoreWriteProbe,"score write",begin);}
 			}
 		} catch (UnsupportedEncodingException e) {

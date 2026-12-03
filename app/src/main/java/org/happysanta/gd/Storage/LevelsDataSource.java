@@ -255,53 +255,45 @@ public class LevelsDataSource {
 		return installed;
 	}
 
+	/** Missing rows are represented by an unsaved score object; browsing never writes. */
 	public synchronized HighScores getHighScores(long levelId, int level, int track) {
-		Cursor cursor = db.query(LevelsSQLiteOpenHelper.TABLE_HIGHSCORES, null,
-				LevelsSQLiteOpenHelper.HIGHSCORES_COLUMN_LEVEL_ID + " = " + levelId + " AND " + LevelsSQLiteOpenHelper.HIGHSCORES_COLUMN_LEVEL + " = " + level + " AND " + LevelsSQLiteOpenHelper.HIGHSCORES_COLUMN_TRACK + " = " + track,
-				null, null, null, null);
-		cursor.moveToFirst();
-
-		HighScores highScores = new HighScores();
-		highScores.setLevelId(levelId);
-		highScores.setLevel(level);
-		highScores.setTrack(track);
-		if (cursor.getCount() > 0)
-			fillHighScoresFromCursor(cursor, highScores);
-		else {
-			long id = createEmptyHighScore(levelId, level, track);
-			highScores.setId(id);
+		HighScores scores=new HighScores();
+		scores.setLevelId(levelId);
+		scores.setLevel(level);
+		scores.setTrack(track);
+		try(Cursor cursor=db.query(LevelsSQLiteOpenHelper.TABLE_HIGHSCORES,null,
+				LevelsSQLiteOpenHelper.HIGHSCORES_COLUMN_LEVEL_ID+" = ? AND "+
+				LevelsSQLiteOpenHelper.HIGHSCORES_COLUMN_LEVEL+" = ? AND "+
+				LevelsSQLiteOpenHelper.HIGHSCORES_COLUMN_TRACK+" = ?",
+				new String[]{Long.toString(levelId),Integer.toString(level),Integer.toString(track)},
+				null,null,null,null)){
+			if(cursor.moveToFirst())fillHighScoresFromCursor(cursor,scores);
 		}
-
-		cursor.close();
-		return highScores;
+		return scores;
 	}
 
-	private synchronized long createEmptyHighScore(long levelId, int level, int track) {
-		ContentValues values = new ContentValues();
-		values.put(LevelsSQLiteOpenHelper.HIGHSCORES_COLUMN_LEVEL_ID, levelId);
-		values.put(LevelsSQLiteOpenHelper.HIGHSCORES_COLUMN_LEVEL, level);
-		values.put(LevelsSQLiteOpenHelper.HIGHSCORES_COLUMN_TRACK, track);
-		for (int league = 0; league < 4; league++) {
-			for (int place = 0; place < 3; place++) {
-				values.put(LevelsSQLiteOpenHelper.getHighscoresTimeColumn(league, place), 0);
-				values.put(LevelsSQLiteOpenHelper.getHighscoresNameColumn(league, place), 0);
+	/** Re-read at confirmation under the same storage lock, never overwrite a stale menu snapshot. */
+	public synchronized HighScores recordHighScore(long packId,int group,int track,int league,String name,long time){
+		HighScores scores=getHighScores(packId,group,track);
+		if(!scores.saveHighScore(league,name,time))return scores;
+		ContentValues values=new ContentValues();
+		for(int l=0;l<4;l++){
+			for(int p=0;p<3;p++){
+				values.put(LevelsSQLiteOpenHelper.getHighscoresTimeColumn(l,p),scores.getTime(l,p));
+				values.put(LevelsSQLiteOpenHelper.getHighscoresNameColumn(l,p),scores.getName(l,p));
 			}
 		}
-
-		long insertId = db.insert(LevelsSQLiteOpenHelper.TABLE_HIGHSCORES, null, values);
-		return insertId;
-	}
-
-	public synchronized void updateHighScores(HighScores scores) {
-		ContentValues values = new ContentValues();
-		for (int league = 0; league < 4; league++) {
-			for (int place = 0; place < 3; place++) {
-				values.put(LevelsSQLiteOpenHelper.getHighscoresTimeColumn(league, place), scores.getTime(league, place));
-				values.put(LevelsSQLiteOpenHelper.getHighscoresNameColumn(league, place), scores.getName(league, place));
-			}
+		if(scores.getId()==0){
+			values.put(LevelsSQLiteOpenHelper.HIGHSCORES_COLUMN_LEVEL_ID,packId);
+			values.put(LevelsSQLiteOpenHelper.HIGHSCORES_COLUMN_LEVEL,group);
+			values.put(LevelsSQLiteOpenHelper.HIGHSCORES_COLUMN_TRACK,track);
+			scores.setId(db.insertOrThrow(LevelsSQLiteOpenHelper.TABLE_HIGHSCORES,null,values));
+		}else{
+			int updated=db.update(LevelsSQLiteOpenHelper.TABLE_HIGHSCORES,values,
+				LevelsSQLiteOpenHelper.HIGHSCORES_COLUMN_ID+" = ?",new String[]{Long.toString(scores.getId())});
+			if(updated!=1)throw new android.database.SQLException("High score row changed");
 		}
-
-		db.update(LevelsSQLiteOpenHelper.TABLE_HIGHSCORES, values, LevelsSQLiteOpenHelper.HIGHSCORES_COLUMN_ID + " = " + scores.getId(), null);
+		return scores;
 	}
 
 	public synchronized void clearHighScores(long levelId) {

@@ -716,8 +716,9 @@ public class LevelsManager {
 		return scores;
 	}
 
-	public void saveHighScores(HighScores scores) {
-		dataSource.updateHighScores(scores);
+	public HighScores recordHighScore(HighScores displayed,int league,String name,long time) {
+		return dataSource.recordHighScore(displayed.getLevelId(),displayed.getLevel(),
+			(int)displayed.getTrack(),league,name,time);
 	}
 
 	public void clearHighScores() {
