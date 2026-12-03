@@ -521,4 +521,14 @@
     <string name="stats_checkpoint_restores">Checkpoint restores</string>
     <string name="stats_speedrun_sessions">Speedrun sessions</string>
     <string name="stats_speedrun_tracks">Tracks completed in speedruns</string>
+    <string name="speedrun_group">Difficulty group</string>
+    <string name="speedrun_group_no_crash">Difficulty group — no crashes</string>
+    <string name="speedrun_pack">Whole pack</string>
+    <string name="speedrun_pack_no_crash">Whole pack — no crashes</string>
+    <string name="speedrun_category_notice">Whole pack requires all nonempty difficulty groups unlocked. A no-crash session ends at the first crash. Each category has separate records.</string>
+    <string name="speedrun_restart">Restart session</string>
+    <string name="speedrun_restart_confirm">Start a fresh session in this category? Unfinished progress in the current session will be discarded.</string>
+    <string name="speedrun_crash_failed">No-crash session failed at the first crash.</string>
+    <string name="speedrun_split_delta">Cumulative difference from previous best</string>
+    <string name="speedrun_splits_limited">Showing first %1$d of %2$d splits.</string>
 </resources>

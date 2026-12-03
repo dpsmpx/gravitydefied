@@ -4,19 +4,62 @@ package org.happysanta.gd.Game;
 public final class SpeedrunSession {
     public final int group, league, trackCount;
     public final String recordKey;
-    private final long[] splits;
+    private final long[] splits,referenceSplits;
+    public final Route route;
+    public final boolean noCrash;
+    public final long referenceBest;
     private int completed, crashes;
     private long elapsed, resumedAt;
     private boolean running, finished, aborted,summaryTaken;
 
     public SpeedrunSession(int group, int league, int count, String recordKey) {
-        if (group < 0 || league < 0 || count < 1 || recordKey == null)
-            throw new IllegalArgumentException("Invalid speedrun");
-        this.group = group;
-        this.league = league;
-        this.trackCount = count;
-        this.recordKey = recordKey;
-        splits = new long[count];
+        this(Route.single(group,count),league,false,recordKey,0,null);
+    }
+
+    public SpeedrunSession(Route route,int league,boolean noCrash,String recordKey,long referenceBest,long[] referenceSplits){
+        if(route==null||league<0||league>3||recordKey==null)throw new IllegalArgumentException("Invalid speedrun");
+        this.route=route;this.group=route.groupAt(0);this.league=league;this.noCrash=noCrash;
+        this.trackCount=route.count();this.recordKey=recordKey;this.referenceBest=Math.max(0,referenceBest);
+        this.referenceSplits=validSplits(referenceSplits,trackCount,this.referenceBest)?referenceSplits.clone():null;
+        splits=new long[trackCount];
+    }
+    public static boolean validSplits(long[] values,int count,long total){
+        if(values==null||values.length!=count||count<1||total<=0)return false;
+        long previous=0;
+        for(long value:values){if(value<previous||value>total)return false;previous=value;}
+        return previous==total;
+    }
+    public long[] referenceSplits(){return referenceSplits==null?null:referenceSplits.clone();}
+    public static final class Route{
+        private final int[] groups,tracks;
+        public final boolean wholePack;
+        private Route(int[] counts,int selected,boolean whole,int unlocked){
+            if(counts==null||counts.length<1||counts.length>4||selected<0||selected>=counts.length)
+                throw new IllegalArgumentException("Invalid route");
+            wholePack=whole;int count=0;
+            for(int g=0;g<counts.length;g++){
+                if(counts[g]<0||counts[g]>16384)throw new IllegalArgumentException("Invalid track count");
+                if(!whole&&g!=selected||counts[g]==0)continue;
+                if(g>unlocked)throw new IllegalArgumentException("Locked group");
+                count+=counts[g];
+            }
+            if(count==0)throw new IllegalArgumentException("Empty route");
+            groups=new int[count];tracks=new int[count];
+            int i=0;
+            for(int g=0;g<counts.length;g++)if(whole||g==selected)
+                for(int t=0;t<counts[g];t++){groups[i]=g;tracks[i++]=t;}
+        }
+        public static Route create(int[] counts,int selected,boolean whole,int unlocked){
+            return new Route(counts,selected,whole,unlocked);
+        }
+        public static Route single(int group,int count){
+            if(group<0||group>3)throw new IllegalArgumentException("Invalid group");
+            int[] counts=new int[group+1];counts[group]=count;
+            return create(counts,group,false,group);
+        }
+        public int count(){return groups.length;}
+        public int groupAt(int index){return groups[index];}
+        public int trackAt(int index){return tracks[index];}
     }
     public synchronized void resume(long now) {
         if (!running && !finished && !aborted) { resumedAt = now; running = true; }
@@ -27,8 +70,12 @@ public final class SpeedrunSession {
     public synchronized long elapsed(long now) {
         return elapsed + (running ? Math.max(0, now - resumedAt) : 0);
     }
-    public synchronized void crash() {
-        if (!finished && !aborted) crashes++;
+    /** Returns true when the crash ends a no-crash run. */
+    public synchronized boolean crash(long now){
+        if(finished||aborted)return false;
+        crashes++;
+        if(noCrash){abort(now);return true;}
+        return false;
     }
     public synchronized boolean finishTrack(long now) {
         if (!running || finished || aborted) return false;

@@ -192,12 +192,18 @@ public class GDActivity extends Activity implements Runnable {
 		speedrun = null;
 	}
 
-	private void noteSpeedrunCrash() {
-		SpeedrunSession session = speedrun;
-		if (session != null && !speedrunCrashCounted) {
-			session.crash();
-			speedrunCrashCounted = true;
-		}
+	private boolean noteSpeedrunCrash(){
+		SpeedrunSession session=speedrun;
+		if(session==null||speedrunCrashCounted)return false;
+		speedrunCrashCounted=true;
+		return session.crash(speedrunNow());
+	}
+	private void showSpeedrunResult(SpeedrunSession session){
+		if(session==null)return;
+		modeStatistics.endSpeedrun(session);
+		if(session.isFinished())new SpeedrunRecords(this).save(session);
+		menu.showMenu(4);
+		if(menu.canStartTrack())restart(true);
 	}
 	private volatile Physics.Checkpoint trainingCheckpoint;
 	private volatile int trainingRequest;
@@ -902,8 +908,12 @@ public class GDActivity extends Activity implements Runnable {
 					replayRecorder.record(physEngine, getRaceElapsedMillis());
 
 				if (k == 3 && m_byteJ == 0L) {
-					noteSpeedrunCrash();
+					boolean failed=noteSpeedrunCrash();
 					endStatisticsAttempt(PlayerStatistics.Outcome.CRASH);
+					if(failed){
+						freezeRaceClock(stepWallTime);showSpeedrunResult(speedrun);
+						physicsAccumulatorNanos=0;lastPhysicsNanos=System.nanoTime();break;
+					}
 					m_byteJ = android.os.SystemClock.elapsedRealtime() + 3000L;
 					gameView.showInfoMessage(getString(R.string.crashed), 3000);
 				}
@@ -914,8 +924,12 @@ public class GDActivity extends Activity implements Runnable {
 					break;
 				}
 				if (k == 5) {
-					noteSpeedrunCrash();
+					boolean failed=noteSpeedrunCrash();
 					endStatisticsAttempt(PlayerStatistics.Outcome.CRASH);
+					if(failed){
+						showSpeedrunResult(speedrun);physicsAccumulatorNanos=0;
+						lastPhysicsNanos=System.nanoTime();break;
+					}
 					// Fatal collision: retry immediately, rather than sleeping on the game thread.
 					restartAfterCrash();
 					gameView.showInfoMessage(getString(R.string.crashed), 1000);
@@ -933,26 +947,25 @@ public class GDActivity extends Activity implements Runnable {
 				} else if (k == 1 || k == 2) {
 					// The crossing clock is already frozen before the last replay frame.
 					long completedTimeCs = Math.max(0,getRaceElapsedMillis()) / 10L;
+					long crossing=speedrunNow();
 					endStatisticsAttempt(PlayerStatistics.Outcome.FINISH);
 					SpeedrunSession session = speedrun;
 					if (session != null) {
-						if (!session.finishTrack(speedrunNow())) {
+						if (!session.finishTrack(crossing)) {
 							session.abort(speedrunNow());
 						} else if (!session.isFinished()) {
 							try {
-								levelLoader._doIII(session.group, session.completed());
+								levelLoader._doIII(session.route.groupAt(session.completed()),session.route.trackAt(session.completed()));
 								restart(true);
 								physicsAccumulatorNanos = 0L;
+								lastPhysicsNanos=System.nanoTime();
 								break;
 							} catch (Exception e) {
 								session.abort(speedrunNow());
 								logDebug("Speedrun track load failed: " + e);
 							}
 						}
-						modeStatistics.endSpeedrun(session);
-						if (session.isFinished()) new SpeedrunRecords(this).save(session.recordKey, session.elapsed(speedrunNow()));
-						menu.showMenu(4);
-						if (menu.canStartTrack()) restart(true);
+						showSpeedrunResult(session);
 						physicsAccumulatorNanos = 0L;
 						lastPhysicsNanos=System.nanoTime();
 						break;

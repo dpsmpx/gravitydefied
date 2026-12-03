@@ -3,6 +3,7 @@ package org.happysanta.gd.Storage;
 import android.content.Context;
 import android.content.SharedPreferences;
 import org.happysanta.gd.Levels.Loader;
+import org.happysanta.gd.Game.SpeedrunSession;
 import java.io.InputStream;
 import java.io.IOException;
 import java.security.MessageDigest;
@@ -10,6 +11,7 @@ import java.security.NoSuchAlgorithmException;
 
 /** Local records isolated by content digest, group, league and rule version. */
 public final class SpeedrunRecords {
+    private static final Object LOCK=new Object();
     private final SharedPreferences preferences;
     public SpeedrunRecords(Context context) {
         preferences = context.getSharedPreferences("GDSpeedrunRecords_v1", Context.MODE_PRIVATE);
@@ -30,10 +32,43 @@ public final class SpeedrunRecords {
             return "rules1_" + hex + "_" + group + "_" + league;
         } catch (NoSuchAlgorithmException e) { throw new IOException(e); }
     }
-    public synchronized long best(String key) { return preferences.getLong(key, 0); }
-    public synchronized void save(String key, long millis) {
-        long best = best(key);
-        if (millis > 0 && (best == 0 || millis < best))
-            preferences.edit().putLong(key, millis).apply();
+    public static String categoryKey(Loader loader,SpeedrunSession.Route route,int league,boolean noCrash)throws IOException{
+        String base=key(loader,route.wholePack?-1:route.groupAt(0),league);
+        return noCrash?base+"_no_crash":base;
+    }
+    public long best(String key){synchronized(LOCK){return preferences.getLong(key,0);}}
+    public static final class Best{
+        public final long millis;public final long[] splits;
+        private Best(long millis,long[] splits){this.millis=millis;this.splits=splits;}
+    }
+    public Best reference(String key,int count){
+        synchronized(LOCK){
+            long total=best(key);long[] splits=null;
+            try{
+                String encoded=preferences.getString(key+"_splits",null);
+                if(encoded!=null&&encoded.length()<=count*21L){
+                    String[] parts=encoded.split(",",-1);
+                    if(parts.length==count){
+                        long[] values=new long[count];
+                        for(int i=0;i<count;i++)values[i]=Long.parseLong(parts[i]);
+                        if(SpeedrunSession.validSplits(values,count,total))splits=values;
+                    }
+                }
+            }catch(RuntimeException ignored){}
+            return new Best(total,splits);
+        }
+    }
+    public void save(SpeedrunSession session){
+        if(!session.isFinished())return;
+        long millis=session.elapsed(0);long[] splits=session.splits();
+        if(!SpeedrunSession.validSplits(splits,session.trackCount,millis))return;
+        synchronized(LOCK){
+            Best old=reference(session.recordKey,session.trackCount);
+            if(old.millis>0&&(millis>old.millis||millis==old.millis&&old.splits!=null))return;
+            StringBuilder encoded=new StringBuilder();
+            for(long split:splits){if(encoded.length()>0)encoded.append(',');encoded.append(split);}
+            preferences.edit().putLong(session.recordKey,millis)
+                .putString(session.recordKey+"_splits",encoded.toString()).apply();
+        }
     }
 }
