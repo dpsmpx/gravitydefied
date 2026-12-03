@@ -106,6 +106,17 @@ public class TrackLoadTest {
             Level generated=new Level();
             generated.startX=0;generated.finishX=20*8192;
             generated.addPoint(0,0);generated.addPoint(10*8192,0);generated.addPoint(20*8192,0);
+            Level original=l.levels;
+            Loader.Selection temporary=l.prepareTemporary(generated);
+            yes(l.levels==original&&l.m_nullI==0&&l.m_fI==0);
+            yes(generated.getReplayGeometry()==null);
+            yes(l.commitSelection(temporary)&&l.levels==generated&&l.m_nullI==0&&l.m_fI==0);
+            yes(!l.commitSelection(temporary));
+            checkDigest(generated);
+            l.load(original);yes(l.levels==original);
+            Loader.Selection expired=l.prepareTemporary(generated);
+            l._doIII(1,0);
+            yes(!l.commitSelection(expired)&&l.levels!=generated&&l.m_nullI==1);
             l.load(generated);checkDigest(generated);
             byte[] first=generated.getReplayGeometry();
             generated.addPoint(30*8192,0);

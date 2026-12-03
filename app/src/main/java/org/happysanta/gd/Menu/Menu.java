@@ -63,19 +63,19 @@ public class Menu
 	private MenuScreen editorTestPause,editorTestResult,editorReturn;
 	private MenuScreen arcadePause,arcadeResult;
 	private ActionMenuElement arcadeStart,arcadeRandomStart;
-	private org.happysanta.gd.Levels.Level arcadeOriginal;
+	private volatile org.happysanta.gd.Levels.Level arcadeOriginal;
 	private int arcadeOriginalLeague;
 	private long arcadeSeed;
 	private int arcadeDifficulty;
-	private boolean arcadeRestoreFailed;
+	private volatile boolean arcadeRestoreFailed;
 	private TextMenuElement arcadePauseInfo,arcadeResultInfo;
 	private final MenuLoopSignal menuLoop=new MenuLoopSignal();
 	private final java.util.concurrent.atomic.AtomicLong trackStartGeneration=new java.util.concurrent.atomic.AtomicLong();
 	public void cancelTrackStart(){trackStartGeneration.incrementAndGet();}
 	public void wakeLoop(){menuLoop.signal();}
-	private org.happysanta.gd.Levels.Level editorOriginal;
+	private volatile org.happysanta.gd.Levels.Level editorOriginal;
 	private int editorOriginalLeague;
-	private boolean editorRestoreFailed;
+	private volatile boolean editorRestoreFailed;
 	private TextMenuElement editorTestTime;
 	private ActionMenuElement trainingStart, trainingSave, trainingRetry, trainingRestart, trainingResultRetry, trainingResultRestart;
 	private TextMenuElement trainingResultTime;
@@ -904,25 +904,33 @@ public class Menu
 		if((!randomTrack&&(group>levelSelector.getUnlockedCount()||track>trackSelector.getUnlockedCount()))||league>leagueSelector.getUnlockedCount()){
 			showAlert(getString(R.string.app_name),getString(R.string.complete_to_unlock),null);return;
 		}
+		final Loader loader=getLevelLoader();
+		final long generation=trackStartGeneration.incrementAndGet();
 		gd.runOnUiThread(()->{
-			if(currentMenu!=playMenu||gd.isFinishing())return;
+			if(!validTrackStart(gd,loader,playMenu,generation,group,track,league))return;
 			final int[] choice={1};
 			new android.app.AlertDialog.Builder(gd).setTitle(R.string.arcade_mode)
 				 .setSingleChoiceItems(R.array.arcade_rules,choice[0],(dialog,index)->choice[0]=index)
 				.setNegativeButton(android.R.string.cancel,null)
 				.setPositiveButton(android.R.string.ok,(dialog,which)->{
 					org.happysanta.gd.Game.ArcadeRules rules=org.happysanta.gd.Game.ArcadeRules.fromChoice(choice[0]);
-					if(randomTrack){chooseRandomArcade(rules,league);return;}
+					if(!validTrackStart(gd,loader,playMenu,generation,group,track,league))return;
+					if(randomTrack){chooseRandomArcade(rules,league,loader,generation,group,track);return;}
 					menuLoop.submit(()->{
-						if(currentMenu!=playMenu||gd.isFinishing())return;
+						if(!validTrackStart(gd,loader,playMenu,generation,group,track,league))return;
 						try{
-							getLevelLoader()._doIII(group,track);
-							gd.startArcade(rules);
-							gd.physEngine._avV();gd.physEngine.setLeague(league);
-							m_SZ=true;gd.menuToGame();
-						}catch(Exception e){
-							gd.setTrainingMode(false);
-							showAlert(getString(R.string.oops),getString(R.string.e_level_damaged),null);
+							Loader.Selection prepared=loader.prepareSelection(group,track);
+							gd.runOnUiThread(()->{
+								if(!validTrackStart(gd,loader,playMenu,generation,group,track,league)||!loader.commitSelection(prepared))return;
+								gd.startArcade(rules);
+								gd.physEngine._avV();gd.physEngine.setLeague(league);
+								m_SZ=true;gd.menuToGame();
+							});
+						}catch(InvalidTrackException e){
+							gd.runOnUiThread(()->{
+								if(validTrackStart(gd,loader,playMenu,generation,group,track,league))
+									showAlert(getString(R.string.oops),getString(R.string.e_level_damaged),null);
+							});
 						}
 					});
 				}).show();
@@ -930,9 +938,9 @@ public class Menu
 	}
 
 	/** All settings are drafts until the user confirms a valid signed 64-bit seed. */
-	private void chooseRandomArcade(org.happysanta.gd.Game.ArcadeRules rules,int league){
+	private void chooseRandomArcade(org.happysanta.gd.Game.ArcadeRules rules,int league,Loader loader,long generation,int group,int track){
 		GDActivity gd=getGDActivity();
-		if(currentMenu!=playMenu||gd.isFinishing())return;
+		if(!validTrackStart(gd,loader,playMenu,generation,group,track,league))return;
 		android.widget.LinearLayout layout=new android.widget.LinearLayout(gd);
 		layout.setOrientation(android.widget.LinearLayout.VERTICAL);
 		int pad=Math.round(20*gd.getResources().getDisplayMetrics().density);
@@ -962,9 +970,10 @@ public class Menu
 			try{value=Long.parseLong(seed.getText().toString().trim());}
 			catch(NumberFormatException e){seed.setError(gd.getString(R.string.arcade_seed_invalid));return;}
 			final int profile=difficulty.getSelectedItemPosition();
-			if(currentMenu!=playMenu||gd.isFinishing()){dialog.dismiss();return;}
+			if(!validTrackStart(gd,loader,playMenu,generation,group,track,league)){dialog.dismiss();return;}
 			menuLoop.submit(()->{
-				if(currentMenu==playMenu&&!gd.isFinishing())startRandomArcade(rules,league,value,profile);
+				if(validTrackStart(gd,loader,playMenu,generation,group,track,league))
+					startRandomArcade(rules,league,value,profile,loader,generation,group,track);
 			});
 			dialog.dismiss();
 		}));
@@ -972,17 +981,12 @@ public class Menu
 	}
 
 	/** Generated geometry lives only inside the isolated arcade session. */
-	private void startRandomArcade(org.happysanta.gd.Game.ArcadeRules rules,int league,long seed,int difficulty){
+	private void startRandomArcade(org.happysanta.gd.Game.ArcadeRules rules,int league,long seed,int difficulty,Loader loader,long generation,int group,int track){
 		GDActivity gd=getGDActivity();
-		Loader loader=getLevelLoader();
 		if(arcadeOriginal!=null||loader.levels==null)return;
-		arcadeOriginal=loader.levels;
-		arcadeOriginalLeague=org.happysanta.gd.Game.Physics.m_hI;
-		arcadeSeed=seed;
-		arcadeDifficulty=org.happysanta.gd.Levels.EditorGeometry.normalizeDifficulty(difficulty);
-		arcadeRestoreFailed=false;
+		final int profile=org.happysanta.gd.Levels.EditorGeometry.normalizeDifficulty(difficulty);
 		try{
-			int[] xy=org.happysanta.gd.Levels.EditorGeometry.generate(arcadeSeed,arcadeDifficulty);
+			int[] xy=org.happysanta.gd.Levels.EditorGeometry.generate(seed,profile);
 			int count=xy.length/2,start=4,finish=count-5;
 			if(!org.happysanta.gd.Levels.EditorGeometry.markers(xy,start,finish,xy[start*2+1]+15,xy[finish*2+1]))
 				throw new IllegalStateException("Invalid generated track");
@@ -992,13 +996,23 @@ public class Menu
 			temp.finishX=xy[finish*2]*8192;temp.finishY=xy[finish*2+1]*8192;
 			temp.pointsCount=count;temp.points=new int[count][2];
 			for(int i=0;i<count;i++){temp.points[i][0]=xy[i*2]*8192;temp.points[i][1]=xy[i*2+1]*8192;}
-			gd.startArcade(rules);
-			loader.load(temp);
-			gd.physEngine._avV();gd.physEngine.setLeague(league);
-			m_SZ=true;gd.menuToGame();
+			Loader.Selection prepared=loader.prepareTemporary(temp);
+			gd.runOnUiThread(()->{
+				if(!validTrackStart(gd,loader,playMenu,generation,group,track,league)||arcadeOriginal!=null)return;
+				org.happysanta.gd.Levels.Level original=loader.levels;
+				int originalLeague=org.happysanta.gd.Game.Physics.m_hI;
+				if(original==null||!loader.commitSelection(prepared))return;
+				arcadeOriginalLeague=originalLeague;arcadeSeed=seed;arcadeDifficulty=profile;
+				arcadeRestoreFailed=false;arcadeOriginal=original;
+				gd.startArcade(rules);
+				gd.physEngine._avV();gd.physEngine.setLeague(league);
+				m_SZ=true;gd.menuToGame();
+			});
 		}catch(Exception e){
-			restoreRandomArcade(playMenu);
-			showAlert(getString(R.string.oops),getString(R.string.e_level_damaged),null);
+			gd.runOnUiThread(()->{
+				if(validTrackStart(gd,loader,playMenu,generation,group,track,league))
+					showAlert(getString(R.string.oops),getString(R.string.e_level_damaged),null);
+			});
 		}
 	}
 	private void restoreRandomArcade(MenuScreen target){
@@ -1020,14 +1034,12 @@ public class Menu
 	}
 
 	public void requestEditorTest(org.happysanta.gd.Levels.LevelPackEditor.Track track,MenuScreen returnScreen) {
+		final GDActivity gd=getGDActivity();
+		final Loader loader=getLevelLoader();
+		final long generation=trackStartGeneration.incrementAndGet();
+		// Controller supplies a private copy of the validated draft, not the live editor model.
 		menuLoop.submit(()->{
-			GDActivity gd=getGDActivity();
-			if(gd.isEditorTest()||currentMenu!=returnScreen)return;
-			Loader loader=getLevelLoader();
-			editorOriginal=loader.levels;
-			editorOriginalLeague=org.happysanta.gd.Game.Physics.m_hI;
-			editorReturn=returnScreen;
-			editorRestoreFailed=false;
+			if(!validModeStart(gd,loader,returnScreen,generation)||gd.isEditorTest()||editorOriginal!=null)return;
 			try{
 				org.happysanta.gd.Levels.Level temp=new org.happysanta.gd.Levels.Level();
 				temp.levelName=track.name;
@@ -1038,13 +1050,23 @@ public class Menu
 				for(int i=0;i<track.points.size();i++){
 					temp.points[i][0]=track.points.get(i).x*8192;temp.points[i][1]=track.points.get(i).y*8192;
 				}
-				gd.setEditorTest(true);
-				loader.load(temp);
-				gd.physEngine._avV();gd.physEngine.setLeague(editorOriginalLeague);
-				m_SZ=true;gd.menuToGame();
+				Loader.Selection prepared=loader.prepareTemporary(temp);
+				gd.runOnUiThread(()->{
+					if(!validModeStart(gd,loader,returnScreen,generation)||gd.isEditorTest()||editorOriginal!=null)return;
+					org.happysanta.gd.Levels.Level original=loader.levels;
+					int originalLeague=org.happysanta.gd.Game.Physics.m_hI;
+					if(original==null||!loader.commitSelection(prepared))return;
+					editorOriginalLeague=originalLeague;editorReturn=returnScreen;
+					editorRestoreFailed=false;editorOriginal=original;
+					gd.setEditorTest(true);
+					gd.physEngine._avV();gd.physEngine.setLeague(originalLeague);
+					m_SZ=true;gd.menuToGame();
+				});
 			}catch(Exception e){
-				restoreEditorOriginal();
-				showAlert(getString(R.string.error),getString(R.string.editor_validation_failed),null);
+				gd.runOnUiThread(()->{
+					if(validModeStart(gd,loader,returnScreen,generation))
+						showAlert(getString(R.string.error),getString(R.string.editor_validation_failed),null);
+				});
 			}
 		});
 	}
@@ -1736,9 +1758,13 @@ public class Menu
 		}
 	}
 
-	private boolean validTrackStart(GDActivity gd,Loader loader,MenuScreen screen,long generation,int group,int index,int league){
+	private boolean validModeStart(GDActivity gd,Loader loader,MenuScreen screen,long generation){
 		return gd.alive&&!gd.m_cZ&&gd.isMenuShown()&&!gd.isFinishing()&&!gd.isDestroyed()&&
-			currentMenu==screen&&trackStartGeneration.get()==generation&&getLevelLoader()==loader&&
+			currentMenu==screen&&trackStartGeneration.get()==generation&&getLevelLoader()==loader;
+	}
+
+	private boolean validTrackStart(GDActivity gd,Loader loader,MenuScreen screen,long generation,int group,int index,int league){
+		return validModeStart(gd,loader,screen,generation)&&
 			levelSelector.getSelectedOption()==group&&trackSelector.getSelectedOption()==index&&
 			leagueSelector.getSelectedOption()==league;
 	}
