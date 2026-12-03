@@ -12,7 +12,8 @@ import org.happysanta.gd.Menu.Views.MenuImageView;
 import org.happysanta.gd.R;
 import org.happysanta.gd.API.Response;
 import org.happysanta.gd.Settings;
-import org.happysanta.gd.WaitForNetworkConnection;
+import android.os.Handler;
+import android.os.Looper;
 
 import static org.happysanta.gd.Helpers.*;
 import static org.happysanta.gd.Helpers.getDp;
@@ -28,7 +29,9 @@ public class DownloadLevelsMenuScreen extends LevelsMenuScreen {
 	protected int offset = 0;
 	protected boolean isLoading = false;
 	protected boolean fullLoaded = false;
-	protected WaitForNetworkConnection waitForNetworkConnection = null;
+	private final Handler main=new Handler(Looper.getMainLooper());
+	private Runnable networkRetry;
+	private long requestGeneration;
 	protected Toast toast;
 
 	public DownloadLevelsMenuScreen(String title, MenuScreen navTarget) {
@@ -62,63 +65,68 @@ public class DownloadLevelsMenuScreen extends LevelsMenuScreen {
 	}
 
 	@Override
-	protected void loadLevels() {
-		if(isLoading)return;
-		try {
-			if (!checkNetwork())
-				return;
-
-			showLoading();
-			isLoading = true;
-			request = API.getLevels(offset, API_LIMIT, sort, new ResponseHandler() {
-				@Override
-				public void onResponse(final Response response) {
-					final LevelsResponse levelsResponse = new LevelsResponse(response);
-					if (status != Statuses.NORMAL) {
-						clearList();
-						setStatus(Statuses.NORMAL);
+	protected void loadLevels(){
+		if(isLoading||fullLoaded||!isLiveList())return;
+		if(!checkNetwork())return;
+		cancelNetworkRetry();
+		final long generation=++requestGeneration;
+		final int pageOffset=offset;
+		showLoading();
+		isLoading=true;
+		try{
+			request=API.getLevels(pageOffset,API_LIMIT,sort,new ResponseHandler(){
+				@Override public void onResponse(Response response){
+					if(!current(generation))return;
+					request=null;
+					LevelsResponse page=new LevelsResponse(response);
+					org.happysanta.gd.Storage.Level[] rows=page.getLevels();
+					if(rows==null||page.getTotalCount()<0||(rows.length==0&&pageOffset<page.getTotalCount())){
+						failPage(getString(R.string.download_error));return;
 					}
-
+					if(status!=Statuses.NORMAL){clearList();setStatus(Statuses.NORMAL);}
 					hideLoading();
-
-					addElements = new AsyncAddElements() {
-						@Override
-						protected void onRendered(boolean success) {
-							if(!success){isLoading=false;return;}
-							logDebug("offset = " + offset + ", totalCount = " + levelsResponse.getTotalCount());
-							fullLoaded = offset >= levelsResponse.getTotalCount();
-							if (!fullLoaded)
-								showLoading();
-
-							isLoading = false;
+					addElements=new AsyncAddElements(){
+						@Override protected void onRendered(boolean success){
+							if(!current(generation))return;
+							if(!success){offset=0;fullLoaded=false;isLoading=false;return;}
+							// Advance only after the actual rows have been published.
+							offset=pageOffset+rows.length;
+							fullLoaded=rows.length==0||offset>=page.getTotalCount();
+							isLoading=false;
+							if(!fullLoaded)showLoading();
 						}
 					};
-					addElements.execute(levelsResponse.getLevels());
+					addElements.execute(rows);
 				}
-
-				@Override
-				public void onError(APIException error) {
-					showError(error.getMessage());
-					isLoading = false;
+				@Override public void onError(APIException error){
+					if(!current(generation))return;
+					request=null;
+					failPage(error.getMessage());
 				}
 			});
-
-			offset += API_LIMIT;
-		} catch (Exception e) {
-			e.printStackTrace();
-			showError(getString(R.string.download_error));
-
-			isLoading = false;
+		}catch(RuntimeException e){
+			if(current(generation))failPage(getString(R.string.download_error));
 		}
 	}
-
-	@Override
-	public void reloadLevels() {
-		if (request != null) request.cancel();
-		offset = 0;
-		isLoading = false;
-		fullLoaded = false;
-
+	private boolean current(long generation){
+		return generation==requestGeneration&&isLiveList();
+	}
+	private void failPage(String error){
+		offset=0;fullLoaded=false;isLoading=false;
+		showError(error);
+	}
+	private void cancelNetworkRetry(){
+		if(networkRetry!=null){main.removeCallbacks(networkRetry);networkRetry=null;}
+	}
+	private void invalidateRequests(){
+		requestGeneration++;
+		if(request!=null){request.cancel();request=null;}
+		cancelNetworkRetry();
+		offset=0;isLoading=false;fullLoaded=false;
+	}
+	@Override public void reloadLevels(){
+		if(!isLiveList())return;
+		invalidateRequests();
 		super.reloadLevels();
 	}
 
@@ -146,55 +154,37 @@ public class DownloadLevelsMenuScreen extends LevelsMenuScreen {
 		dialog.show();
 	}
 
-	protected boolean checkNetwork() {
-		if (!isOnline()) {
-			if (elements.isEmpty()) {
-				showError(getString(R.string.waiting_for_network));
-
-				if (waitForNetworkConnection != null)
-					waitForNetworkConnection.cancel(true);
-
-				waitForNetworkConnection = new WaitForNetworkConnection();
-				waitForNetworkConnection.execute(null, new Runnable() {
-					@Override
-					public void run() {
-						reloadLevels();
+	protected boolean checkNetwork(){
+		if(isOnline())return true;
+		if(elements.isEmpty()||status==Statuses.ERROR){
+			showError(getString(R.string.waiting_for_network));
+			if(networkRetry==null){
+				final long generation=requestGeneration;
+				networkRetry=new Runnable(){
+					@Override public void run(){
+						if(networkRetry!=this||!current(generation))return;
+						if(isOnline()){networkRetry=null;reloadLevels();}
+						else main.postDelayed(this,1000L);
 					}
-				});
-			} else {
-				if (toast != null) {
-					toast.cancel();
-				}
-
-				toast = Toast.makeText(getGDActivity().getApplicationContext(), getString(R.string.no_internet_connection), Toast.LENGTH_SHORT);
-				toast.show();
+				};
+				main.postDelayed(networkRetry,1000L);
 			}
-
-			return false;
+		}else{
+			if(toast!=null)toast.cancel();
+			toast=Toast.makeText(listActivity.getApplicationContext(),getString(R.string.no_internet_connection),Toast.LENGTH_SHORT);
+			toast.show();
 		}
-
-		return true;
+		return false;
 	}
 
-	@Override
-	public void onHide(MenuScreen newMenu) {
-		logDebug("onHide");
+	@Override public void onHide(MenuScreen newMenu){
 		super.onHide(newMenu);
-
-		GDActivity activity = getGDActivity();
-
-		if (newMenu != getGameMenu().levelScreen) {
-			offset = 0;
-			isLoading = false;
-			fullLoaded = false;
-
-			if (request != null) request.cancel();
-			// api.cancelRequest();
-			if (waitForNetworkConnection != null)
-				waitForNetworkConnection.cancel(true);
+		Menu owner=listActivity.menu;
+		if(newMenu==null||owner==null||newMenu!=owner.levelScreen||newMenu.getNavTarget()!=this){
+			invalidateRequests();
+			if(toast!=null){toast.cancel();toast=null;}
 		}
-
-		activity.titleLayout.removeView(sortImage);
+		listActivity.titleLayout.removeView(sortImage);
 		sortImage.setVisibility(View.GONE);
 	}
 
@@ -218,7 +208,7 @@ public class DownloadLevelsMenuScreen extends LevelsMenuScreen {
 	@Override
 	public void deleteElement(LevelMenuElement el) {
 		super.deleteElement(el);
-		offset--;
+		offset=Math.max(0,offset-1);
 	}
 
 }

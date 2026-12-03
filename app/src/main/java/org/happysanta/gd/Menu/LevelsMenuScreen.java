@@ -46,9 +46,12 @@ public class LevelsMenuScreen extends MenuScreen {
 	protected TextMenuElement errorText;
 	protected AsyncAddElements addElements = null;
 	protected boolean leftFromScreen = false;
+	protected final GDActivity listActivity;
+	private boolean retired;
 
 	public LevelsMenuScreen(String title, MenuScreen navTarget) {
 		super(title, navTarget);
+		listActivity=getGDActivity();
 
 		elements = new Vector();
 		levels = new ArrayList<>();
@@ -198,8 +201,23 @@ public class LevelsMenuScreen extends MenuScreen {
 	}
 
 	protected void load() {
-		clearList();
 		loadLevels();
+	}
+
+	/** A retained detail screen belongs to exactly one live list. */
+	protected boolean isLiveList(){
+		Menu owner=listActivity.menu;
+		if(retired||!listActivity.alive||listActivity.isFinishing()||listActivity.isDestroyed()||owner==null||
+				!listActivity.isMenuShown()||(owner.managerInstalledScreen!=this&&owner.managerDownloadScreen!=this))return false;
+		MenuScreen screen=owner.getCurrentMenu();
+		return screen==this||(screen!=null&&screen==owner.levelScreen&&screen.getNavTarget()==this);
+	}
+
+	/** Called before replacing the menu graph or destroying its Activity. */
+	public final void retire(){
+		if(retired)return;
+		retired=true;
+		onHide(null);
 	}
 
 	protected void loadLevels() {
@@ -238,9 +256,10 @@ public class LevelsMenuScreen extends MenuScreen {
 
 	@Override
 	public void onHide(MenuScreen newMenu) {
-		GDActivity activity = getGDActivity();
+		GDActivity activity = listActivity;
+		Menu owner=activity.menu;
 
-		if (newMenu != getGameMenu().levelScreen) {
+		if (newMenu==null||owner==null||newMenu!=owner.levelScreen||newMenu.getNavTarget()!=this) {
 			if (addElements != null) {
 				addElements.cancel(true);
 				addElements = null;
@@ -400,7 +419,7 @@ public class LevelsMenuScreen extends MenuScreen {
 			return null;
 		}
 		private boolean current(){
-			return addElements==this&&!isCancelled()&&activity.alive&&!activity.isFinishing()&&!activity.isDestroyed();
+			return addElements==this&&!isCancelled()&&isLiveList()&&activity.levelsManager==manager;
 		}
 		@Override protected final void onPostExecute(Void ignored){
 			if(!current())return;

@@ -55,14 +55,27 @@ assert "addElements==this&&!isCancelled()" in task
 assert "addElements=null;" in render and "onRendered(true)" in render
 installed=(menu/"InstalledLevelsMenuScreen.java").read_text()
 assert "asyncLoadLevels!=this||isCancelled()" in installed
-assert "if(newMenu!=getGameMenu().levelScreen)cancelRead();" in installed
+assert "newMenu.getNavTarget()!=this)cancelRead();" in installed
 assert "old.cancel(true)" in installed
-assert "if(isLoading)return;" in installed
+assert "if(isLoading||!isLiveList())return;" in installed
 assert "onRendered(boolean success)" in installed
 download=(menu/"DownloadLevelsMenuScreen.java").read_text()
 assert "onRendered(boolean success)" in download
-assert "if(!success){isLoading=false;return;}" in download
-assert "if(isLoading)return;" in download
+assert "if(!success){offset=0;fullLoaded=false;isLoading=false;return;}" in download
+assert "if(isLoading||fullLoaded||!isLiveList())return;" in download
+assert "generation==requestGeneration&&isLiveList()" in download
+assert "requestGeneration++;" in download and "main.removeCallbacks(networkRetry)" in download
+assert "WaitForNetworkConnection" not in download
+assert "main.postDelayed(this,1000L)" in download
+assert download.index("final int pageOffset=offset;")<download.index("onRendered(boolean success)")<download.index("offset=pageOffset+rows.length;")
+assert "offset += API_LIMIT" not in download
+assert "rows.length==0&&pageOffset<page.getTotalCount()" in download
+assert "if(!current(generation))return;" in download
+assert "owner.managerInstalledScreen!=this&&owner.managerDownloadScreen!=this" in listing
+assert "screen.getNavTarget()==this" in listing and "retired=true;" in listing
+assert "isLiveList()&&activity.levelsManager==manager" in task
+response=(root.parent/"API/LevelsResponse.java").read_text()
+assert "finally" not in response and "this.levels = levels.toArray(new Level[0]);" in response
 archive=(menu/"ArchivedPacksDialog.java").read_text()
 read=archive.split("public static void open(",1)[1].split("private static void showList(",1)[0]
 assert read.index("doInBackground(")<read.index("manager.getArchivedPacks()")<read.index("onPostExecute(")<read.index("showList(gd,packs)")
@@ -90,6 +103,9 @@ assert "selection.select(e.packId,e,success->" in browser
 assert "if(success){dialog.dismiss();return;}" in browser
 assert "dialog.setCancelable(true)" in browser
 menu_source=(menu/"Menu.java").read_text()
+assert "case 4:\n\t\t\t\tretirePackLists();" in menu_source
+assert "public synchronized void destroy() {\n\t\tretirePackLists();" in menu_source
+assert "currentMenu.getNavTarget().onHide(newMenu);" in menu_source
 select=menu_source.split("private void selectCatalogTrack(",1)[1].split("private boolean currentTrackStats(",1)[0]
 assert "switchPackAsync(gd,packId,entry,completion)" in select
 assert "restartApp()" not in select

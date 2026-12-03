@@ -21,7 +21,7 @@ public class InstalledLevelsMenuScreen extends LevelsMenuScreen {
 	}
 
 	@Override public void loadLevels(){
-		if(isLoading)return;
+		if(isLoading||!isLiveList())return;
 		showLoading();
 		isLoading=true;
 		asyncLoadLevels=new AsyncLoadLevels();
@@ -34,7 +34,7 @@ public class InstalledLevelsMenuScreen extends LevelsMenuScreen {
 		isLoading=false;
 	}
 	@Override public void onHide(MenuScreen newMenu){
-		if(newMenu!=getGameMenu().levelScreen)cancelRead();
+		if(newMenu==null||listActivity.menu==null||newMenu!=listActivity.menu.levelScreen||newMenu.getNavTarget()!=this)cancelRead();
 		super.onHide(newMenu);
 	}
 	@Override protected boolean hideDate(){return true;}
@@ -49,7 +49,7 @@ public class InstalledLevelsMenuScreen extends LevelsMenuScreen {
 			catch(RuntimeException e){return null;}
 		}
 		@Override protected void onPostExecute(Level[] rows){
-			if(asyncLoadLevels!=this||isCancelled()||!activity.alive||activity.isFinishing()||activity.isDestroyed())return;
+			if(asyncLoadLevels!=this||isCancelled()||!isLiveList()||activity.levelsManager!=levelsManager)return;
 			asyncLoadLevels=null;
 			hideLoading();
 			if(rows==null){isLoading=false;showError(getString(R.string.error));return;}

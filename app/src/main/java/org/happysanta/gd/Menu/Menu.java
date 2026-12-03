@@ -357,6 +357,7 @@ public class Menu
 				break;
 
 			case 4:
+				retirePackLists();
 				final int presentationGroup=rebuildingPresentation?levelSelector.getSelectedOption():level.getSelectedLevel();
 				mainMenu = new MenuScreen(getString(R.string.main), null);
 				statisticsMenu = new MenuScreen(getString(R.string.player_statistics), mainMenu);
@@ -1408,8 +1409,11 @@ public class Menu
 			if (gd.physEngine != null) gd.physEngine._casevV();
 		}
 
-		if (currentMenu != null)
+		if(currentMenu!=null){
+			if(currentMenu==levelScreen&&currentMenu.getNavTarget() instanceof LevelsMenuScreen&&newMenu!=currentMenu.getNavTarget())
+				currentMenu.getNavTarget().onHide(newMenu);
 			currentMenu.onHide(newMenu);
+		}
 
 		trackStartGeneration.incrementAndGet();
 		final long statsGeneration=trackStatsGeneration.incrementAndGet();
@@ -1504,7 +1508,13 @@ public class Menu
 		// System.gc();
 	}
 
+	private void retirePackLists(){
+		if(managerInstalledScreen!=null)managerInstalledScreen.retire();
+		if(managerDownloadScreen!=null)managerDownloadScreen.retire();
+	}
+
 	public synchronized void destroy() {
+		retirePackLists();
 		trackStartGeneration.incrementAndGet();
 		currentMenu = null;
 		trackStatsGeneration.incrementAndGet();
