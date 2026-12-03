@@ -26,4 +26,17 @@ public final class CameraViewport {
         return new CameraViewport(scale, reference, (int) Math.ceil(height / (double) scale));
     }
     public float toWorld(float viewUnits) { return viewUnits / scale; }
+    /** UI-thread cache; immutable transforms remain valid for the duration of a frame. */
+    public static final class Cache {
+        private int mode,width,height;
+        private CameraViewport value;
+        public CameraViewport get(int mode,int width,int height){
+            mode=normalize(mode);width=Math.max(0,width);height=Math.max(0,height);
+            if(value==null||this.mode!=mode||this.width!=width||this.height!=height){
+                value=of(mode,width,height);
+                this.mode=mode;this.width=width;this.height=height;
+            }
+            return value;
+        }
+    }
 }
