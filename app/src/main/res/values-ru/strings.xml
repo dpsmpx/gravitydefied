@@ -399,4 +399,11 @@
     <string name="touch_lift">Подъём клавиатуры: %1$d dp</string>
     <string name="touch_visibility_hint">Видимые кнопки. Скрытые кнопки и промежутки между ними продолжают реагировать на касания.</string>
     <string name="touch_key_visible">Показывать кнопку %1$d</string>
+    <string name="camera_viewport">Масштаб камеры</string>
+    <string-array name="camera_viewports">
+        <item>Адаптивный</item>
+        <item>Фикс. 240</item>
+        <item>Фикс. 320</item>
+        <item>Фикс. 400</item>
+    </string-array>
 </resources>
