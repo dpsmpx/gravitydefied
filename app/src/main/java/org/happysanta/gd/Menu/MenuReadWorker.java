@@ -36,13 +36,24 @@ public final class MenuReadWorker {
         pending=null;
     }
 
+    /** Cleanup worker only: await the already accepted running read, never the UI. */
+    public synchronized void awaitClosed(){
+        if(!closed)throw new IllegalStateException("Close first");
+        boolean interrupted=false;
+        while(running){
+            try{wait();}
+            catch(InterruptedException e){interrupted=true;}
+        }
+        if(interrupted)Thread.currentThread().interrupt();
+    }
+
     private void drain(){
         while(true){
             Runnable read;
             synchronized(this){
                 read=pending;
                 pending=null;
-                if(read==null){running=false;return;}
+                if(read==null){running=false;notifyAll();return;}
             }
             try{read.run();}
             catch(RuntimeException e){

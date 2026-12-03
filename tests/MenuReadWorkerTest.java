@@ -38,7 +38,15 @@ public final class MenuReadWorkerTest {
             yes(worker.submit(8,()->calls.addAndGet(100000)));
             worker.close();
             yes(!worker.submit(9,()->calls.addAndGet(1000000)));
+            CountDownLatch waiting=new CountDownLatch(1),closed=new CountDownLatch(1);
+            Thread cleanup=new Thread(()->{waiting.countDown();worker.awaitClosed();closed.countDown();});
+            cleanup.setDaemon(true);cleanup.start();
+            await(waiting);
+            yes(closed.getCount()==1);
             closeRelease.countDown();
+            await(closed);
+            yes(calls.get()==2);
+            worker.awaitClosed();
         }finally{release.countDown();worker.close();}
         System.out.println("MenuReadWorkerTest PASS");
     }

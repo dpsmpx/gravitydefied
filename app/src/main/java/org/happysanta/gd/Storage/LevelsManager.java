@@ -101,7 +101,7 @@ public class LevelsManager {
 
 	}
 
-	public void closeDataSource() {
+	public synchronized void closeDataSource() {
 		dataSource.close();
 	}
 
@@ -537,6 +537,13 @@ public class LevelsManager {
 
 	public void updateLevelSettings() {
 		dataSource.updateLevel(currentLevel);
+	}
+
+	/** Write only the captured old Activity's active pack, after its worker stops. */
+	public synchronized void persistShutdownProgress(Level expected,Level snapshot){
+		if(expected==null||expected!=currentLevel||snapshot==null||snapshot.getId()<=0||
+				snapshot.getId()!=expected.getId())throw new IllegalStateException("Stale shutdown progress");
+		dataSource.updateFinishProgress(snapshot);
 	}
 
 	/** A captured finish must never update a replaced or different active pack. */
