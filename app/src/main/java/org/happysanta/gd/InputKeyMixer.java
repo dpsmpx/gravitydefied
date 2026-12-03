@@ -11,6 +11,11 @@ public final class InputKeyMixer {
     private final boolean[] touch = new boolean[9], emitted = new boolean[9];
     private final Map<Long, Integer> hardware = new HashMap<>();
     private final Map<Integer,Integer> axes=new HashMap<>();
+    private int tiltMask;
+    public void tilt(int mask){
+        int next=mask&((1<<3)|(1<<4)|(1<<5));
+        if(next!=tiltMask){tiltMask=next;publish();}
+    }
     public InputKeyMixer(Listener listener) { this.listener = listener; }
     private static long token(int device, int code) { return ((long) device << 32) | (code & 0xffffffffL); }
     public void touch(int key, boolean pressed) {
@@ -43,6 +48,7 @@ public final class InputKeyMixer {
         boolean[] next = touch.clone();
         for (int key : hardware.values()) next[key] = true;
         for(int mask:axes.values())for(int i=0;i<9;i++)if((mask&(1<<i))!=0)next[i]=true;
+        for(int j=0;j<9;j++)if((tiltMask&(1<<j))!=0)next[j]=true;
         for (int i = 0; i < 9; i++) {
             if (next[i] == emitted[i]) continue;
             emitted[i] = next[i];

@@ -68,6 +68,7 @@ public class Settings {
 		setKeyboardInMenuEnabled(KEYBOARD_IN_MENU_ENABLED_DEFAULT);
 		setInputOption(INPUT_OPTION_DEFAULT);
 		setAnalogStickEnabled(false);
+		setTiltEnabled(false);
 		setTouchLayout(TouchLayoutProfile.CLASSIC);
 		setGhostMode(1);
 		setLevelsSort(LEVELS_SORT_DEFAULT);
@@ -174,6 +175,8 @@ public class Settings {
 
 	public static boolean isAnalogStickEnabled(){return preferences.getBoolean("analog_stick",false);}
 	public static void setAnalogStickEnabled(boolean enabled){setBoolean("analog_stick",enabled);}
+	public static boolean isTiltEnabled(){return preferences.getBoolean("tilt_steering",false);}
+	public static void setTiltEnabled(boolean enabled){setBoolean("tilt_steering",enabled);}
 
 	public static int getInputOption() {
 		return preferences.getInt(INPUT_OPTION, INPUT_OPTION_DEFAULT);

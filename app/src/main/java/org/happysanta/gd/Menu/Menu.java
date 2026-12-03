@@ -103,7 +103,7 @@ public class Menu
 	private OptionsMenuElement shadowsOptionItem;
 	private OptionsMenuElement driverSpriteOptionItem;
 	private OptionsMenuElement bikeSpriteOptionItem;
-	private OptionsMenuElement inputOptionItem,analogStickOptionItem;
+	private OptionsMenuElement inputOptionItem,analogStickOptionItem,tiltOptionItem;
 	private OptionsMenuElement lookAheadOptionItem, cameraViewportOptionItem;
 	private ActionMenuElement visualPresetAction;
 	private OptionsMenuElement keyboardInMenuOptionItem;
@@ -466,6 +466,8 @@ public class Menu
 				optionsMenu.addItem(inputOptionItem);
 				analogStickOptionItem=new OptionsMenuElement(getString(R.string.analog_stick),Settings.isAnalogStickEnabled()?0:1,this,onOffStrings,true,optionsMenu);
 				optionsMenu.addItem(analogStickOptionItem);
+				tiltOptionItem=new OptionsMenuElement(getString(R.string.tilt_steering),Settings.isTiltEnabled()?0:1,this,onOffStrings,true,optionsMenu);
+				optionsMenu.addItem(tiltOptionItem);
 				touchLayoutAction = new ActionMenuElement(getString(R.string.touch_layout) + ">", this);
 				optionsMenu.addItem(touchLayoutAction);
 				optionsMenu.addItem(cameraViewportOptionItem);
@@ -1612,6 +1614,19 @@ public class Menu
 					inputOptionItem.setSelectedOption(inputOptionItem.getSelectedOption() + 1);
 				getGDView().setInputOption(inputOptionItem.getSelectedOption());
 				Settings.setInputOption(inputOptionItem.getSelectedOption());
+				return;
+			}
+			if(item==tiltOptionItem){
+				Settings.setTiltEnabled(tiltOptionItem.getSelectedOption()==0);
+				if(Settings.isTiltEnabled()){
+					gd.runOnUiThread(()->{
+						if(gd.isFinishing()||gd.isDestroyed())return;
+						if(!gd.hasTiltSensor()){
+							Settings.setTiltEnabled(false);tiltOptionItem.setSelectedOption(1);
+							showAlert(getString(R.string.tilt_steering),getString(R.string.tilt_unavailable),null);
+						}else showAlert(getString(R.string.tilt_steering),getString(R.string.tilt_hint),null);
+					});
+				}
 				return;
 			}
 			if(item==analogStickOptionItem){

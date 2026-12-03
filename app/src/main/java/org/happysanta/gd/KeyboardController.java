@@ -81,7 +81,8 @@ public class KeyboardController implements View.OnTouchListener {
     }
 
     /** Must be called on the UI thread when a gesture or screen ends. */
-    public void releaseAll() { state.clear(); sticks.clear(); mixer.clearHardware(); }
+    public void releaseAll() { state.clear(); sticks.clear(); mixer.clearHardware(); mixer.tilt(0); }
+    public void tilt(int mask){mixer.tilt(mask);}
     public void hardwareKey(int device, int code, int key, boolean pressed) { mixer.hardware(device, code, key, pressed); }
     public void releaseHardwareDevice(int device) { sticks.remove(device);mixer.releaseDevice(device); }
     public void stick(int device,float x,float y,float flatX,float flatY){
