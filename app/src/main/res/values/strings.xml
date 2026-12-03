@@ -550,4 +550,5 @@
     <string name="replay_previous_frame">Previous frame</string>
     <string name="replay_next_frame">Next frame</string>
     <string name="replay_sprites">Original sprites (approximate pose)</string>
+    <string name="analog_stick">Analog gamepad stick</string>
 </resources>

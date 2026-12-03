@@ -16,6 +16,7 @@ public class KeyboardController implements View.OnTouchListener {
     private final LinearLayout[] btns = new LinearLayout[9];
     private final TouchKeyState state;
     private final InputKeyMixer mixer;
+    private final Map<Integer,StickDirections> sticks=new HashMap<>();
     private final StringBuffer logBuffer = new StringBuffer();
 
     KeyboardController(GDActivity gd) {
@@ -80,9 +81,15 @@ public class KeyboardController implements View.OnTouchListener {
     }
 
     /** Must be called on the UI thread when a gesture or screen ends. */
-    public void releaseAll() { state.clear(); mixer.clearHardware(); }
+    public void releaseAll() { state.clear(); sticks.clear(); mixer.clearHardware(); }
     public void hardwareKey(int device, int code, int key, boolean pressed) { mixer.hardware(device, code, key, pressed); }
-    public void releaseHardwareDevice(int device) { mixer.releaseDevice(device); }
+    public void releaseHardwareDevice(int device) { sticks.remove(device);mixer.releaseDevice(device); }
+    public void stick(int device,float x,float y,float flatX,float flatY){
+        StickDirections directions=sticks.get(device);
+        if(directions==null){directions=new StickDirections();sticks.put(device,directions);}
+        mixer.axes(device,directions.sample(x,y,flatX,flatY));
+    }
+    public void releaseStick(int device){sticks.remove(device);mixer.axes(device,0);}
     private static void press(View v) {
         if (Settings.isVibrateOnTouchEnabled())
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY,

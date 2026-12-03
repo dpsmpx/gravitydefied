@@ -1055,6 +1055,31 @@ public class GDActivity extends Activity implements Runnable {
 	}
 
 	@Override
+	public boolean dispatchGenericMotionEvent(android.view.MotionEvent event){
+		if(event.getActionMasked()==android.view.MotionEvent.ACTION_MOVE&&
+				(event.getSource()&android.view.InputDevice.SOURCE_JOYSTICK)==android.view.InputDevice.SOURCE_JOYSTICK&&
+				keyboardController!=null){
+			int deviceId=event.getDeviceId();
+			if(!inited||menuShown||m_cZ||!hasWindowFocus()||!Settings.isAnalogStickEnabled()){
+				keyboardController.releaseStick(deviceId);
+				return super.dispatchGenericMotionEvent(event);
+			}
+			android.view.InputDevice device=event.getDevice();
+			if(device!=null){
+				android.view.InputDevice.MotionRange x=device.getMotionRange(android.view.MotionEvent.AXIS_X,event.getSource());
+				android.view.InputDevice.MotionRange y=device.getMotionRange(android.view.MotionEvent.AXIS_Y,event.getSource());
+				if(x!=null&&y!=null){
+					keyboardController.stick(deviceId,event.getAxisValue(android.view.MotionEvent.AXIS_X),
+						event.getAxisValue(android.view.MotionEvent.AXIS_Y),x.getFlat(),y.getFlat());
+					return true;
+				}
+			}
+			keyboardController.releaseStick(deviceId);
+		}
+		return super.dispatchGenericMotionEvent(event);
+	}
+
+	@Override
 	public void onWindowFocusChanged(boolean hasFocus) {
 		super.onWindowFocusChanged(hasFocus);
 		if (!hasFocus && keyboardController != null) keyboardController.releaseAll();
