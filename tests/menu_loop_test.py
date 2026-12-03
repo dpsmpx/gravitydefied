@@ -8,13 +8,13 @@ assert loop.index("menuLoop.version()")<loop.index("if(!gd.isMenuShown()")<loop.
 assert "pending.run();" in loop and "continue;" in loop
 assert "nextTick=now+50_000_000L;" in loop
 assert "menuLoop.clear();" in loop
-assert "editorRequest" not in menu and menu.count("menuLoop.submit(")==12
+assert "editorRequest" not in menu and menu.count("menuLoop.submit(")==13
 assert "menuLoop.close();" in menu
 for marker in ("wasPaused = true;","wasDestroyed = true;","menuShown = true;","menuShown = false;"):
     assert "menu.wakeLoop();" in activity.split(marker)[-1][:300] or marker=="menuShown = false;"
 assert "menuShown = false;\n\t\tif(menu!=null)menu.wakeLoop();" in activity
 assert "m_cZ = false;\n\t\t\tif(menu!=null)menu.wakeLoop();" in activity
-stats=menu.split("private boolean currentTrackStats(",1)[1].split("private void refreshAchievements()",1)[0]
+stats=menu.split("private boolean currentTrackStats(",1)[1].split("private void renderAchievements(",1)[0]
 assert stats.index("menuLoop.submit(")<stats.index("gd.getTrackStatistics(")<stats.index("gd.runOnUiThread(")<stats.index("renderTrackStatistics(name,stats,legacy)")
 assert stats.count("currentTrackStats(")==2
 for guard in ("currentMenu==trackStatisticsMenu","trackStatsGeneration.get()==generation","getLevelLoader()==loader","getCurrentId()==packId","getSelectionRevision()==revision","getSelectedLevel()==group","getSelectedTrack()==track"):
@@ -39,4 +39,16 @@ assert "renderHighScoreMenu(selectedLeague)" in scores
 assert "else if(newMenu==highScoreMenu)requestHighScores(statsGeneration)" in menu
 assert "if(newMenu!=highScoreMenu){browsingScores=null;" in menu
 assert "currentScores" not in scores
-print("Menu loop, asynchronous track statistics and high score browsing contracts PASS")
+summary=menu.split("private boolean currentSummary(",1)[1].split("private void renderStatistics(",1)[0]
+assert "currentMenu==screen&&trackStatsGeneration.get()==generation" in summary
+assert summary.count("currentSummary(")==2
+assert summary.index("menuLoop.submit(")<summary.index("gd.getModeStatistics()")<summary.index("gd.runOnUiThread(")
+assert summary.index("gd.getPlayerStatistics()")<summary.index("gd.runOnUiThread(")
+assert "renderReadStatus(screen,R.string.error)" in summary
+assert "createAction(ActionMenuElement.BACK)" in summary
+assert "else if(isSummaryScreen(newMenu))requestSummary(newMenu,statsGeneration)" in menu
+for method in ("renderStatistics","renderModeStatistics","renderAchievements"):
+    block=menu.split("private void "+method+"(",1)[1].split("\n\tprivate ",1)[0]
+    assert "getPlayerStatistics()" not in block and "getModeStatistics()" not in block
+    assert "createAction(ActionMenuElement.BACK)" in block
+print("Menu loop and asynchronous statistics, achievements and high score browsing contracts PASS")

@@ -1373,16 +1373,8 @@ public class Menu
 		if (newMenu != mainMenu && newMenu != finishedMenu && newMenu != null)
 			view.addCommand(backCommand);
 
-		if (newMenu == statisticsMenu && statisticsMenu != null) {
-			refreshStatistics();
-		} else if(newMenu==modeStatisticsMenu&&modeStatisticsMenu!=null){
-			refreshModeStatistics();
-		} else if (newMenu == achievementsMenu && achievementsMenu != null) {
-			refreshAchievements();
-		} else if (newMenu == trackStatisticsMenu && trackStatisticsMenu != null) {
-			trackStatisticsMenu.clear();
-			trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.please_wait)));
-			trackStatisticsMenu.addItem(createAction(ActionMenuElement.BACK));
+		if (isSummaryScreen(newMenu)||newMenu==trackStatisticsMenu&&newMenu!=null) {
+			renderReadStatus(newMenu,R.string.please_wait);
 		} else if (newMenu == highScoreMenu) {
 			selectedLeague = leagueSelector.getSelectedOption();
 			browsingScores=null;
@@ -1421,6 +1413,7 @@ public class Menu
 			currentMenu.onShow();
 			if(newMenu==trackStatisticsMenu)requestTrackStatistics(statsGeneration);
 			else if(newMenu==highScoreMenu)requestHighScores(statsGeneration);
+			else if(isSummaryScreen(newMenu))requestSummary(newMenu,statsGeneration);
 
 			// getGDActivity().setMenu(currentMenu.getTable());
 			// if (!isOnOffToggle) currentMenu.scrollUp();
@@ -2115,8 +2108,47 @@ public class Menu
 		});
 	}
 
-	private void refreshStatistics() {
-		PlayerStatistics.Snapshot stats = getGDActivity().getPlayerStatistics();
+	private boolean isSummaryScreen(MenuScreen screen){
+		return screen!=null&&(screen==statisticsMenu||screen==modeStatisticsMenu||screen==achievementsMenu);
+	}
+	private boolean currentSummary(GDActivity gd,MenuScreen screen,long generation){
+		return gd.alive&&!gd.isFinishing()&&!gd.isDestroyed()&&gd.isMenuShown()&&
+			currentMenu==screen&&trackStatsGeneration.get()==generation;
+	}
+	private void renderReadStatus(MenuScreen screen,int message){
+		screen.clear();
+		screen.addItem(new TextMenuElement(getString(message)));
+		// Subscreens stay reachable even if the global statistics store cannot be read.
+		if(screen==statisticsMenu){
+			screen.addItem(new SimpleMenuElementNew(getString(R.string.stats_modes),modeStatisticsMenu,this));
+			screen.addItem(new SimpleMenuElementNew(getString(R.string.achievements),achievementsMenu,this));
+		}
+		screen.addItem(createAction(ActionMenuElement.BACK));
+		screen.highlightElement();
+	}
+	private void requestSummary(MenuScreen screen,long generation){
+		final GDActivity gd=getGDActivity();
+		menuLoop.submit(()->{
+			if(!currentSummary(gd,screen,generation))return;
+			PlayerStatistics.Snapshot player=null;
+			org.happysanta.gd.Storage.ModeStatistics.Snapshot modes=null;
+			try{
+				if(screen==modeStatisticsMenu)modes=gd.getModeStatistics();
+				else player=gd.getPlayerStatistics();
+			}catch(RuntimeException e){logDebug("Statistics read failed: "+e);}
+			final PlayerStatistics.Snapshot playerResult=player;
+			final org.happysanta.gd.Storage.ModeStatistics.Snapshot modeResult=modes;
+			gd.runOnUiThread(()->{
+				if(!currentSummary(gd,screen,generation))return;
+				if(screen==modeStatisticsMenu&&modeResult!=null)renderModeStatistics(modeResult);
+				else if(screen==statisticsMenu&&playerResult!=null)renderStatistics(playerResult);
+				else if(screen==achievementsMenu&&playerResult!=null)renderAchievements(playerResult);
+				else{renderReadStatus(screen,R.string.error);return;}
+				screen.highlightElement();
+			});
+		});
+	}
+	private void renderStatistics(PlayerStatistics.Snapshot stats) {
 		statisticsMenu.clear();
 		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_attempts) + ": " + stats.attempts));
 		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_crashes) + ": " + stats.crashes));
@@ -2144,8 +2176,7 @@ public class Menu
 		statisticsMenu.addItem(createAction(ActionMenuElement.BACK));
 	}
 
-	private void refreshModeStatistics(){
-		org.happysanta.gd.Storage.ModeStatistics.Snapshot s=getGDActivity().getModeStatistics();
+	private void renderModeStatistics(org.happysanta.gd.Storage.ModeStatistics.Snapshot s){
 		modeStatisticsMenu.clear();
 		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_modes_note)));
 		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.training_mode)));
@@ -2244,8 +2275,7 @@ public class Menu
 		trackStatisticsMenu.addItem(createAction(ActionMenuElement.BACK));
 	}
 
-	private void refreshAchievements() {
-		PlayerStatistics.Snapshot s = getGDActivity().getPlayerStatistics();
+	private void renderAchievements(PlayerStatistics.Snapshot s) {
 		achievementsMenu.clear();
 		achievementsMenu.addItem(new TextMenuElement(getString(R.string.achievement_note)));
 		achievementsMenu.addItem(new TextMenuElement(getString(R.string.achievement_current_streak)+": "+s.currentStreak));
