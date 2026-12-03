@@ -38,6 +38,11 @@ public class MapEditorView extends View {
     private float pinchWorldX;
     private float pinchWorldY;
     private boolean movingPoint;
+    private boolean multiTouch;
+    private float downX, downY;
+    private int[] dragBefore;
+    private final org.happysanta.gd.Levels.EditorHistory history = new org.happysanta.gd.Levels.EditorHistory(32);
+    private static final int COORD_LIMIT = 262143, MAX_POINTS = 32767;
 
     public MapEditorView(Context context, Track track) {
         super(context);
@@ -64,6 +69,7 @@ public class MapEditorView extends View {
     }
 
     public void setMode(int mode) {
+        finishDrag(false);
         this.mode = mode;
         movingPoint = false;
         invalidate();
@@ -71,6 +77,58 @@ public class MapEditorView extends View {
 
     public int getSelectedIndex() {
         return selectedIndex;
+    }
+
+    // Include all marker fields and selected point so history restores the entire edit.
+    private int[] snapshot() {
+        int[] s = new int[7 + track.points.size() * 2];
+        s[0]=track.startIndex; s[1]=track.finishIndex; s[2]=track.startX; s[3]=track.startY;
+        s[4]=track.finishX; s[5]=track.finishY; s[6]=selectedIndex;
+        for (int i=0;i<track.points.size();i++) {
+            s[7+2*i]=track.points.get(i).x; s[8+2*i]=track.points.get(i).y;
+        }
+        return s;
+    }
+    private void restore(int[] s) {
+        if (s == null) return;
+        track.startIndex=s[0]; track.finishIndex=s[1]; track.startX=s[2]; track.startY=s[3];
+        track.finishX=s[4]; track.finishY=s[5]; selectedIndex=s[6];
+        track.points.clear();
+        for (int i=7;i<s.length;i+=2) track.points.add(new Point(s[i],s[i+1]));
+        invalidate();
+    }
+    private void record(int[] before) { history.record(before,snapshot()); }
+    private void finishDrag(boolean cancel) {
+        if (dragBefore != null) {
+            if (cancel) restore(dragBefore); else record(dragBefore);
+            dragBefore=null;
+        }
+        movingPoint=false;
+    }
+    public boolean undo() {
+        finishDrag(false);
+        int[] s=history.undo(snapshot());
+        if (s==null) return false;
+        restore(s); return true;
+    }
+    public boolean redo() {
+        finishDrag(false);
+        int[] s=history.redo(snapshot());
+        if (s==null) return false;
+        restore(s); return true;
+    }
+    public void setSelectedMarker(boolean start) {
+        if (selectedIndex<0 || selectedIndex>=track.points.size()) return;
+        if (start ? selectedIndex>=track.finishIndex : selectedIndex<=track.startIndex) return;
+        finishDrag(false);
+        int[] before=snapshot();
+        if (start) track.startIndex=selectedIndex; else track.finishIndex=selectedIndex;
+        updateMarkers();
+        record(before);
+        invalidate();
+    }
+    private static int boundedCoordinate(float value) {
+        return Math.max(-COORD_LIMIT,Math.min(COORD_LIMIT,Math.round(value)));
     }
 
     public void zoomBy(float factor) {
@@ -103,6 +161,7 @@ public class MapEditorView extends View {
         zoom = clamp(Math.min(availableX / rangeX, availableY / rangeY), 0.2f, 20f);
         centerX = (minX + maxX) * 0.5f;
         centerY = (minY + maxY) * 0.5f;
+        invalidate();
     }
 
     @Override
@@ -144,20 +203,17 @@ public class MapEditorView extends View {
     }
 
     private void addPointAt(float x, float y) {
-        int newX = Math.round(worldX(x));
-        int newY = Math.round(worldY(y));
-
-        if (newX == -1) {
-            newX = 0;
-        }
+        if (track.points.size() >= MAX_POINTS) return;
+        int newX = boundedCoordinate(worldX(x));
+        int newY = boundedCoordinate(worldY(y));
 
         int position = 0;
         while (position < track.points.size() && track.points.get(position).x < newX) {
             position++;
         }
 
-        long lower = position > 0 ? track.points.get(position - 1).x : Integer.MIN_VALUE;
-        long upper = position < track.points.size() ? track.points.get(position).x : Integer.MAX_VALUE;
+        long lower = position > 0 ? track.points.get(position - 1).x : -COORD_LIMIT - 1L;
+        long upper = position < track.points.size() ? track.points.get(position).x : COORD_LIMIT + 1L;
 
         if (upper - lower <= 1) {
             return;
@@ -173,6 +229,7 @@ public class MapEditorView extends View {
             return;
         }
 
+        int[] before = snapshot();
         track.points.add(position, new Point(newX, newY));
 
         if (track.startIndex >= position) {
@@ -189,6 +246,7 @@ public class MapEditorView extends View {
 
         selectedIndex = position;
         updateMarkers();
+        record(before);
         invalidate();
     }
 
@@ -198,6 +256,7 @@ public class MapEditorView extends View {
             return;
         }
 
+        int[] before = snapshot();
         track.points.remove(index);
 
         if (track.startIndex == index) {
@@ -219,6 +278,7 @@ public class MapEditorView extends View {
 
         selectedIndex = Math.min(index, track.points.size() - 1);
         updateMarkers();
+        record(before);
         invalidate();
     }
 
@@ -227,8 +287,8 @@ public class MapEditorView extends View {
             return;
         }
 
-        int newX = Math.round(worldX(x));
-        int newY = Math.round(worldY(y));
+        int newX = boundedCoordinate(worldX(x));
+        int newY = boundedCoordinate(worldY(y));
 
         if (selectedIndex > 0) {
             newX = Math.max(newX, track.points.get(selectedIndex - 1).x + 1);
@@ -355,23 +415,23 @@ public class MapEditorView extends View {
 
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                lastX = event.getX();
-                lastY = event.getY();
+                finishDrag(false);
+                multiTouch = false;
+                pinchDistance = 0f;
+                downX = lastX = event.getX();
+                downY = lastY = event.getY();
 
                 if (mode == MODE_SELECT) {
                     selectedIndex = hitPoint(lastX, lastY);
                     movingPoint = selectedIndex >= 0;
-                } else if (mode == MODE_ADD) {
-                    addPointAt(lastX, lastY);
-                    movingPoint = false;
-                } else if (mode == MODE_DELETE) {
-                    deletePointAt(lastX, lastY);
-                    movingPoint = false;
+                    if (movingPoint) dragBefore = snapshot();
                 }
                 invalidate();
                 return true;
 
             case MotionEvent.ACTION_POINTER_DOWN:
+                multiTouch = true;
+                finishDrag(true);
                 if (event.getPointerCount() >= 2) {
                     float x1 = event.getX(0);
                     float y1 = event.getY(0);
@@ -407,6 +467,7 @@ public class MapEditorView extends View {
                     return true;
                 }
 
+                if (multiTouch) return true;
                 float x = event.getX();
                 float y = event.getY();
 
@@ -420,9 +481,22 @@ public class MapEditorView extends View {
                 lastY = y;
                 return true;
 
+            case MotionEvent.ACTION_POINTER_UP:
+                // Do not resume a one-finger edit after pinch.
+                pinchDistance = 0f;
+                return true;
             case MotionEvent.ACTION_UP:
+                if (!multiTouch && distance(downX,downY,event.getX(),event.getY()) <=
+                        android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop()) {
+                    if (mode == MODE_ADD) addPointAt(event.getX(),event.getY());
+                    else if (mode == MODE_DELETE) deletePointAt(event.getX(),event.getY());
+                }
+                finishDrag(false);
+                pinchDistance = 0f;
+                ViewParentCompat.disallowIntercept(this, false);
+                return true;
             case MotionEvent.ACTION_CANCEL:
-                movingPoint = false;
+                finishDrag(true);
                 pinchDistance = 0f;
                 ViewParentCompat.disallowIntercept(this, false);
                 return true;

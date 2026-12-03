@@ -97,6 +97,12 @@ jobs:
           javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/GamePalette.java tests/GamePaletteTest.java
           java -cp /tmp/gd-tests GamePaletteTest
 
+      - name: Test editor history
+        run: |
+          mkdir -p /tmp/gd-tests
+          javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Levels/EditorHistory.java tests/EditorHistoryTest.java
+          java -cp /tmp/gd-tests EditorHistoryTest
+
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
 

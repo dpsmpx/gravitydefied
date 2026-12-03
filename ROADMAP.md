@@ -36,7 +36,8 @@ This roadmap concerns the independent dpsmpx Android fork. Preserve the classic 
 - [ ] Visual device regression: sprite contrast, bitmap menu icons, rich-text help, all dialogs, system bars and preset switching; per-preset native widget accent refinement.
 
 ## Phase 3 — Editor and optional arcade modes
-- [ ] Editor audit and improvements: undo/redo, selection, copy/paste, mirror/flip, grid and zoom, metadata, duplicate detection and start/finish validation.
+- [x] Editor history v1: bounded 32-step undo/redo of point and marker edits, one entry per drag, cancellation rollback, tap-only add/delete, pinch isolation, coordinate/point limits and fit redraw; host history test.
+- [ ] Editor improvements v2: range selection, copy/paste, mirror/flip, grid snapping, metadata, duplicate detection and deeper start/finish validation; real-device gesture regression.
 - [ ] Editor test mode: quick test and return without affecting normal progress; warn about potentially invalid tracks without claiming proof of solvability.
 - [ ] Arcade: adjustable simulation speed, optional invulnerability and experimental rules; separate records/progression from normal mode.
 - [ ] Random-track generation, with deterministic seeds and validity checks.

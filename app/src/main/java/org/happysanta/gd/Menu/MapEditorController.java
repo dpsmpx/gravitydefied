@@ -198,6 +198,12 @@ public class MapEditorController {
         trackEditorScreen.setTitle(safe(track.name));
         trackEditorScreen.addItem(new TextMenuElement(getString(R.string.editor_canvas_hint)));
         trackEditorScreen.addItem(new EditorViewMenuElement(editorView));
+        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_undo), () -> {
+            if (!editorView.undo()) showAlert(getString(R.string.editor_undo), getString(R.string.editor_history_empty), null);
+        }));
+        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_redo), () -> {
+            if (!editorView.redo()) showAlert(getString(R.string.editor_redo), getString(R.string.editor_history_empty), null);
+        }));
         trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_select_mode), () -> setEditorMode(MapEditorView.MODE_SELECT)));
         trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_add_mode), () -> setEditorMode(MapEditorView.MODE_ADD)));
         trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_delete_mode), () -> setEditorMode(MapEditorView.MODE_DELETE)));
@@ -228,9 +234,7 @@ public class MapEditorController {
             showAlert(getString(R.string.editor_set_start), getString(R.string.editor_start_before_finish), null);
             return;
         }
-        track.startIndex = selected;
-        track.startX = track.points.get(selected).x;
-        showTrackEditorAgain();
+        editorView.setSelectedMarker(true);
     }
 
     private void setFinishMarker() {
@@ -244,13 +248,7 @@ public class MapEditorController {
             showAlert(getString(R.string.editor_set_finish), getString(R.string.editor_finish_after_start), null);
             return;
         }
-        track.finishIndex = selected;
-        track.finishX = track.points.get(selected).x;
-        showTrackEditorAgain();
-    }
-
-    private void showTrackEditorAgain() {
-        openTrackEditor();
+        editorView.setSelectedMarker(false);
     }
 
     private void renamePack() {

@@ -413,4 +413,7 @@
         <item>Тёмное</item>
         <item>Контрастное</item>
     </string-array>
+    <string name="editor_undo">Отменить действие</string>
+    <string name="editor_redo">Повторить действие</string>
+    <string name="editor_history_empty">Нет изменений в этом направлении.</string>
 </resources>

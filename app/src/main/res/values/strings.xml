@@ -409,4 +409,7 @@
         <item>Dark</item>
         <item>High contrast</item>
     </string-array>
+    <string name="editor_undo">Undo</string>
+    <string name="editor_redo">Redo</string>
+    <string name="editor_history_empty">No more changes in this direction.</string>
 </resources>
