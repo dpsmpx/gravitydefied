@@ -769,14 +769,7 @@ public class GameView extends View {
 				canvas.restoreToCount(worldSave);
 			}
 			if (drawTimer) {
-				long time = 0, finished;
-				if (gd.startedTime > 0) {
-					if (gd.finishedTime > 0)
-						finished = gd.finishedTime;
-					else
-						finished = System.currentTimeMillis();
-					time = (finished - gd.startedTime - gd.pausedTime) / 10;
-				}
+				long time = Math.max(0,gd.getRaceElapsedMillis()) / 10;
 				SpeedrunSession speedrun = gd.getSpeedrun();
 				if (speedrun != null) time = speedrun.elapsed(GDActivity.speedrunNow()) / 10;
 				drawTimer(time);

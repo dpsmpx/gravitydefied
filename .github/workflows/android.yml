@@ -151,6 +151,12 @@ jobs:
           javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Levels/{LevelHeader,MrgValidator,TrackIndexCache}.java tests/{MrgValidatorTest,TrackIndexCacheTest}.java
           java -cp /tmp/gd-tests TrackIndexCacheTest
 
+      - name: Test finish transition and frozen race timing
+        run: |
+          mkdir -p /tmp/gd-tests
+          javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Game/FinishTransition.java tests/FinishTransitionTest.java
+          java -cp /tmp/gd-tests FinishTransitionTest
+
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
 
