@@ -1214,17 +1214,16 @@ public class GDActivity extends Activity implements Runnable {
         ReplayStore.cancelReads(ghostReadOwner);
         final GameView view=gameView;
         if(view==null)return;
-        view.setGhostReplay(null);
+        view.setGhosts(null);
         final int mode=Settings.getGhostMode();
         if(trainingMode||isSpeedrunMode()||mode==0)return;
         ReplayIdentity identity=currentReplayIdentity();
         if(identity==null)return;
-        boolean queued=ReplayStore.loadAsync(identity,
-                mode==3?ReplayStore.Slot.IMPORTED:mode==2?ReplayStore.Slot.LAST:ReplayStore.Slot.BEST,
-                ghostReadOwner,saved->runOnUiThread(()->{
+        boolean queued=ReplayStore.loadGhostsAsync(identity,mode,
+                ghostReadOwner,ghosts->runOnUiThread(()->{
                     if(alive&&!isFinishing()&&!isDestroyed()&&generation==ghostGeneration.get()
                             &&gameView==view&&!trainingMode&&!isSpeedrunMode()&&Settings.getGhostMode()==mode)
-                        view.setGhostReplay(saved==null?null:saved.replay);
+                        view.setGhosts(ghosts);
                 }));
         if(!queued)logDebug("Replay load skipped: I/O queue full");
     }

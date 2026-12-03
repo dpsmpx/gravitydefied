@@ -1486,7 +1486,7 @@ public class Menu
 			return;
 		}
 		if (item == ghostModeAction) {
-			Settings.setGhostMode((Settings.getGhostMode() + 1) % 4);
+			Settings.setGhostMode((Settings.getGhostMode() + 1) % 5);
 			ghostModeAction.setText(ghostModeLabel());
 			return;
 		}
@@ -2011,7 +2011,7 @@ public class Menu
 	private String ghostModeLabel() {
 		int mode = Settings.getGhostMode();
 		return getString(R.string.ghost_mode) + ": " + getString(mode == 0 ? R.string.off :
-				mode == 3 ? R.string.ghost_imported : mode == 2 ? R.string.ghost_last : R.string.ghost_best);
+				mode == 4 ? R.string.ghost_all : mode == 3 ? R.string.ghost_imported : mode == 2 ? R.string.ghost_last : R.string.ghost_best);
 	}
 
 	private boolean selectCatalogTrack(long packId, org.happysanta.gd.Game.TrackCatalog.Entry entry) {

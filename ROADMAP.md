@@ -34,7 +34,8 @@ This roadmap concerns the independent dpsmpx Android fork. Preserve the classic 
 - [ ] Historical reconciliation: optional explicit legacy favorite reattachment/review, no automatic transfer of old times without provenance; device layout/accessibility, cross-pack restart and large-library regression.
 - [x] Advanced ghosts v1: off, best recorded finish and previous attempt (finish/crash/abandon), separate atomic replay slots per track geometry/league/rules, bounded v2 codec and tests. Legacy v1 files retained but not activated without compatibility metadata.
 - [x] Imported ghost slot: portable v2 replay import by matching geometry, league and rules, separate from local best/last slots.
-- [ ] Advanced ghosts v2: optional multiple ghosts, time delta with non-monotonic progress handling, device rendering checks.
+- [x] Advanced ghosts v2a: simultaneous best/last/imported mode, one cancellable queued load, retained budget 240000 frames (priority best/last/imported), separate colored lightweight outlines in multi mode and existing sprites in single mode, first-passage reference index and furthest-observed player X delta (no extrapolation, no false improvement on backtracking). Reference priority best/last/imported. Host regression.
+- [ ] Advanced ghosts v2b: device rendering, frame pacing, HUD overlap, comparison precision and memory checks; delta is approximate render-sampled horizontal progress rather than official split timing.
 - [x] Replay viewer v1: read-only schematic 2D pose playback, following camera, seek, play/pause, 0.5/1/2x speeds; SAF import/export with bounded input and isolated imported slot.
 - [ ] Replay viewer v2: original sprite rendering, lifecycle/device verification and large-file UI performance.
 - [x] Touch input foundation: pointer ownership, shared-key reference semantics, batched move, cancellation and lifecycle cleanup; host regression test. Device multitouch validation remains pending.

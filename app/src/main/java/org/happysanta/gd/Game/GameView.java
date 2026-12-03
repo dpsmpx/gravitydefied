@@ -44,7 +44,14 @@ public class GameView extends View {
 	private int m_XI;
 	private int m_BI;
 	private Physics physEngine;
-	private volatile Replay ghostReplay;
+	private volatile GhostSet ghosts;
+	private GhostSet observedGhosts;
+	private final GhostProgress.Tracker ghostTracker=new GhostProgress.Tracker();
+	private final Paint ghostPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
+	private static final int[] GHOST_COLORS={0xff168cff,0xffe98a24,0xffa969e0};
+	private static final int[] GHOST_LABELS={R.string.ghost_best_short,R.string.ghost_last_short,R.string.ghost_imported_short};
+	private long displayedDelta=GhostProgress.UNKNOWN;
+	private String deltaText;
 	private int m_TI;
 	private int m_QI;
 	private GDActivity activity;
@@ -401,25 +408,61 @@ public class GameView extends View {
 		physEngine._caseIV(m_abI >= m_dI ? m_dI : m_abI);
 	}
 
-	public void setGhostReplay(Replay replay) {
-		ghostReplay = replay;
+	public void setGhosts(GhostSet value){ghosts=value;}
+	public Replay getGhostReplay(){
+		GhostSet value=ghosts;return value==null||value.referenceSlot<0?null:value.get(value.referenceSlot);
 	}
-
-	public Replay getGhostReplay() {
-		return ghostReplay;
-	}
-
-	private Replay.Frame getGhostFrame() {
-		Replay replay = ghostReplay;
-		if (replay == null || replay.isEmpty()) {
-			return null;
-		}
-		long elapsed = getGDActivity().getRaceElapsedMillis();
-		if (elapsed < 0L) {
-			return null;
-		}
-		if (elapsed > replay.frames.get(replay.frames.size() - 1).timeMs + 250L) return null;
+	private Replay.Frame ghostFrame(Replay replay,long elapsed){
+		if(replay==null||replay.isEmpty()||elapsed<0||
+			elapsed>replay.frames.get(replay.frames.size()-1).timeMs+250L)return null;
 		return replay.getFrameAt(elapsed);
+	}
+	private void drawGhostOutline(Replay.Frame frame,int color){
+		if(frame==null)return;
+		int offset=0;
+		if(getLevelLoader()!=null)offset=getLevelLoader().getPerspectiveMidpointOffsetY(
+			frame.x[1],frame.y[1],frame.x[2],frame.y[2],physEngine.renderCenterX(),physEngine.renderCenterY()-0x20000);
+		ghostPaint.setColor(color);ghostPaint.setAlpha(150);ghostPaint.setStrokeWidth(1.7f);
+		ghostPaint.setStyle(Paint.Style.STROKE);
+		float radius=Physics.m_foraI[0]/16384f;
+		for(int i=1;i<=2;i++)canvas.drawCircle(offsetX(frame.x[i]/16384f),offsetY(frame.y[i]/16384f)+offset,radius,ghostPaint);
+		ghostLine(frame,1,0,offset);ghostLine(frame,0,2,offset);ghostLine(frame,1,3,offset);
+		ghostLine(frame,3,4,offset);ghostLine(frame,4,2,offset);ghostLine(frame,3,5,offset);ghostLine(frame,4,5,offset);
+		canvas.drawCircle(offsetX(frame.x[5]/16384f),offsetY(frame.y[5]/16384f)+offset,3,ghostPaint);
+	}
+	private void ghostLine(Replay.Frame f,int a,int b,int shift){
+		canvas.drawLine(offsetX(f.x[a]/16384f),offsetY(f.y[a]/16384f)+shift,
+			offsetX(f.x[b]/16384f),offsetY(f.y[b]/16384f)+shift,ghostPaint);
+	}
+	private void drawGhosts(GhostSet value,long elapsed){
+		if(value==null)return;
+		boolean multi=Settings.getGhostMode()==4;
+		for(int slot=0;slot<3;slot++){
+			Replay.Frame frame=ghostFrame(value.get(slot),elapsed);
+			if(multi)drawGhostOutline(frame,GHOST_COLORS[slot]);
+			else drawGhost(frame);
+		}
+	}
+	private void drawGhostDelta(GhostSet value,long elapsed){
+		if(value!=observedGhosts){observedGhosts=value;ghostTracker.reset();displayedDelta=GhostProgress.UNKNOWN;deltaText=null;}
+		if(value==null||value.referenceSlot<0||elapsed<0){ghostTracker.reset();return;}
+		long delta=ghostTracker.observe(value.reference,physEngine.renderCenterX(),elapsed);
+		if(delta==GhostProgress.UNKNOWN)return;
+		long centiseconds=delta/10;
+		if(deltaText==null||displayedDelta!=centiseconds){
+			displayedDelta=centiseconds;
+			deltaText=getGDActivity().getString(GHOST_LABELS[value.referenceSlot])+" "+
+				(centiseconds>0?"+":centiseconds<0?"-":"")+
+				String.format(java.util.Locale.ROOT,"%.2f",Math.abs(centiseconds)/100.0);
+		}
+		int previous=timerFont.getColor();
+		float size=timerFont.getTextSize();
+		timerFont.setTextSize(size*0.8f);
+		timerFont.setColor(delta>0?0xffdc5555:delta<0?0xff18a76a:previous);
+		float x=Math.max(4,getScaledWidth()-timerFont.measureText(deltaText)-12);
+		canvas.drawText(deltaText,x,-infoFont.ascent()+17,timerFont);
+		timerFont.setColor(previous);
+		timerFont.setTextSize(size);
 	}
 
 	private void drawGhost(Replay.Frame frame) {
@@ -754,6 +797,8 @@ public class GameView extends View {
 			if (m_lI != getScaledHeight() || m_abI != getScaledWidth())
 				_ifvV();
 			physEngine._voidvV();
+			GhostSet frameGhosts=ghosts;
+			long ghostElapsed=gd.getRaceElapsedMillis();
 			// Scale the world (terrain, bike and ghost) only. HUD and menu remain at native view scale.
 			CameraViewport viewport = CameraViewport.of(Settings.getCameraViewport(), m_abI, m_dI);
 			int worldSave = canvas.save();
@@ -763,7 +808,7 @@ public class GameView extends View {
 				_doIIV(-physEngine._elsevI() + m_TI + viewport.width / 2,
 						physEngine._ifvI() + m_QI + viewport.height / 2);
 				physEngine._ifiV(this);
-				if (!gd.isMenuShown()) drawGhost(getGhostFrame());
+				if (!gd.isMenuShown()&&!gd.isTrainingMode()&&!gd.isSpeedrunMode()) drawGhosts(frameGhosts,ghostElapsed);
 			} finally {
 				worldViewport = null;
 				canvas.restoreToCount(worldSave);
@@ -780,7 +825,7 @@ public class GameView extends View {
 					String label = gd.isArcadeMode()?gd.getString(R.string.arcade_hud,gd.getArcadeSpeed()):gd.getString(gd.isEditorTest()?R.string.editor_test:R.string.training_mode);
 					canvas.drawText(label, getScaledWidth() - timerFont.measureText(label) - 12,
 							-infoFont.ascent() + 17, timerFont);
-				}
+				}else if(!gd.isMenuShown())drawGhostDelta(frameGhosts,ghostElapsed);
 			}
 			if (infoMessage != null) {
 				setColor(0, 0, 0);
