@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Source contract plus SQLite model of lazy first-write and legacy rows."""
+import pathlib
+import sqlite3
+
+root=pathlib.Path("app/src/main/java/org/happysanta/gd/Storage")
+source=(root/"LevelsDataSource.java").read_text()
+read=source.split("public synchronized HighScores getHighScores(",1)[1].split("public synchronized HighScores recordHighScore(",1)[0]
+assert "try(Cursor cursor=db.query(" in read
+assert "cursor.moveToFirst()" in read
+assert "db.insert" not in read and "db.update" not in read
+assert "createEmptyHighScore" not in source
+write=source.split("public synchronized HighScores recordHighScore(",1)[1].split("public synchronized void clearHighScores(",1)[0]
+assert "HighScores scores=getHighScores(packId,group,track);" in write
+assert "if(!scores.saveHighScore(league,name,time))return scores;" in write
+assert "if(scores.getId()==0)" in write
+assert write.count("db.insertOrThrow(")==1 and write.count("db.update(")==1
+assert "updated!=1" in write
+schema=(root/"LevelsSQLiteOpenHelper.java").read_text()
+assert "DATABASE_VERSION = 3" in schema
+assert "CREATE INDEX level_id_level_track_index" in schema
+
+# The ranking algorithm is covered by HighScoresTest; this model exercises
+# the SQL storage contract and an existing empty row without Android bindings.
+db=sqlite3.connect(":memory:")
+columns=[(f"l{l}_p{p}_time",f"l{l}_p{p}_name") for l in range(4) for p in range(3)]
+defs=", ".join(f"{t} INTEGER NOT NULL, {n} TEXT" for t,n in columns)
+db.execute(f"CREATE TABLE highscores(_id INTEGER PRIMARY KEY AUTOINCREMENT,level_id INTEGER NOT NULL,level INTEGER NOT NULL,track INTEGER NOT NULL,{defs})")
+db.execute("CREATE INDEX level_id_level_track_index ON highscores(level_id,level,track)")
+def read_row(key):
+    return db.execute("SELECT * FROM highscores WHERE level_id=? AND level=? AND track=?",key).fetchone()
+def count():
+    return db.execute("SELECT count(*) FROM highscores").fetchone()[0]
+def store(key,league,time,name):
+    old=read_row(key)
+    vals=list(old[4:]) if old else [v for _ in columns for v in (0,None)]
+    offset=league*6
+    scores=[tuple(vals[p:p+2]) for p in range(offset,offset+6,2)]
+    rank=next((i for i,(t,n) in enumerate(scores) if t==0 or t>time),3)
+    if rank==3:return
+    scores.insert(rank,(time,name))
+    vals[offset:offset+6]=[v for pair in scores[:3] for v in pair]
+    names=[v for pair in columns for v in pair]
+    if old:
+        db.execute("UPDATE highscores SET "+",".join(n+"=?" for n in names)+" WHERE _id=?",vals+[old[0]])
+    else:
+        db.execute("INSERT INTO highscores(level_id,level,track,"+",".join(names)+") VALUES ("+",".join("?" for _ in range(27))+")",list(key)+vals)
+key=(2,0,9)
+for i in range(50): assert read_row((2,0,i)) is None
+assert count()==0
+store(key,0,300,"AAA")
+first=read_row(key)
+assert count()==1 and first[4:6]==(300,"AAA")
+store(key,1,700,"BBB")
+store(key,0,100,"CCC")
+store(key,0,200,"DDD")
+before=db.total_changes
+store(key,0,400,"EEE")
+assert db.total_changes==before and count()==1
+row=read_row(key)
+assert row[0]==first[0] and row[4:10]==(100,"CCC",200,"DDD",300,"AAA") and row[10:12]==(700,"BBB")
+legacy=(3,1,2)
+db.execute("INSERT INTO highscores(level_id,level,track,"+",".join(v for pair in columns for v in pair)+") VALUES ("+",".join("?" for _ in range(27))+")",list(legacy)+[v for _ in columns for v in (0,"0")])
+legacy_id=read_row(legacy)[0]
+store(legacy,2,123,"OLD")
+assert count()==2 and read_row(legacy)[0]==legacy_id and read_row(legacy)[16:18]==(123,"OLD")
+assert read_row(key)==row
+print("High score storage contract PASS")
