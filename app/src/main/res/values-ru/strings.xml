@@ -471,4 +471,9 @@
     <string name="mrg_export">Экспорт MRG-файла</string>
     <string name="mrg_export_success">Экспорт MRG завершён. Данные пакета не изменены.</string>
     <string name="mrg_export_failed">Не удалось экспортировать MRG. Проверьте выбранное место сохранения.</string>
+    <string name="mrg_download_error">Ошибка загрузки: %1$s</string>
+    <string name="mrg_mirror_notice">Попробовать закреплённое зеркало сообщества Wheelie? Размер и контрольная сумма Git проверяются перед установкой.</string>
+    <string name="mrg_mirror_retry">Попробовать зеркало</string>
+    <string name="mrg_manual_source">Архив GDmod</string>
+    <string name="mrg_manual_hint">Скачайте MRG из архива и импортируйте через меню модификаций.</string>
 </resources>

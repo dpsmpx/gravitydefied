@@ -50,6 +50,7 @@ This roadmap concerns the independent dpsmpx Android fork. Preserve the classic 
 
 ## Phase 4 — Optional community features
 - [x] Offline MRG transfer v1: bounded 16 MiB input, three/four-group header parser, offset/record/coordinate checks before install, raw byte-preserving SAF export for installed and bundled packs, localized result and filename prefill; host malformed-file regression.
+- [x] MRG network recovery v1: explicit bounded HTTPS redirects on GDTR hosts, timeouts, cancellation cleanup, validate before install, opt-in Wheelie mirror pinned to a Git commit with 996 indexed blob checksums and size verification; independent manual GDmod archive/import fallback. Live redirect destination and device verification remain pending.
 - [ ] Offline pack management v2: draft export, metadata-only editing, duplicate detection, safe delete/backup and device SAF/legacy compatibility regression.
 - [ ] Optional catalog of authorized community tracks, submission, moderation, provenance and versioning.
 - [ ] Optional leaderboards, shared replays, daily tracks and profiles; explicit opt-in, offline fallback, anti-cheat/replay verification, privacy and operating-cost review.

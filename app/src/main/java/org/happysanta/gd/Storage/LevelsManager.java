@@ -9,6 +9,7 @@ import android.os.StatFs;
 import org.happysanta.gd.API.API;
 import org.happysanta.gd.API.DownloadFile;
 import org.happysanta.gd.API.DownloadHandler;
+import org.happysanta.gd.API.MrgDownload;
 import org.happysanta.gd.Callback;
 import org.happysanta.gd.DoubleCallback;
 import org.happysanta.gd.GDActivity;
@@ -455,6 +456,9 @@ public class LevelsManager {
 	}
 
 	public void downloadLevel(final Level level, final Callback successCallback) {
+		downloadLevelFrom(level,successCallback,null);
+	}
+	private void downloadLevelFrom(final Level level,final Callback successCallback,final MrgDownload.Expected mirror){
 		final GDActivity gd = getGDActivity();
 		File outputDir = gd.getCacheDir();
 
@@ -478,7 +482,7 @@ public class LevelsManager {
 			// logDebug("downloadLevel: 4");
 			// final API api = new API();
 			final ProgressDialog progress;
-			final DownloadFile downloadFile = new DownloadFile(API.getMrgURL(level.getApiId()), out);
+			final DownloadFile downloadFile = new DownloadFile(mirror==null?API.getMrgURL(level.getApiId()):mirror.url(), out, mirror);
 
 			progress = new ProgressDialog(gd);
 			progress.setMessage(getString(R.string.downloading));
@@ -492,11 +496,9 @@ public class LevelsManager {
 					progress.dismiss();
 
 					if (error != null) {
-						// error.printStackTrace();
-						error.printStackTrace();
-						showAlert(getString(R.string.error), error.getMessage(), null);
-
 						outputFile.delete();
+						if(error instanceof java.io.InterruptedIOException && "Cancelled".equals(error.getMessage()))return;
+						showDownloadFallback(level,successCallback,mirror,error);
 						return;
 					}
 
@@ -534,7 +536,6 @@ public class LevelsManager {
 				@Override
 				public void onCancel(DialogInterface dialog) {
 					downloadFile.cancel();
-					handler.onFinish(new InterruptedException(getString(R.string.e_downloading_was_interrupted)));
 				}
 			});
 
@@ -543,6 +544,31 @@ public class LevelsManager {
 		} catch (Exception e) {
 			showAlert(getString(R.string.error), e.getMessage(), null);
 		}
+	}
+
+	private void showDownloadFallback(Level level,Callback callback,MrgDownload.Expected attempted,Throwable error){
+		GDActivity gd=getGDActivity();
+		if(gd.isFinishing()||gd.isDestroyed())return;
+		MrgDownload.Expected candidate=null;
+		if(attempted==null)try{
+			candidate=MrgDownload.lookup(gd.getAssets().open("mrg-mirror-index.tsv"),level.getApiId());
+			// A stale mirror entry must not silently replace a differently sized catalog pack.
+			if(candidate!=null&&level.getSize()>0&&candidate.size!=level.getSize())candidate=null;
+		}catch(Exception ignored){}
+		final MrgDownload.Expected fallback=candidate;
+		AlertDialog.Builder dialog=new AlertDialog.Builder(gd)
+				.setTitle(R.string.error)
+				.setMessage(gd.getString(R.string.mrg_download_error,String.valueOf(error.getMessage()))+
+						(fallback==null?"":"\n\n"+gd.getString(R.string.mrg_mirror_notice)))
+				.setNegativeButton(android.R.string.cancel,null)
+				.setNeutralButton(R.string.mrg_manual_source,(d,w)->{
+					try{gd.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
+							Uri.parse("https://gdmod.ru/tracks/")));}
+					catch(Exception e){showAlert(getString(R.string.error),getString(R.string.mrg_manual_hint),null);}
+				});
+		if(fallback!=null)dialog.setPositiveButton(R.string.mrg_mirror_retry,(d,w)->downloadLevelFrom(level,callback,fallback));
+		else dialog.setPositiveButton(R.string.install_mrg,(d,w)->gd.openMrgFilePicker());
+		dialog.show();
 	}
 
 	public void showSuccessfullyInstalledDialog() {

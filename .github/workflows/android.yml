@@ -121,6 +121,12 @@ jobs:
           javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Levels/LevelHeader.java app/src/main/java/org/happysanta/gd/Levels/MrgValidator.java tests/MrgValidatorTest.java
           java -cp /tmp/gd-tests MrgValidatorTest app/src/main/assets/levels.mrg
 
+      - name: Test secure MRG download
+        run: |
+          mkdir -p /tmp/gd-tests
+          javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Levels/LevelHeader.java app/src/main/java/org/happysanta/gd/Levels/MrgValidator.java app/src/main/java/org/happysanta/gd/API/MrgDownload.java tests/MrgValidatorTest.java tests/MrgDownloadTest.java
+          java -cp /tmp/gd-tests MrgDownloadTest app/src/main/assets/mrg-mirror-index.tsv
+
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
 
