@@ -88,7 +88,7 @@ public class Menu
 	private OptionsMenuElement driverSpriteOptionItem;
 	private OptionsMenuElement bikeSpriteOptionItem;
 	private OptionsMenuElement inputOptionItem;
-	private OptionsMenuElement lookAheadOptionItem;
+	private OptionsMenuElement lookAheadOptionItem, cameraViewportOptionItem;
 	private OptionsMenuElement keyboardInMenuOptionItem;
 	private OptionsMenuElement languageOptionItem;
 	private OptionsMenuElement vibrateOnTouchOptionItem;
@@ -418,6 +418,7 @@ public class Menu
 				bikeSpriteOptionItem = new OptionsMenuElement(getString(R.string.bike_sprite), Settings.isBikeSpriteEnabled() ? 0 : 1, this, onOffStrings, true, optionsMenu);
 				inputOptionItem = new OptionsMenuElement(getString(R.string.input), Settings.getInputOption(), this, keysetStrings, false, optionsMenu);
 				lookAheadOptionItem = new OptionsMenuElement(getString(R.string.look_ahead), Settings.isLookAheadEnabled() ? 0 : 1, this, onOffStrings, true, optionsMenu);
+				cameraViewportOptionItem = new OptionsMenuElement(getString(R.string.camera_viewport), Settings.getCameraViewport(), this, getStringArray(R.array.camera_viewports), false, optionsMenu);
 				vibrateOnTouchOptionItem = new OptionsMenuElement(getString(R.string.vibrate_on_touch), Settings.isVibrateOnTouchEnabled() ? 0 : 1, this, onOffStrings, true, optionsMenu);
 				keyboardInMenuOptionItem = new OptionsMenuElement(getString(R.string.keyboard_in_menu), Settings.isKeyboardInMenuEnabled() ? 0 : 1, this, onOffStrings, true, optionsMenu);
 				languageOptionItem = new OptionsMenuElement(getString(R.string.language), LanguageManager.RUSSIAN.equals(Settings.getLanguage()) ? 1 : 0, this, getStringArray(R.array.languages), false, optionsMenu);
@@ -432,6 +433,7 @@ public class Menu
 				optionsMenu.addItem(inputOptionItem);
 				touchLayoutAction = new ActionMenuElement(getString(R.string.touch_layout) + ">", this);
 				optionsMenu.addItem(touchLayoutAction);
+				optionsMenu.addItem(cameraViewportOptionItem);
 				optionsMenu.addItem(lookAheadOptionItem);
 				optionsMenu.addItem(vibrateOnTouchOptionItem);
 				optionsMenu.addItem(keyboardInMenuOptionItem);
@@ -1354,6 +1356,11 @@ public class Menu
 					inputOptionItem.setSelectedOption(inputOptionItem.getSelectedOption() + 1);
 				getGDView().setInputOption(inputOptionItem.getSelectedOption());
 				Settings.setInputOption(inputOptionItem.getSelectedOption());
+				return;
+			}
+			if (item == cameraViewportOptionItem) {
+				if (cameraViewportOptionItem._charvZ()) cameraViewportOptionItem.setSelectedOption(cameraViewportOptionItem.getSelectedOption() + 1);
+				Settings.setCameraViewport(cameraViewportOptionItem.getSelectedOption());
 				return;
 			}
 			if (item == lookAheadOptionItem) {

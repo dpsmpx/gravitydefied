@@ -30,7 +30,8 @@ This roadmap concerns the independent dpsmpx Android fork. Preserve the classic 
 - [x] Digital physical keyboard/gamepad v1: number row/numpad, arrows/WASD, space/enter and digital controller buttons; shared touch/hardware ownership, device removal and focus cleanup, host regression test. Mapping follows selected classic keyset.
 - [ ] Physical controls device regression: real keyboard, gamepad D-pad/buttons, simultaneous touch and disconnect; analog sticks and configurable bindings remain optional future work.
 - [ ] Additional control options: accelerometer (optional).
-- [ ] Classic viewport: optional fixed reference camera scale and look-ahead; preserve screen aspect and existing perspective modes.
+- [x] Classic viewport v1: optional fixed reference world width (240/320/400 units), uniform aspect-preserving render transform, world/ghost/culling consistency, unscaled HUD and existing look-ahead/perspective switches. Adaptive default preserved.
+- [ ] Camera device regression: check track clipping, sprite/ghost alignment, look-ahead, HUD and different screen ratios at all scales.
 - [ ] Dark theme and coherent theme presets.
 
 ## Phase 3 — Editor and optional arcade modes

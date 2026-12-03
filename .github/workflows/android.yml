@@ -85,6 +85,12 @@ jobs:
           javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/InputKeyMixer.java tests/InputKeyMixerTest.java
           java -cp /tmp/gd-tests InputKeyMixerTest
 
+      - name: Test camera viewport
+        run: |
+          mkdir -p /tmp/gd-tests
+          javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Game/CameraViewport.java tests/CameraViewportTest.java
+          java -cp /tmp/gd-tests CameraViewportTest
+
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
 

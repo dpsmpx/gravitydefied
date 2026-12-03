@@ -6,6 +6,7 @@ import org.happysanta.gd.Command;
 import org.happysanta.gd.GDActivity;
 import org.happysanta.gd.Global;
 import org.happysanta.gd.R;
+import org.happysanta.gd.Settings;
 import org.happysanta.gd.Menu.Menu;
 import org.happysanta.gd.Storage.Replay;
 import org.happysanta.gd.Menu.MenuScreen;
@@ -39,6 +40,7 @@ public class GameView extends View {
 	int m_agI;
 	int m_gI;
 	private Canvas canvas;
+	private CameraViewport worldViewport;
 	private int m_XI;
 	private int m_BI;
 	private Physics physEngine;
@@ -455,7 +457,7 @@ public class GameView extends View {
 	public void _doIIV(int j, int k) {
 		m_XI = j;
 		m_BI = k;
-		physEngine._ifIIV(-j, -j + m_abI);
+		physEngine._ifIIV(-j, -j + (worldViewport == null ? m_abI : worldViewport.width));
 	}
 
 	public int _charvI() {
@@ -467,7 +469,8 @@ public class GameView extends View {
 	}
 
 	private float offsetY(float j) {
-		return -j + m_BI - getGDActivity().getButtonsLayoutHeight() / 2;
+		int keyboardOffset = getGDActivity().getButtonsLayoutHeight() / 2;
+		return -j + m_BI - (worldViewport == null ? keyboardOffset : worldViewport.toWorld(keyboardOffset));
 	}
 
 	public void _newvV() {
@@ -686,7 +689,8 @@ public class GameView extends View {
 
 	public void _tryvV() {
 		paint.setColor(0xFFFFFFFF);
-		canvas.drawRect(0, 0, m_abI, m_dI, paint);
+		canvas.drawRect(0, 0, worldViewport == null ? m_abI : worldViewport.width,
+				worldViewport == null ? m_dI : worldViewport.height, paint);
 	}
 
 	public void setColor(int r, int g, int b) {
@@ -746,13 +750,22 @@ public class GameView extends View {
 			int j = (int) (((long) (gd.m_longI << 16) << 32) / 0xa0000L >> 16);
 			drawProgress(j, true);
 		} else {
-			if (m_lI != getHeight())
+			if (m_lI != getScaledHeight() || m_abI != getScaledWidth())
 				_ifvV();
 			physEngine._voidvV();
-			_doIIV(-physEngine._elsevI() + m_TI + m_abI / 2, physEngine._ifvI() + m_QI + m_dI / 2);
-			physEngine._ifiV(this);
-			if (!gd.isMenuShown()) {
-				drawGhost(getGhostFrame());
+			// Scale the world (terrain, bike and ghost) only. HUD and menu remain at native view scale.
+			CameraViewport viewport = CameraViewport.of(Settings.getCameraViewport(), m_abI, m_dI);
+			int worldSave = canvas.save();
+			worldViewport = viewport;
+			try {
+				canvas.scale(viewport.scale, viewport.scale);
+				_doIIV(-physEngine._elsevI() + m_TI + viewport.width / 2,
+						physEngine._ifvI() + m_QI + viewport.height / 2);
+				physEngine._ifiV(this);
+				if (!gd.isMenuShown()) drawGhost(getGhostFrame());
+			} finally {
+				worldViewport = null;
+				canvas.restoreToCount(worldSave);
 			}
 			if (drawTimer) {
 				long time = 0, finished;
