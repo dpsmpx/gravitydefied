@@ -59,6 +59,9 @@ public class Menu
 	private MenuScreen statisticsMenu, achievementsMenu, trackStatisticsMenu;
 	private MenuScreen trainingPauseMenu, trainingResultMenu;
 	private MenuScreen editorTestPause,editorTestResult,editorReturn;
+	private MenuScreen arcadePause,arcadeResult;
+	private ActionMenuElement arcadeStart;
+	private TextMenuElement arcadePauseInfo,arcadeResultInfo;
 	private volatile Runnable editorRequest;
 	private org.happysanta.gd.Levels.Level editorOriginal;
 	private int editorOriginalLeague;
@@ -365,6 +368,8 @@ public class Menu
 				trainingResultMenu = new MenuScreen(getString(R.string.training_finished), playMenu);
 				editorTestPause = new MenuScreen(getString(R.string.editor_test), mainMenu);
 				editorTestResult = new MenuScreen(getString(R.string.editor_test), mainMenu);
+				arcadePause=new MenuScreen(getString(R.string.arcade_mode),playMenu);
+				arcadeResult=new MenuScreen(getString(R.string.arcade_mode),playMenu);
 				speedrunPauseMenu = new MenuScreen(getString(R.string.speedrun_mode), playMenu);
 				speedrunResultMenu = new MenuScreen(getString(R.string.speedrun_result), playMenu);
 				nameScreen = new NameInputMenuScreen(getString(R.string.enter_name), finishedMenu, nameChars);
@@ -407,6 +412,8 @@ public class Menu
 				playMenu.addItem(trainingStart);
 				speedrunStart = new ActionMenuElement(getString(R.string.speedrun_mode) + ">", this);
 				playMenu.addItem(speedrunStart);
+				arcadeStart=new ActionMenuElement(getString(R.string.arcade_mode)+">",this);
+				playMenu.addItem(arcadeStart);
 				playMenu.addItem(new SimpleMenuElementNew(getString(R.string.track_statistics), trackStatisticsMenu, this));
 				playMenu.addItem(levelSelector);
 				playMenu.addItem(trackSelector);
@@ -539,6 +546,17 @@ public class Menu
 				editorTestResult.addItem(new TextMenuElement(getString(R.string.editor_test_notice)));
 				editorTestResult.addItem(new EditorActionMenuElement(getString(R.string.restart), this::restartEditorTest));
 				editorTestResult.addItem(new EditorActionMenuElement(getString(R.string.editor_return), this::requestEditorReturn));
+				arcadePauseInfo=new TextMenuElement("");
+				arcadeResultInfo=new TextMenuElement("");
+				arcadePause.addItem(arcadePauseInfo);
+				arcadePause.addItem(new TextMenuElement(getString(R.string.arcade_notice)));
+				arcadePause.addItem(new EditorActionMenuElement(getString(R.string._continue),()->getGDActivity().menuToGame()));
+				arcadePause.addItem(new EditorActionMenuElement(getString(R.string.restart),this::restartArcade));
+				arcadePause.addItem(new EditorActionMenuElement(getString(R.string.back),()->setCurrentMenu(playMenu,false)));
+				arcadeResult.addItem(arcadeResultInfo);
+				arcadeResult.addItem(new TextMenuElement(getString(R.string.arcade_notice)));
+				arcadeResult.addItem(new EditorActionMenuElement(getString(R.string.restart),this::restartArcade));
+				arcadeResult.addItem(new EditorActionMenuElement(getString(R.string.back),()->setCurrentMenu(playMenu,false)));
 				speedrunPauseInfo = new TextMenuElement("");
 				speedrunResultInfo = new TextMenuElement("");
 				speedrunContinue = new ActionMenuElement(getString(R.string._continue), this);
@@ -845,6 +863,43 @@ public class Menu
 		return getGDView().getScaledWidth();
 	} */
 
+	private void restartArcade(){
+		editorRequest=()->{if(getGDActivity().isArcadeMode()){m_SZ=true;getGDActivity().menuToGame();}};
+	}
+	private String arcadeSummary(){
+		GDActivity gd=getGDActivity();
+		return gd.getString(R.string.arcade_summary,gd.getArcadeSpeed(),gd.getArcadeRecoveries());
+	}
+	private void chooseArcade(){
+		GDActivity gd=getGDActivity();
+		final int group=levelSelector.getSelectedOption(),track=trackSelector.getSelectedOption(),league=leagueSelector.getSelectedOption();
+		if(group>levelSelector.getUnlockedCount()||track>trackSelector.getUnlockedCount()||league>leagueSelector.getUnlockedCount()){
+			showAlert(getString(R.string.app_name),getString(R.string.complete_to_unlock),null);return;
+		}
+		gd.runOnUiThread(()->{
+			if(currentMenu!=playMenu||gd.isFinishing())return;
+			final int[] choice={1};
+			new android.app.AlertDialog.Builder(gd).setTitle(R.string.arcade_mode)
+				.setSingleChoiceItems(R.array.arcade_rules,choice[0],(dialog,index)->choice[0]=index)
+				.setNegativeButton(android.R.string.cancel,null)
+				.setPositiveButton(android.R.string.ok,(dialog,which)->{
+					org.happysanta.gd.Game.ArcadeRules rules=org.happysanta.gd.Game.ArcadeRules.fromChoice(choice[0]);
+					editorRequest=()->{
+						if(currentMenu!=playMenu||gd.isFinishing())return;
+						try{
+							getLevelLoader()._doIII(group,track);
+							gd.startArcade(rules);
+							gd.physEngine._avV();gd.physEngine.setLeague(league);
+							m_SZ=true;gd.menuToGame();
+						}catch(Exception e){
+							gd.setTrainingMode(false);
+							showAlert(getString(R.string.oops),getString(R.string.e_level_damaged),null);
+						}
+					};
+				}).show();
+		});
+	}
+
 	public void requestEditorTest(org.happysanta.gd.Levels.LevelPackEditor.Track track,MenuScreen returnScreen) {
 		editorRequest=()->{
 			GDActivity gd=getGDActivity();
@@ -914,6 +969,7 @@ public class Menu
 
 			case 1: // Ingame
 				if(gd.isEditorTest()){m_SZ=false;setCurrentMenu(editorTestPause,false);break;}
+				if(gd.isArcadeMode()){m_SZ=false;arcadePauseInfo.setText(arcadeSummary());setCurrentMenu(arcadePause,false);break;}
 				levelIndex = levelSelector.getSelectedOption();
 				track = trackSelector.getSelectedOption();
 				ingameRestartAction.setText(getString(R.string.restart) + ": " + loader.getLevelName(levelIndex, track));
@@ -962,6 +1018,7 @@ public class Menu
 
 			case 3: // Training finish: no score or unlock writes.
 				if(gd.isEditorTest()){editorTestTime.setText(getString(R.string.time)+": "+getDurationString(lastTrackTime));setCurrentMenu(editorTestResult,false);break;}
+				if(gd.isArcadeMode()){arcadeResultInfo.setText(arcadeSummary()+"\n"+getString(R.string.time)+": "+getDurationString(lastTrackTime));setCurrentMenu(arcadeResult,false);break;}
 				levelIndex = levelSelector.getSelectedOption();
 				track = trackSelector.getSelectedOption();
 				trainingResultTime.setText(getString(R.string.time) + ": " + getDurationString(lastTrackTime));
@@ -1123,6 +1180,8 @@ public class Menu
 	public void back() {
 		if(currentMenu==editorTestPause){if(editorRestoreFailed)requestEditorReturn();else getGDActivity().menuToGame();return;}
 		if(currentMenu==editorTestResult){requestEditorReturn();return;}
+		if(currentMenu==arcadePause){getGDActivity().menuToGame();return;}
+		if(currentMenu==arcadeResult){setCurrentMenu(playMenu,false);return;}
 		if (currentMenu == ingameScreen || currentMenu == trainingPauseMenu || currentMenu == speedrunPauseMenu) {
 			getGDActivity().menuToGame();
 			return;
@@ -1249,7 +1308,7 @@ public class Menu
 	}
 
 	public synchronized void saveAll() {
-		if(getGDActivity().isEditorTest())return;
+		if(getGDActivity().isEditorTest()||getGDActivity().isArcadeMode())return;
 		logDebug("saveAll()");
 
 		try {
@@ -1327,6 +1386,7 @@ public class Menu
 			setCurrentMenu(playMenu, false);
 			return;
 		}
+		if(item==arcadeStart){chooseArcade();return;}
 		if (item == speedrunStart) {
 			int group = levelSelector.getSelectedOption(), league = leagueSelector.getSelectedOption();
 			Loader loader = getLevelLoader();

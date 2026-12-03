@@ -784,7 +784,7 @@ public class GameView extends View {
 					String label = Math.min(speedrun.completed() + 1, speedrun.trackCount) + "/" + speedrun.trackCount;
 					canvas.drawText(label, getScaledWidth() - timerFont.measureText(label) - 12, -infoFont.ascent() + 17, timerFont);
 				} else if (gd.isTrainingMode()) {
-					String label = gd.getString(gd.isEditorTest()?R.string.editor_test:R.string.training_mode);
+					String label = gd.isArcadeMode()?gd.getString(R.string.arcade_hud,gd.getArcadeSpeed()):gd.getString(gd.isEditorTest()?R.string.editor_test:R.string.training_mode);
 					canvas.drawText(label, getScaledWidth() - timerFont.measureText(label) - 12,
 							-infoFont.ascent() + 17, timerFont);
 				}
