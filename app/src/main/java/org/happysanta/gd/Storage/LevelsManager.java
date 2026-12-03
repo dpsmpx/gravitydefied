@@ -414,6 +414,20 @@ public class LevelsManager {
 		getGDActivity().restartApp();
 	}
 
+	/** Recheck the target against current files and progress before changing the active pack. */
+	public synchronized void selectInstalledTrack(long id,org.happysanta.gd.Game.TrackCatalog.Entry entry)throws IOException{
+		Level target=dataSource.getLevel(id);
+		int g=entry.group,t=entry.track;
+		if(target==null||entry.packId!=id||entry.geometry==null||g<0||g>=4||t<0||
+				g>target.getUnlockedLevels()||t>target.getUnlocked(g))throw new IOException("Track is not unlocked");
+		try(InputStream in=openPackBytes(id)){
+			if(!MrgValidator.matchesTrack(MrgValidator.readBounded(in),g,t,entry.name,entry.geometry))
+				throw new IOException("Track changed");
+		}
+		if(!dataSource.selectTrack(id,g,t))throw new IOException("Unable to select track");
+		setCurrentId(id);
+	}
+
 	public boolean isApiIdInstalled(long apiId) {
 		return dataSource.isApiIdInstalled(apiId);
 	}

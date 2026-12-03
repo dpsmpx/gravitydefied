@@ -139,6 +139,12 @@ jobs:
       - name: Test pack archive migration contract
         run: python3 tests/pack_archive_test.py
 
+      - name: Test cross-pack track geometry metrics
+        run: |
+          mkdir -p /tmp/gd-tests
+          javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Levels/{LevelHeader,MrgValidator}.java tests/{MrgValidatorTest,TrackMetricsTest}.java
+          java -cp /tmp/gd-tests TrackMetricsTest
+
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
 

@@ -503,4 +503,11 @@
     <string name="pack_restored">Pack restored with its original identity and progress.</string>
     <string name="pack_restore_failed">Unable to restore the pack. Check that the original file is available.</string>
     <string name="pack_duplicate_archived">An identical pack is in Archived packs. Restore it to retain its progress.</string>
+    <string name="catalog_all_packs">All installed packs</string>
+    <string name="catalog_indexing">Reading installed track headers and geometry</string>
+    <string name="catalog_length">Track length</string>
+    <string name="catalog_length_value">%1$d world units</string>
+    <string name="catalog_skipped_packs">Skipped packs: %1$d</string>
+    <string name="catalog_index_limit">Index limit reached</string>
+    <string name="catalog_switch_pack_notice">Switch to this pack and select the track? The game will restart. Existing progress is preserved.</string>
 </resources>

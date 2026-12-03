@@ -1,6 +1,12 @@
 package org.happysanta.gd.Menu;
 
 import android.app.AlertDialog;
+import android.app.ProgressDialog;
+import org.happysanta.gd.Levels.MrgValidator;
+import org.happysanta.gd.Storage.Level;
+import java.io.InputStream;
+import java.util.LinkedHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.View;
@@ -23,34 +29,102 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 
-/** Virtualized list for the active pack; browsing never loads or changes tracks. */
+/** Virtualized list for installed packs; inspection is read-only and off the UI thread. */
 final class TrackBrowserDialog {
     interface Selection { boolean select(long packId, TrackCatalog.Entry entry); }
     private final GDActivity activity;
     private final long packId;
-    private final String[][] names;
     private final String[] difficulties;
-    private final int unlockedGroup;
-    private final int[] unlockedTracks;
+    private final List<TrackCatalog.Entry> indexed;
+    private final long[] packIds;
+    private final String[] packLabels;
+    private final int skipped;
+    private final boolean truncated;
     private final Selection selection;
     private final TrackCatalogStore store;
     private final Map<String, ?> progress;
     private final List<TrackCatalog.Entry> entries = new ArrayList<>();
     private List<TrackCatalog.Entry> visible = new ArrayList<>();
     private EditText search;
-    private Spinner group, filter, sort;
+    private Spinner group, filter, sort, pack;
     private TextView count;
     private ArrayAdapter<String> rows;
     private AlertDialog dialog;
 
-    TrackBrowserDialog(GDActivity activity, long packId, String[][] names, String[] difficulties,
-                       int unlockedGroup, int[] unlockedTracks, Selection selection) {
-        this.activity = activity; this.packId = packId; this.names = names;
-        this.difficulties = difficulties; this.unlockedGroup = unlockedGroup;
-        this.unlockedTracks = unlockedTracks; this.selection = selection;
-        store = new TrackCatalogStore(activity);
-        progress = new PlayerStatistics(activity).catalogSnapshot();
+    private TrackBrowserDialog(GDActivity activity,long packId,String[] difficulties,List<TrackCatalog.Entry> indexed,
+                               LinkedHashMap<Long,String> packs,int skipped,boolean truncated,Selection selection) {
+        this.activity=activity;this.packId=packId;this.difficulties=difficulties;this.indexed=indexed;
+        this.skipped=skipped;this.truncated=truncated;this.selection=selection;
+        packIds=new long[packs.size()+1];packLabels=new String[packIds.length];
+        packLabels[0]=activity.getString(R.string.catalog_all_packs);
+        int i=1;for(Map.Entry<Long,String> p:packs.entrySet()){
+            packIds[i]=p.getKey();packLabels[i++]=p.getValue()+" (#"+p.getKey()+")";
+        }
+        store=new TrackCatalogStore(activity);
+        progress=new PlayerStatistics(activity).catalogSnapshot();
         rebuild();
+    }
+
+    /** Active pack is indexed first and keeps its classic unlock and name semantics. */
+    static void open(GDActivity activity,long packId,String[][] names,String[] difficulties,
+                     int unlockedGroup,int[] unlockedTracks,Selection selection){
+        AtomicBoolean cancelled=new AtomicBoolean(false);
+        ProgressDialog loading=new ProgressDialog(activity);
+        loading.setMessage(activity.getString(R.string.catalog_indexing));loading.setIndeterminate(true);
+        loading.setCancelable(true);loading.setOnCancelListener(d->cancelled.set(true));loading.show();
+        final String[][] activeNames=new String[names.length][];
+        for(int g=0;g<names.length;g++)activeNames[g]=names[g]==null?null:names[g].clone();
+        new Thread(()->{
+            List<TrackCatalog.Entry> indexed=new ArrayList<>();
+            LinkedHashMap<Long,String> packs=new LinkedHashMap<>();
+            int skipped=0;boolean truncated=false;
+            try{
+                Level current=activity.levelsManager.getCurrentLevel();
+                String activeLabel=current.getName();
+                MrgValidator.Inspection currentInfo=inspect(activity,packId);
+                packs.put(packId,activeLabel);
+                append(indexed,packId,activeLabel,activeNames,difficulties,unlockedGroup,unlockedTracks,currentInfo,true);
+                for(Level level:activity.levelsManager.getAllInstalledLevels()){
+                    if(cancelled.get())return;
+                    if(level.getId()==packId)continue;
+                    MrgValidator.Inspection info=inspect(activity,level.getId());
+                    if(info==null){skipped++;continue;}
+                    int total=0;for(int g=0;g<4;g++)total+=info.header.getCount(g);
+                    if(indexed.size()+total>100000){truncated=true;break;}
+                    packs.put(level.getId(),level.getName());
+                    append(indexed,level.getId(),level.getName(),info.header.getNames(),difficulties,
+                            level.getUnlockedLevels(),level.getUnlockedAll().clone(),info,false);
+                }
+            }catch(Exception e){skipped++;}
+            final int missing=skipped;final boolean limited=truncated;
+            activity.runOnUiThread(()->{
+                if(activity.isFinishing()||activity.isDestroyed()||cancelled.get())return;
+                loading.dismiss();
+                if(indexed.isEmpty()){
+                    new AlertDialog.Builder(activity).setMessage(R.string.catalog_selection_failed).setPositiveButton(android.R.string.ok,null).show();
+                    return;
+                }
+                new TrackBrowserDialog(activity,packId,difficulties,indexed,packs,missing,limited,selection).show();
+            });
+        },"InstalledTrackIndex").start();
+    }
+    private static MrgValidator.Inspection inspect(GDActivity activity,long id){
+        try(InputStream input=activity.levelsManager.openPackBytes(id)){
+            return MrgValidator.inspect(MrgValidator.readBounded(input));
+        }catch(Exception e){return null;}
+    }
+    private static void append(List<TrackCatalog.Entry> entries,long packId,String packName,String[][] names,
+                               String[] difficulties,int unlockedGroup,int[] unlockedTracks,MrgValidator.Inspection info,boolean active){
+        for(int g=0;g<names.length&&g<difficulties.length&&g<unlockedTracks.length;g++){
+            if(names[g]==null)continue;
+            for(int t=0;t<names[g].length;t++){
+                String name=names[g][t]==null?"":names[g][t];
+                MrgValidator.TrackInfo metrics=info!=null&&g<info.tracks.length&&t<info.tracks[g].length?info.tracks[g][t]:null;
+                entries.add(new TrackCatalog.Entry(packId,packName,g,t,name,difficulties[g],TrackCatalog.key(packId,g,t,name),
+                    g<=unlockedGroup&&t<=unlockedTracks[g]&&(active||metrics!=null),false,false,0,0,
+                    metrics==null?null:metrics.geometry,metrics==null?-1:metrics.length));
+            }
+        }
     }
 
     private static long number(Map<String, ?> map, String key) {
@@ -61,18 +135,11 @@ final class TrackBrowserDialog {
     private void rebuild() {
         Map<String, ?> local = store.snapshot();
         entries.clear();
-        for (int g = 0; g < names.length && g < difficulties.length && g < unlockedTracks.length; g++) {
-            if (names[g] == null) continue;
-            for (int t = 0; t < names[g].length; t++) {
-                String name = names[g][t] == null ? "" : names[g][t];
-                String key = TrackCatalog.key(packId, g, t, name);
-                String stats = PlayerStatistics.trackKey(packId, g, t);
-                entries.add(new TrackCatalog.Entry(g, t, name, difficulties[g], key,
-                        g <= unlockedGroup && t <= unlockedTracks[g],
-                        Boolean.TRUE.equals(local.get("favorite:" + key)),
-                        number(progress, stats + "finishes") > 0,
-                        number(local, "recent:" + key), number(progress, stats + "bestMillis")));
-            }
+        for(TrackCatalog.Entry e:indexed){
+            String stats=PlayerStatistics.trackKey(e.packId,e.group,e.track);
+            entries.add(new TrackCatalog.Entry(e.packId,e.packName,e.group,e.track,e.name,e.difficulty,e.key,e.unlocked,
+                Boolean.TRUE.equals(local.get("favorite:"+e.key)),number(progress,stats+"finishes")>0,
+                number(local,"recent:"+e.key),number(progress,stats+"bestMillis"),e.geometry,e.length));
         }
     }
 
@@ -99,12 +166,15 @@ final class TrackBrowserDialog {
         String[] groups = new String[difficulties.length + 1];
         groups[0] = activity.getString(R.string.catalog_all_groups);
         System.arraycopy(difficulties, 0, groups, 1, difficulties.length);
+        pack=spinner(packLabels);
+        pack.setContentDescription(s(R.string.catalog_all_packs));
+        root.addView(pack);
         group = spinner(groups);
         filter = spinner(new String[]{s(R.string.catalog_all), s(R.string.catalog_unlocked),
                 s(R.string.catalog_favorites), s(R.string.catalog_recent),
                 s(R.string.catalog_completed), s(R.string.catalog_not_completed)});
         sort = spinner(new String[]{s(R.string.catalog_order), s(R.string.catalog_name),
-                s(R.string.catalog_recent), s(R.string.catalog_best)});
+                s(R.string.catalog_recent), s(R.string.catalog_best),s(R.string.catalog_length)});
         group.setContentDescription(s(R.string.catalog_all_groups));
         filter.setContentDescription(s(R.string.catalog_filter));
         sort.setContentDescription(s(R.string.catalog_sort));
@@ -127,6 +197,7 @@ final class TrackBrowserDialog {
             @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) { refresh(); }
             @Override public void onNothingSelected(AdapterView<?> parent) {}
         };
+        pack.setOnItemSelectedListener(changed);
         group.setOnItemSelectedListener(changed);
         filter.setOnItemSelectedListener(changed);
         sort.setOnItemSelectedListener(changed);
@@ -155,19 +226,22 @@ final class TrackBrowserDialog {
 
     private String s(int id) { return activity.getString(id); }
     private void refresh() {
-        if (rows == null || group.getSelectedItemPosition() < 0 ||
+        if (rows == null || pack.getSelectedItemPosition()<0 || group.getSelectedItemPosition() < 0 ||
                 filter.getSelectedItemPosition() < 0 || sort.getSelectedItemPosition() < 0) return;
         visible = TrackCatalog.query(entries, search.getText().toString(), group.getSelectedItemPosition() - 1,
                 TrackCatalog.Filter.values()[filter.getSelectedItemPosition()],
-                TrackCatalog.Sort.values()[sort.getSelectedItemPosition()]);
+                TrackCatalog.Sort.values()[sort.getSelectedItemPosition()],packIds[pack.getSelectedItemPosition()]);
         rows.setNotifyOnChange(false);
         rows.clear();
         for (TrackCatalog.Entry e : visible) rows.add((e.favorite ? "★ " : "") +
                 (e.unlocked ? "" : "[ " + s(R.string.catalog_locked) + " ] ") +
                 (e.completed ? "✓ " : "") + e.name + " · " + e.difficulty +
-                (e.bestMillis > 0 ? " · " + formatTime(e.bestMillis) : ""));
+                (e.bestMillis > 0 ? " · " + formatTime(e.bestMillis) : "")+"\n"+e.packName+
+                (e.length>=0?" · "+activity.getString(R.string.catalog_length_value,Math.round(e.length)):""));
         rows.notifyDataSetChanged();
-        count.setText(activity.getString(R.string.catalog_count, visible.size(), entries.size()));
+        count.setText(activity.getString(R.string.catalog_count, visible.size(), entries.size())+
+                (skipped>0?" · "+activity.getString(R.string.catalog_skipped_packs,skipped):"")+
+                (truncated?" · "+s(R.string.catalog_index_limit):""));
     }
 
     private static String formatTime(long ms) {
@@ -177,7 +251,8 @@ final class TrackBrowserDialog {
 
     private void showEntry(TrackCatalog.Entry e) {
         AlertDialog.Builder builder = new AlertDialog.Builder(activity).setTitle(e.name)
-                .setMessage(e.difficulty + "\n" + s(e.unlocked ? R.string.catalog_unlocked : R.string.catalog_locked))
+                .setMessage(e.packName+"\n"+e.difficulty + "\n" + s(e.unlocked ? R.string.catalog_unlocked : R.string.catalog_locked)+
+                        (e.length>=0?"\n"+activity.getString(R.string.catalog_length_value,Math.round(e.length)):""))
                 .setNegativeButton(R.string.back, null)
                 .setNeutralButton(e.favorite ? R.string.catalog_remove_favorite : R.string.catalog_add_favorite,
                         (d, w) -> { store.setFavorite(e.key, !e.favorite); rebuild(); refresh(); });
@@ -186,7 +261,13 @@ final class TrackBrowserDialog {
     }
 
     private void select(TrackCatalog.Entry e) {
-        if (selection.select(packId, e)) dialog.dismiss();
+        if(e.packId!=packId){
+            new AlertDialog.Builder(activity).setTitle(e.packName).setMessage(R.string.catalog_switch_pack_notice)
+                    .setPositiveButton(android.R.string.ok,(d,w)->commitSelection(e)).setNegativeButton(android.R.string.cancel,null).show();
+        }else commitSelection(e);
+    }
+    private void commitSelection(TrackCatalog.Entry e){
+        if (selection.select(e.packId, e)) dialog.dismiss();
         else new AlertDialog.Builder(activity).setMessage(R.string.catalog_selection_failed)
                 .setPositiveButton(android.R.string.ok, null).show();
     }
