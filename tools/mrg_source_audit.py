@@ -14,9 +14,9 @@ MAX_BYTES = 16 * 1024 * 1024
 SAMPLES = {
     "GDTR": ["https://gdtr.net/mrg/1.mrg", "https://gdtr.net/mrg/2.mrg", "https://gdtr.net/mrg/78.mrg"],
     "Wheelie": [f"https://raw.githubusercontent.com/MihailPreis/Wheelie/{PIN}/mods-src/packs/{i}.mrg" for i in (1, 2, 78)],
-    "GDmod": ["https://gdmod.ru/?get=levels.mrg&id=1153"]
+    "GDmod": [f"https://gdmod.ru/?get=levels.mrg&id={i}" for i in (1153,1152,1151)]
 }
-HOSTS = {"GDTR": {"gdtr.net", "www.gdtr.net"}, "Wheelie": {"raw.githubusercontent.com"}, "GDmod": {"gdmod.ru", "www.gdmod.ru"}}
+HOSTS = {"GDTR": {"gdtr.net", "www.gdtr.net", "static.gdtr.net"}, "Wheelie": {"raw.githubusercontent.com"}, "GDmod": {"gdmod.ru", "www.gdmod.ru"}}
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         return None
@@ -45,6 +45,12 @@ def fetch(source, url, max_bytes=MAX_BYTES):
                 url = urllib.parse.urljoin(url, location)
                 target = urllib.parse.urlsplit(url)
                 chain[-1]["redirect_host"] = target.hostname
+                chain[-1]["redirect_scheme"] = target.scheme
+                chain[-1]["redirect_path"] = target.path
+                # Known legacy GDTR redirect only: try the exact static path via HTTPS, never HTTP.
+                if source=="GDTR" and target.scheme=="http" and target.hostname=="static.gdtr.net" and target.port in (None,80) and not target.username and not target.password:
+                    url=urllib.parse.urlunsplit(("https","static.gdtr.net",target.path,target.query,""))
+                    chain[-1]["https_upgrade"]=True
                 print("REDIRECT", source, json.dumps(chain[-1]), flush=True)
                 continue
             if code != 200: raise ValueError(f"HTTP {code}: {chain}")
