@@ -585,6 +585,7 @@ public class Menu
 				speedrunPauseMenu.addItem(new EditorActionMenuElement(getString(R.string.speedrun_restart),this::requestSpeedrunRestart));
 				speedrunPauseMenu.addItem(speedrunAbort);
 				speedrunResultMenu.addItem(speedrunResultInfo);
+				speedrunResultMenu.addItem(new EditorActionMenuElement(getString(R.string.speedrun_splits),this::showSpeedrunSplits));
 				speedrunResultMenu.addItem(new EditorActionMenuElement(getString(R.string.speedrun_restart),this::requestSpeedrunRestart));
 				speedrunResultMenu.addItem(createAction(ActionMenuElement.PLAY_MENU));
 				nameAction = new ActionMenuElement(getString(R.string.name) + " - " + new String(nameChars), 0, this);
@@ -1939,28 +1940,53 @@ public class Menu
 		text.append(getString(R.string.stats_crashes)).append(": ").append(session.crashes()).append("<br>");
 		long best = result?getGDActivity().getSpeedrunBest(session.recordKey):session.referenceBest;
 		text.append(getString(R.string.stats_best_time)).append(": ").append(best > 0 ? formatStatisticsTime(best) : "—");
-		long[] reference=session.referenceSplits();
-		long[] splits=session.splits();
-		if(reference!=null&&splits.length>0){
-			long delta=splits[splits.length-1]-reference[splits.length-1];
+		Long delta=session.latestSplitDelta();
+		if(delta!=null){
 			text.append("<br>").append(getString(R.string.speedrun_split_delta)).append(": ")
-				.append(delta>0?"+":delta<0?"-":"").append(formatStatisticsTime(Math.abs(delta)));
-		}
-		if(result){
-			long previous=0;
-			// Limit menu rendering for very large packs; totals include the complete route.
-			int shown=Math.min(splits.length,200);
-			for(int i=0;i<shown;i++){
-				text.append("<br>").append(i+1).append(". ").append(formatStatisticsTime(splits[i]-previous));
-				if(reference!=null){
-					long delta=splits[i]-reference[i];
-					text.append(" (").append(delta>0?"+":delta<0?"-":"").append(formatStatisticsTime(Math.abs(delta))).append(")");
-				}
-				previous=splits[i];
-			}
-			if(shown<splits.length)text.append("<br>").append(getGDActivity().getString(R.string.speedrun_splits_limited,shown,splits.length));
+				.append(formatSplitDelta(delta));
 		}
 		return text.toString();
+	}
+
+	private static String formatSplitDelta(long delta) {
+		return (delta>0?"+":delta<0?"-":"")+formatStatisticsTime(Math.abs(delta));
+	}
+	private void showSpeedrunSplits() {
+		final GDActivity gd=getGDActivity();
+		final SpeedrunSession session=gd.getSpeedrun();
+		if(session==null||!session.isFinished()&&!session.isAborted())return;
+		gd.runOnUiThread(()->{
+			if(gd.isFinishing()||gd.isDestroyed()||gd.getSpeedrun()!=session||currentMenu!=speedrunResultMenu)return;
+			final int[] page={0};
+			final int pages=session.splitPageCount();
+			AlertDialog dialog=new AlertDialog.Builder(gd)
+				.setTitle(R.string.speedrun_splits).setMessage(" ")
+				.setNegativeButton(android.R.string.cancel,null)
+				.setNeutralButton(R.string.speedrun_splits_previous,null)
+				.setPositiveButton(R.string.speedrun_splits_next,null).create();
+			Runnable render=()->{
+				SpeedrunSession.SplitRow[] rows=session.splitPage(page[0]);
+				StringBuilder body=new StringBuilder();
+				if(rows.length==0)body.append(gd.getString(R.string.speedrun_splits_empty));
+				for(SpeedrunSession.SplitRow row:rows){
+					if(body.length()>0)body.append("\n\n");
+					body.append(gd.getString(R.string.speedrun_split_row,row.index+1,row.group+1,row.track+1))
+						.append("\n").append(gd.getString(R.string.time)).append(": ").append(formatStatisticsTime(row.duration))
+						.append(" · ").append(gd.getString(R.string.speedrun_cumulative)).append(": ").append(formatStatisticsTime(row.cumulative));
+					if(row.delta!=null)body.append("\nΔ ").append(formatSplitDelta(row.delta));
+				}
+				dialog.setTitle(gd.getString(R.string.speedrun_splits_page,page[0]+1,pages));
+				dialog.setMessage(body.toString());
+				dialog.getButton(DialogInterface.BUTTON_NEUTRAL).setEnabled(page[0]>0);
+				dialog.getButton(DialogInterface.BUTTON_POSITIVE).setEnabled(page[0]+1<pages);
+			};
+			dialog.setOnShowListener(d->{
+				dialog.getButton(DialogInterface.BUTTON_NEUTRAL).setOnClickListener(v->{if(page[0]>0){page[0]--;render.run();}});
+				dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener(v->{if(page[0]+1<pages){page[0]++;render.run();}});
+				render.run();
+			});
+			dialog.show();
+		});
 	}
 
 	private void refreshStatistics() {

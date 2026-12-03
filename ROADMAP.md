@@ -20,8 +20,9 @@ This roadmap concerns the independent dpsmpx Android fork. Preserve the classic 
 - [x] Training mode v1: one replaceable in-memory physics checkpoint, manual/automatic retry, full restart, dedicated result screen and visible training status; unlocked tracks/leagues only, no standard records, unlocks, ghosts or competitive statistics.
 - [ ] Training device regression: verify checkpoint round-trip on jumps, slopes, wheelies, crashes, pause/resume and track/league changes; consider multiple checkpoints and training-only statistics.
 - [x] Speedrun v1: sequential runs across all tracks of the selected difficulty group, cumulative monotonic time including crashes/retries, pause exclusion, splits, abort and separate local best times keyed by pack content/group/league/rules.
-- [x] Speedrun v2a: four isolated group/whole-pack and normal/no-crash categories; whole pack requires every nonempty group unlocked, ordered cross-group route, first crash ends no-crash session, same-category explicit restart, best cumulative splits persisted with total and compared against pre-run reference. Existing ordinary group best totals remain compatible; old totals without splits cannot provide split comparison. Result text limited to first 200 splits for very large packs.
-- [ ] Speedrun v2b: device regression across group transitions, no-crash result/restart/abort, pause/back and legacy records; optional pageable split viewer for large packs.
+- [x] Speedrun v2a: four isolated group/whole-pack and normal/no-crash categories; whole pack requires every nonempty group unlocked, ordered cross-group route, first crash ends no-crash session, same-category explicit restart, best cumulative splits persisted with total and compared against pre-run reference. Existing ordinary group best totals remain compatible; old totals without splits cannot provide split comparison.
+- [x] Speedrun v2c: dedicated 12-row paged split viewer for all completed tracks with group/track indices, individual and cumulative times, previous-best delta when available, bounded presentation snapshots and host coverage beyond 200 tracks; no scoring or persistence changes.
+- [ ] Speedrun v2b: device regression across group transitions, no-crash result/restart/abort, pause/back and legacy records; verify paged split viewer for large packs.
 - [x] Achievements v1: eight local counter-based achievements and progress display; normal runs only, derived from persisted statistics.
 - [x] Achievements v2a: 16 shared threshold definitions (8 legacy + 8 new), persistent current/best consecutive normal finishes, reset on crash/abandon/interrupted attempt, one-time in-app threshold-crossing notifications without retroactive notification spam, RU/EN progress and streak display; excludes training/speedrun/arcade/editor. Existing counters retained.
 - [ ] Achievements v2b: device verification of streak lifecycle, multiple simultaneous unlocks, Toast visibility and telemetry-dependent thresholds; old consecutive streaks cannot be reconstructed.
@@ -81,7 +82,8 @@ This roadmap concerns the independent dpsmpx Android fork. Preserve the classic 
 
 ## Release engineering
 - [x] Separate debug CI artifacts from signed release distribution; master-only signing workflow, temporary private keystore, all four secret names, APK signature/alignment verification, checksum and explicit optional prerelease publication.
-- [ ] Verify first signed build on master and installation/update compatibility with existing user data and signing certificate; manage versionCode/versionName before distribution.
+- [x] First signed master workflow succeeded (2026-12-03, run 47175480609); signed APK artifact available.
+- [ ] Verify device installation/update compatibility with existing user data and signing certificate; manage versionCode/versionName before distribution.
 
 ## Acceptance criteria
 Each change should preserve normal-mode behavior unless explicitly specified, handle pause/restart/track changes, be localized (EN/RU), persist versioned data safely, build in CI, and have targeted regression checks. Device testing is required for input, rendering and physics behavior. Do not copy third-party proprietary assets or services without permission.

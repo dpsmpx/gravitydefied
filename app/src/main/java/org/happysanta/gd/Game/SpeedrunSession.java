@@ -103,6 +103,35 @@ public final class SpeedrunSession {
     public synchronized int crashes() { return crashes; }
     public synchronized boolean isFinished() { return finished; }
     public synchronized boolean isAborted() { return aborted; }
+    /** Bounded presentation snapshot; no full-route copying on the result screen. */
+    public static final int SPLITS_PER_PAGE = 12;
+    public synchronized int splitPageCount() {
+        return Math.max(1, (completed + SPLITS_PER_PAGE - 1) / SPLITS_PER_PAGE);
+    }
+    public synchronized Long latestSplitDelta() {
+        return completed == 0 || referenceSplits == null ? null
+            : splits[completed - 1] - referenceSplits[completed - 1];
+    }
+    public static final class SplitRow {
+        public final int index, group, track;
+        public final long duration, cumulative;
+        public final Long delta;
+        private SplitRow(int index, int group, int track, long duration, long cumulative, Long delta) {
+            this.index=index; this.group=group; this.track=track;
+            this.duration=duration; this.cumulative=cumulative; this.delta=delta;
+        }
+    }
+    public synchronized SplitRow[] splitPage(int page) {
+        if (page < 0 || page >= splitPageCount()) throw new IllegalArgumentException("Invalid split page");
+        int start=page*SPLITS_PER_PAGE, end=Math.min(completed,start+SPLITS_PER_PAGE);
+        SplitRow[] rows=new SplitRow[end-start];
+        for(int i=start;i<end;i++) {
+            long previous=i==0?0:splits[i-1];
+            Long delta=referenceSplits==null?null:splits[i]-referenceSplits[i];
+            rows[i-start]=new SplitRow(i,route.groupAt(i),route.trackAt(i),splits[i]-previous,splits[i],delta);
+        }
+        return rows;
+    }
     public synchronized long[] splits() {
         return java.util.Arrays.copyOf(splits, completed);
     }
