@@ -143,6 +143,17 @@ public class LevelsDataSource {
 				LevelsSQLiteOpenHelper.LEVELS_COLUMN_ID + " = " + level.getId(), null);
 	}
 
+	/** A cross-pack selection changes only the two selected coordinates. */
+	public synchronized boolean selectTrack(long id,int group,int track){
+		ContentValues values=new ContentValues();
+		values.put(LevelsSQLiteOpenHelper.LEVELS_COLUMN_SELECTED_LEVEL,group);
+		values.put(LevelsSQLiteOpenHelper.LEVELS_COLUMN_SELECTED_TRACK,track);
+		return db.update(LevelsSQLiteOpenHelper.TABLE_LEVELS,values,
+				LevelsSQLiteOpenHelper.LEVELS_COLUMN_ID+" = ? AND "+ACTIVE+
+				" AND "+LevelsSQLiteOpenHelper.LEVELS_COLUMN_UNLOCKED_LEVELS+" >= ?",
+				new String[]{Long.toString(id),Integer.toString(group)})==1;
+	}
+
 	public synchronized void updateLevel(Level level) {
 		ContentValues values = new ContentValues();
 		values.put(LevelsSQLiteOpenHelper.LEVELS_COLUMN_UNLOCKED_EASY, level.getUnlockedEasy());

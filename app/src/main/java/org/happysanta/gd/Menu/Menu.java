@@ -1474,9 +1474,9 @@ public class Menu
 		if (item == trackBrowserAction) {
 			gd.runOnUiThread(() -> {
 				if (currentMenu != playMenu || gd.isFinishing()) return;
-				new TrackBrowserDialog(gd, getLevelsManager().getCurrentId(), getLevelLoader().names,
+				TrackBrowserDialog.open(gd, getLevelsManager().getCurrentId(), getLevelLoader().names,
 						difficultyLevels, levelSelector.getUnlockedCount(), level.getUnlockedAll().clone(),
-						this::selectCatalogTrack).show();
+						this::selectCatalogTrack);
 			});
 			return;
 		}
@@ -1925,7 +1925,13 @@ public class Menu
 	}
 
 	private boolean selectCatalogTrack(long packId, org.happysanta.gd.Game.TrackCatalog.Entry entry) {
-		if (currentMenu != playMenu || getLevelsManager().getCurrentId() != packId) return false;
+		if (currentMenu != playMenu) return false;
+		if(getLevelsManager().getCurrentId()!=packId){
+			try{
+				getLevelsManager().selectInstalledTrack(packId,entry);
+				getGDActivity().restartApp();return true;
+			}catch(Exception e){return false;}
+		}
 		String[][] names = getLevelLoader().names;
 		int group = entry.group, track = entry.track;
 		if (group < 0 || group >= names.length || group >= selectedTrack.length

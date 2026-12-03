@@ -507,4 +507,11 @@
     <string name="pack_restored">Пакет восстановлен с исходным идентификатором и прогрессом.</string>
     <string name="pack_restore_failed">Не удалось восстановить пакет. Проверьте наличие исходного файла.</string>
     <string name="pack_duplicate_archived">Идентичный пакет находится в архиве. Восстановите его, чтобы сохранить прогресс.</string>
+    <string name="catalog_all_packs">Все установленные пакеты</string>
+    <string name="catalog_indexing">Чтение заголовков и геометрии установленных трасс</string>
+    <string name="catalog_length">Длина трассы</string>
+    <string name="catalog_length_value">%1$d игровых единиц</string>
+    <string name="catalog_skipped_packs">Пропущено пакетов: %1$d</string>
+    <string name="catalog_index_limit">Достигнут лимит индекса</string>
+    <string name="catalog_switch_pack_notice">Переключить пакет и выбрать трассу? Игра перезапустится. Прогресс сохранится.</string>
 </resources>

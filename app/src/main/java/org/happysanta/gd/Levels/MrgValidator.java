@@ -109,7 +109,48 @@ public final class MrgValidator {
         }
         return hex(digest.digest());
     }
+    public static final class TrackInfo {
+        public final String geometry;
+        public final double length;
+        private TrackInfo(String geometry,double length){this.geometry=geometry;this.length=length;}
+    }
+    /** Recheck a single record at selection time without rehashing the entire pack. */
+    public static boolean matchesTrack(byte[] data,int group,int track,String name,String geometry)throws IOException{
+        Header h=parse(data);
+        if(group<0||group>=4||track<0||track>=h.value.getCount(group)||name==null||geometry==null||
+                !name.equals(h.value.getNames()[group][track]))return false;
+        int offset=h.value.getPointers()[group][track];
+        Integer next=h.offsets.higher(offset);
+        return geometry.equals(hex(validateTrack(new Cursor(data,offset,next==null?data.length:next),true)));
+    }
+    /** Individual records are independently bounded; malformed legacy records have unknown metrics. */
+    public static final class Inspection {
+        public final LevelHeader header;
+        public final TrackInfo[][] tracks;
+        private Inspection(LevelHeader header,TrackInfo[][] tracks){this.header=header;this.tracks=tracks;}
+    }
+    public static Inspection inspect(byte[] data)throws IOException{
+        Header h=parse(data);
+        TrackInfo[][] result=new TrackInfo[4][];
+        HashMap<Integer,TrackInfo> byOffset=new HashMap<>();
+        for(int offset:h.offsets){
+            Integer next=h.offsets.higher(offset);
+            try{
+                double[] length={0};
+                byte[] hash=validateTrack(new Cursor(data,offset,next==null?data.length:next),true,length);
+                byOffset.put(offset,new TrackInfo(hex(hash),length[0]));
+            }catch(IOException ignored){}
+        }
+        for(int g=0;g<4;g++){
+            result[g]=new TrackInfo[h.value.getCount(g)];
+            for(int t=0;t<result[g].length;t++)result[g][t]=byOffset.get(h.value.getPointers()[g][t]);
+        }
+        return new Inspection(h.value,result);
+    }
     private static byte[] validateTrack(Cursor c,boolean fingerprint)throws IOException{
+        return validateTrack(c,fingerprint,null);
+    }
+    private static byte[] validateTrack(Cursor c,boolean fingerprint,double[] length)throws IOException{
         // The classic reader uses marker 50 for an extra 20-byte prefix.
         if(c.u8()==50)for(int i=0;i<20;i++)c.u8();
         int start=c.i32(),startY=c.i32(),finish=c.i32(),finishY=c.i32();
@@ -133,6 +174,7 @@ public final class MrgValidator {
         if(!fingerprint)return null;
         MessageDigest digest=sha256();number(digest,start);number(digest,startY);number(digest,finish);number(digest,finishY);number(digest,usable);
         for(int i=0;i<usable*2;i++)number(digest,points[i]);
+        if(length!=null)for(int i=2;i<usable*2;i+=2)length[0]+=Math.hypot((double)points[i]-points[i-2],(double)points[i+1]-points[i-1]);
         return digest.digest();
     }
     private static void coordinate(int value)throws IOException{

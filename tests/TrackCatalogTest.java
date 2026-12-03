@@ -20,6 +20,14 @@ public final class TrackCatalogTest {
         check(TrackCatalog.randomUnlocked(Arrays.asList(b), new Random(1)) == null);
         for (int i=0;i<100;i++) check(TrackCatalog.randomUnlocked(list, new Random(i)).unlocked);
         check(!TrackCatalog.key(1,0,0,"a").equals(TrackCatalog.key(2,0,0,"a")));
+        TrackCatalog.Entry d = new TrackCatalog.Entry(2,"Second Pack",0,0,"Alpha","Easy","d",true,false,false,0,0,"hash",40);
+        TrackCatalog.Entry e = new TrackCatalog.Entry(3,"Трассы",0,0,"Delta","Easy","e",false,false,false,0,0,"other",10);
+        List<TrackCatalog.Entry> cross=Arrays.asList(a,d,e);
+        check(TrackCatalog.query(cross,"second pack",-1,TrackCatalog.Filter.ALL,TrackCatalog.Sort.NAME).get(0)==d);
+        check(TrackCatalog.query(cross,"",-1,TrackCatalog.Filter.ALL,TrackCatalog.Sort.LENGTH).get(0)==e);
+        check(TrackCatalog.query(cross,"",-1,TrackCatalog.Filter.ALL,TrackCatalog.Sort.LENGTH).get(2)==a);
+        check(TrackCatalog.query(cross,"",-1,TrackCatalog.Filter.ALL,TrackCatalog.Sort.NAME,2).size()==1);
+        check(TrackCatalog.query(cross,"",-1,TrackCatalog.Filter.UNLOCKED,TrackCatalog.Sort.NAME,3).isEmpty());
         System.out.println("TrackCatalogTest PASS");
     }
 }
