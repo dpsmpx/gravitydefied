@@ -1265,6 +1265,27 @@ public class GDActivity extends Activity implements Runnable {
 			android.util.Log.w("GDPerf","speedrun next transition ms="+((end-begin)/1_000_000L));
 	}
 
+	/** Only called by the menu publication path while its worker is quiescent.
+	 * Reuse the Activity, render view, game thread and persistent stores. */
+	public void installLivePack(Loader candidate,int league){
+		abandonStatisticsAttempt();
+		finishTransition.cancel();
+		leaveSpeedrun();
+		setTrainingMode(false);
+		ghostGeneration.incrementAndGet();libraryGeneration.incrementAndGet();
+		ReplayStore.cancelReads(ghostReadOwner);ReplayStore.cancelReads(libraryReadOwner);
+		gameView.setGhosts(null);
+		int sprites=physEngine._bytevI();
+		levelLoader=candidate;
+		physEngine=new Physics(candidate);
+		gameView.setPhysicsEngine(physEngine);
+		setMode(1);
+		physEngine.setLeague(league);
+		physEngine._doIV(sprites);
+		restart(false);
+		physEngine._charvV();
+	}
+
 	public void restart(boolean flag) {
 		// logDebug("[GDActivity] restart()");
 		if (!alive) {
@@ -1821,6 +1842,7 @@ public class GDActivity extends Activity implements Runnable {
 	}
 
 	public void menuToGame() {
+		if(menu!=null&&menu.isPackSwitchInFlight())return;
 		libraryGeneration.incrementAndGet();ReplayStore.cancelReads(libraryReadOwner);
 		Helpers.logDebug("menuToGame()");
 

@@ -76,7 +76,7 @@
 	<string name="editor_no_pack">Pack could not be loaded.</string>
 	<string name="editor_saved">Saved</string>
 	<string name="editor_saved_text">Changes saved to the game.</string>
-	<string name="editor_saved_restart">Changes saved. The current pack will reload after restart.</string>
+	<string name="editor_reload_failed">Could not reload the edited pack. Retry loading or exit safely.</string>
 	<string name="highscores">High Scores</string>
 	<string name="finished">Finished!</string>
 	<string name="ingame">Ingame</string>
@@ -510,7 +510,7 @@
     <string name="catalog_length_value">%1$d world units</string>
     <string name="catalog_skipped_packs">Skipped packs: %1$d</string>
     <string name="catalog_index_limit">Index limit reached</string>
-    <string name="catalog_switch_pack_notice">Switch to this pack and select the track? The game will restart. Existing progress is preserved.</string>
+    <string name="catalog_switch_pack_notice">Switch to this pack and select the track? Existing progress is preserved.</string>
     <string name="stats_unique_lower_bound">Distinct completed tracks (at least)</string>
     <string name="stats_legacy_unique">Historical positional completions</string>
     <string name="stats_geometry_unique">Content-bound completions</string>

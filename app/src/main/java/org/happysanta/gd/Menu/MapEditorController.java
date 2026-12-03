@@ -590,11 +590,11 @@ public class MapEditorController {
                     levelsManager.load(saved);
                 }
             } else if (savedId == levelsManager.getCurrentId()) {
-                showAlert(
-                        getString(R.string.editor_saved),
-                        getString(R.string.editor_saved_restart),
-                        () -> getGDActivity().restartApp()
-                );
+                GDActivity gd=getGDActivity();
+                levelsManager.switchPackAsync(gd,savedId,null,success->{
+                    if(success)showAlert(getString(R.string.editor_saved),getString(R.string.editor_saved_text),null);
+                    else showAlert(getString(R.string.error),getString(R.string.editor_reload_failed),null);
+                });
             } else {
                 showAlert(getString(R.string.editor_saved), getString(R.string.editor_saved_text), this::showPack);
             }

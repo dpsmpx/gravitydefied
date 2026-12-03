@@ -77,14 +77,13 @@ assert "dialog.setCancelable(false)" in metadata and "dialog.setCancelable(true)
 assert "gd.levelsManager!=manager" in metadata and "!dialog.isShowing()" in metadata
 assert "name.setError(gd.getString(R.string.pack_metadata_failed))" in metadata
 manager=(root/"LevelsManager.java").read_text()
-switch=manager.split("public void switchPackAsync(",1)[1].split("public synchronized void selectInstalledTrack(",1)[0]
-assert switch.index("doInBackground(")<switch.index("setCurrentId(id)")<switch.index("onPostExecute(")<switch.index("gd.restartApp()")
-assert "else selectInstalledTrack(id,entry)" in switch
-assert "switchingPack=true" in switch and "switchingPack=false" in switch
-assert "true,false" in switch and "gd.levelsManager!=LevelsManager.this" in switch
-assert "if(success)gd.restartApp()" in switch
-selection=manager.split("public synchronized void selectInstalledTrack(",1)[1].split("public boolean isApiIdInstalled(",1)[0]
-assert selection.index("MrgValidator.matchesTrack(")<selection.index("dataSource.selectTrack(")<selection.index("setCurrentId(id)")
+prepare=manager.split("public synchronized PreparedPack prepareLivePack(",1)[1].split("public synchronized boolean activatePreparedPack(",1)[0]
+assert prepare.index("MrgValidator.matchesTrack(")<prepare.index("candidate.commitSelection(")<prepare.index("dataSource.selectTrack(")
+assert "Settings.setLevelId(" not in prepare and "currentLevel=" not in prepare
+activate=manager.split("public synchronized boolean activatePreparedPack(",1)[1].split("public boolean isApiIdInstalled(",1)[0]
+assert "currentLevel!=prepared.previous" in activate
+assert "Settings.setLevelId(prepared.level.getId())" in activate and "currentLevel=prepared.level" in activate
+assert "dataSource." not in activate
 browser=(menu/"TrackBrowserDialog.java").read_text().split("private void commitSelection(",1)[1]
 assert "if(selecting||!dialog.isShowing()" in browser
 assert "selection.select(e.packId,e,success->" in browser
@@ -93,6 +92,14 @@ assert "dialog.setCancelable(true)" in browser
 menu_source=(menu/"Menu.java").read_text()
 select=menu_source.split("private void selectCatalogTrack(",1)[1].split("private boolean currentTrackStats(",1)[0]
 assert "switchPackAsync(gd,packId,entry,completion)" in select
-assert "selectInstalledTrack(" not in select and "restartApp()" not in select
+assert "restartApp()" not in select
 assert "completion.accept(true)" in select
-print("Pack archive SQL, list rendering and asynchronous pack operations contracts PASS")
+switch=menu_source.split("public void requestPackSwitch(",1)[1].split("private boolean canRefreshPresentation(",1)[0]
+assert switch.index("packSwitchInFlight=true")<switch.index("menuLoop.submit(")<switch.index("manager.prepareLivePack(")<switch.index("gd.runOnUiThread(")<switch.index("manager.activatePreparedPack(")<switch.index("gd.installLivePack(")
+assert "if(id!=manager.getCurrentId())saveProgressOrThrow();" in switch
+assert "restartApp(" not in switch and "for(int step=1;step<=4;step++)load(step)" in switch
+assert "if(!success&&level!=manager.getCurrentLevel())" in switch
+assert "level!=manager.getCurrentLevel()" in menu_source.split("private synchronized void saveProgressOrThrow(",1)[1].split("public boolean isPackSwitchInFlight",1)[0]
+editor=(menu/"MapEditorController.java").read_text().split("private void savePack(",1)[1].split("private void usePack(",1)[0]
+assert "switchPackAsync(gd,savedId,null" in editor and "restartApp(" not in editor
+print("Pack archive SQL, list rendering, asynchronous operations and hot pack switch contracts PASS")

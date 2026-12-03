@@ -177,6 +177,8 @@ public class Menu
 	// private AlertDialog alertDialog = null;
 	private Paint bgPaint;
 	private boolean rebuildingPresentation;
+	private volatile boolean packSwitchInFlight;
+	private boolean installingPackPresentation;
 	public MenuScreen managerScreen;
 	public InstalledLevelsMenuScreen managerInstalledScreen;
 	public DownloadLevelsMenuScreen managerDownloadScreen;
@@ -601,7 +603,7 @@ public class Menu
 				nameAction = new ActionMenuElement(getString(R.string.name) + " - " + new String(nameChars), 0, this);
 				okCommand = new Command(getString(R.string.ok), 4, 1);
 				backCommand = new Command(getString(R.string.back), 2, 1);
-				if(!rebuildingPresentation)setCurrentMenu(mainMenu, false);
+				if(!rebuildingPresentation&&!installingPackPresentation)setCurrentMenu(mainMenu, false);
 
 				// LevelsManager
 				managerInstalledScreen = new InstalledLevelsMenuScreen(getString(R.string.installed_mods), managerScreen);
@@ -1232,6 +1234,7 @@ public class Menu
 				// Recheck lifecycle and screen before touching physics.
 				continue;
 			}
+			if(packSwitchInFlight){menuLoop.awaitChange(observed,250_000_000L);nextTick=System.nanoTime();continue;}
 			if(gd.physEngine!=null&&gd.physEngine._gotovZ()){
 				long now=System.nanoTime();
 				long remaining=nextTick-now;
@@ -1285,7 +1288,7 @@ public class Menu
 	}
 
 	public void keyPressed(int k) {
-		if (currentMenu != null && !menuDisabled)
+		if (currentMenu != null && !menuDisabled&&!packSwitchInFlight)
 			switch (getGDView().getGameAction(k)) {
 				case MenuScreen.KEY_UP: // up
 					currentMenu.performAction(MenuScreen.KEY_UP);
@@ -1331,6 +1334,7 @@ public class Menu
 	}
 
 	public void back() {
+		if(packSwitchInFlight)return;
 		cancelTrackStart();
 		if(currentMenu==editorTestPause){if(editorRestoreFailed)requestEditorReturn();else getGDActivity().menuToGame();return;}
 		if(currentMenu==editorTestResult){requestEditorReturn();return;}
@@ -1345,6 +1349,7 @@ public class Menu
 	}
 
 	public void ok() {
+		if(packSwitchInFlight)return;
 		if (currentMenu != null) {
 			currentMenu.performAction(1);
 			return;
@@ -1356,6 +1361,7 @@ public class Menu
 	}
 
 	public void setCurrentMenu(MenuScreen newMenu, boolean flag) {
+		if(packSwitchInFlight&&!installingPackPresentation)return;
 		if(arcadeOriginal!=null&&(newMenu==playMenu||newMenu==mainMenu)){
 			menuLoop.submit(()->restoreRandomArcade(newMenu));return;
 		}
@@ -1507,29 +1513,87 @@ public class Menu
 	}
 
 	public synchronized void saveAll() {
-		if(getGDActivity().isEditorTest()||getGDActivity().isArcadeMode())return;
-		logDebug("saveAll()");
+		if(packSwitchInFlight||getGDActivity().isEditorTest()||getGDActivity().isArcadeMode())return;
+		try{saveProgressOrThrow();}
+		catch(Exception e){logDebug("saveAll exception: "+e);}
+	}
+	private synchronized void saveProgressOrThrow(){
+		LevelsManager manager=getLevelsManager();
+		// An editor overwrite replaces the stored Level object; never write stale selectors back.
+		if(level==null||level!=manager.getCurrentLevel())return;
+		Settings.setName(nameChars);
+		level.setUnlockedLeagues(leagueSelector.getUnlockedCount());
+		level.setUnlockedLevels(levelSelector.getUnlockedCount());
+		level.setSelectedLevel(levelSelector.getSelectedOption());
+		level.setSelectedTrack(trackSelector.getSelectedOption());
+		level.setSelectedLeague(leagueSelector.getSelectedOption());
+		long progressBegin=System.nanoTime();
+		try{manager.updateLevelSettings();}
+		finally{reportFinishStage(progressWriteProbe,"progress write",progressBegin);}
+	}
 
-		try {
-			if (level != null) {
-				Settings.setName(nameChars);
-
-				level.setUnlockedLeagues(leagueSelector.getUnlockedCount());
-				level.setUnlockedLevels(levelSelector.getUnlockedCount());
-
-				level.setSelectedLevel(levelSelector.getSelectedOption());
-				level.setSelectedTrack(trackSelector.getSelectedOption());
-				level.setSelectedLeague(leagueSelector.getSelectedOption());
-
-				long progressBegin=System.nanoTime();
-				try{getLevelsManager().updateLevelSettings();}
-				finally{reportFinishStage(progressWriteProbe,"progress write",progressBegin);}
-			} else {
-				logDebug("saveAll(): level == null");
-			}
-		} catch (Exception e) {
-			logDebug("saveAll exception: " + e);
+	public boolean isPackSwitchInFlight(){return packSwitchInFlight;}
+	/** Confirmed transition: menu worker prepares, UI publishes, game worker waits.
+	 * No Activity recreation and no UI wait on a worker Future. */
+	public void requestPackSwitch(GDActivity gd,long id,org.happysanta.gd.Game.TrackCatalog.Entry entry,
+			java.util.function.Consumer<Boolean> completion){
+		final LevelsManager manager=gd.levelsManager;
+		if(!gd.alive||gd.isFinishing()||gd.isDestroyed()||gd.menu!=this||!gd.isMenuShown()||
+				currentMenu==null||packSwitchInFlight||rebuildingPresentation||gd.isEditorTest()||
+				gd.isArcadeMode()||gd.isTrainingMode()||gd.isSpeedrunMode()){
+			completion.accept(false);return;
 		}
+		packSwitchInFlight=true;
+		cancelTrackStart();trackStatsGeneration.incrementAndGet();
+		final ProgressDialog progress=ProgressDialog.show(gd,getString(R.string.mods),getString(R.string.please_wait),true,false);
+		menuLoop.submit(()->{
+			LevelsManager.PreparedPack prepared=null;
+			try{
+				if(gd.alive&&gd.menu==this&&gd.levelsManager==manager){
+					if(id!=manager.getCurrentId())saveProgressOrThrow();
+					prepared=manager.prepareLivePack(id,entry);
+				}
+			}catch(Exception ex){logDebug("Pack preparation failed: "+ex);}
+			final LevelsManager.PreparedPack candidate=prepared;
+			gd.runOnUiThread(()->{
+				if(!gd.alive||gd.isFinishing()||gd.isDestroyed()||gd.menu!=this||gd.levelsManager!=manager){
+					packSwitchInFlight=false;wakeLoop();return;
+				}
+				boolean success=false;
+				try{
+					if(candidate!=null&&manager.activatePreparedPack(candidate)){
+						installingPackPresentation=true;
+						MapEditorController previousEditor=mapEditorController;
+						removeCommands();
+						gd.installLivePack(candidate.loader,candidate.level.getSelectedLeague());
+						java.util.Arrays.fill(selectedTrack,0);
+						m_SZ=false;
+						currentScores=null;browsingScores=null;
+						levelSelectorCurrentMenu=null;trackSelectorCurrentMenu=null;leagueSelectorCurrentMenu=null;
+						for(int step=1;step<=4;step++)load(step);
+						mapEditorController.retainDraftFrom(previousEditor);
+						setCurrentMenu(playMenu,false);
+						addCommands();gd.invalidateOptionsMenu();
+						gd.gameView.postInvalidateOnAnimation();
+						success=true;
+					}
+				}finally{
+					installingPackPresentation=false;
+					packSwitchInFlight=false;
+					progress.dismiss();wakeLoop();
+				}
+				// If an active editor overwrite was saved but could not be reloaded,
+				// old selectors must not be used to start a race against the new file.
+				if(!success&&level!=manager.getCurrentLevel()){
+					new AlertDialog.Builder(gd).setMessage(R.string.editor_reload_failed)
+						.setCancelable(false)
+						.setPositiveButton(R.string.ok,(d,w)->requestPackSwitch(gd,manager.getCurrentId(),null,completion))
+						.setNegativeButton(R.string.exit,(d,w)->{gd.exiting=true;gd.destroyApp(false);}).show();
+					return;
+				}
+				completion.accept(success);
+			});
+		});
 	}
 
 	/** Only ordinary settings screens can rebuild their presentation. The game loop,
@@ -1578,6 +1642,7 @@ public class Menu
 	}
 
 	public void handleAction(MenuElement item) {
+		if(packSwitchInFlight)return;
 		cancelTrackStart();
 		final GDActivity gd = getGDActivity();
 

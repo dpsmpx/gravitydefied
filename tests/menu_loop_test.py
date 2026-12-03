@@ -6,9 +6,11 @@ loop=menu.split("long nextTick=System.nanoTime();",1)[1].split('logDebug("[Menu.
 assert "Thread.sleep" not in loop and "new Object()" not in loop
 assert loop.index("menuLoop.version()")<loop.index("if(!gd.isMenuShown()")<loop.index("if(gd.m_cZ)")<loop.index("menuLoop.take()")
 assert "pending.run();" in loop and "continue;" in loop
+assert loop.index("pending.run();")<loop.index("if(packSwitchInFlight)")<loop.index("gd.physEngine._gotovZ()")
+assert "if(menu!=null&&menu.isPackSwitchInFlight())return;" in activity
 assert "nextTick=now+50_000_000L;" in loop
 assert "menuLoop.clear();" in loop
-assert "editorRequest" not in menu and menu.count("menuLoop.submit(")==13
+assert "editorRequest" not in menu and menu.count("menuLoop.submit(")==14
 assert "menuLoop.close();" in menu
 for marker in ("wasPaused = true;","wasDestroyed = true;","menuShown = true;","menuShown = false;"):
     assert "menu.wakeLoop();" in activity.split(marker)[-1][:300] or marker=="menuShown = false;"
