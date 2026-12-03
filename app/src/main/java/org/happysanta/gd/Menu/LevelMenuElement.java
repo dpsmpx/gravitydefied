@@ -77,7 +77,7 @@ public class LevelMenuElement
 		textView = new MenuTextView(context);
 		// textView.setText(level.getName());
 		updateNameLine();
-		textView.setTextColor(context.getResources().getColorStateList(R.drawable.menu_item_color));
+		textView.setTextColor(org.happysanta.gd.ThemeViews.menuText(getGDActivity().palette()));
 		textView.setTypeface(Global.robotoCondensedTypeface);
 		textView.setTextSize(NAME_SIZE);
 		textView.setLineSpacing(0f, 1.1f);

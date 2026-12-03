@@ -43,16 +43,16 @@ public class MapEditorView extends View {
         super(context);
         this.track = track;
 
-        gridPaint.setColor(0xffdddddd);
+        gridPaint.setColor(org.happysanta.gd.GDActivity.shared.palette().grid);
         gridPaint.setStrokeWidth(1f);
-        axisPaint.setColor(0xffaaaaaa);
+        axisPaint.setColor(org.happysanta.gd.GDActivity.shared.palette().axis);
         axisPaint.setStrokeWidth(2f);
 
-        trackPaint.setColor(0xff1b6ca8);
+        trackPaint.setColor(org.happysanta.gd.GDActivity.shared.palette().editorTrack);
         trackPaint.setStrokeWidth(4f);
         trackPaint.setStyle(Paint.Style.STROKE);
 
-        pointPaint.setColor(0xff555555);
+        pointPaint.setColor(org.happysanta.gd.GDActivity.shared.palette().dark() ? org.happysanta.gd.GDActivity.shared.palette().text : 0xff555555);
         selectedPaint.setColor(0xffd32f2f);
         markerPaint.setColor(0xff2e7d32);
 
@@ -268,7 +268,7 @@ public class MapEditorView extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        canvas.drawColor(0xfff7f7f7);
+        canvas.drawColor(org.happysanta.gd.GDActivity.shared.palette().surface);
 
         if (track == null || track.points.isEmpty()) {
             return;

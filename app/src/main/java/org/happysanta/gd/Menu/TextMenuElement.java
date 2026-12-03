@@ -39,7 +39,8 @@ public class TextMenuElement
 
 		MenuTextView textView = new MenuTextView(activity);
 		textView.setText(spanned);
-		textView.setTextColor(TEXT_COLOR);
+		textView.setTextColor(getGDActivity().palette().text);
+		if (getGDActivity().palette().dark()) textView.setLinkTextColor(getGDActivity().palette().editorTrack);
 		textView.setTextSize(TEXT_SIZE);
 		textView.setLineSpacing(0f, 1.5f);
 		textView.setLayoutParams(new ViewGroup.LayoutParams(

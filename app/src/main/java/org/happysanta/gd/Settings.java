@@ -63,6 +63,7 @@ public class Settings {
 		setBikeSpriteEnabled(BIKE_SPRITE_ENABLED_DEFAULT);
 		setLookAheadEnabled(LOOK_AHEAD_ENABLED_DEFAULT);
 		setCameraViewport(0);
+		setVisualPreset(0);
 		setVibrateOnTouchEnabled(VIBRATE_ENABLED_DEFAULT);
 		setKeyboardInMenuEnabled(KEYBOARD_IN_MENU_ENABLED_DEFAULT);
 		setInputOption(INPUT_OPTION_DEFAULT);
@@ -119,6 +120,9 @@ public class Settings {
 	public static void setBikeSpriteEnabled(boolean enabled) {
 		setBoolean(BIKE_SPRITE_ENABLED, enabled);
 	}
+
+	public static int getVisualPreset() { return GamePalette.of(preferences.getInt(GamePalette.PREFERENCE, 0)).mode; }
+	public static void setVisualPreset(int mode) { setInt(GamePalette.PREFERENCE, GamePalette.of(mode).mode); }
 
 	public static int getCameraViewport() {
 		return org.happysanta.gd.Game.CameraViewport.normalize(preferences.getInt("camera_viewport", 0));

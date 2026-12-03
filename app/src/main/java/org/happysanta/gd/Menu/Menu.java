@@ -89,6 +89,7 @@ public class Menu
 	private OptionsMenuElement bikeSpriteOptionItem;
 	private OptionsMenuElement inputOptionItem;
 	private OptionsMenuElement lookAheadOptionItem, cameraViewportOptionItem;
+	private ActionMenuElement visualPresetAction;
 	private OptionsMenuElement keyboardInMenuOptionItem;
 	private OptionsMenuElement languageOptionItem;
 	private OptionsMenuElement vibrateOnTouchOptionItem;
@@ -168,7 +169,7 @@ public class Menu
 	public Menu() {
 		// Background color (instead of raster.png)
 		bgPaint = new Paint();
-		bgPaint.setColor(0x80FFFFFF);
+		bgPaint.setColor(getGDActivity().palette().menuOverlay);
 	}
 
 	public void load(int step) {
@@ -434,6 +435,8 @@ public class Menu
 				touchLayoutAction = new ActionMenuElement(getString(R.string.touch_layout) + ">", this);
 				optionsMenu.addItem(touchLayoutAction);
 				optionsMenu.addItem(cameraViewportOptionItem);
+				visualPresetAction = new ActionMenuElement(getString(R.string.visual_preset) + ">", this);
+				optionsMenu.addItem(visualPresetAction);
 				optionsMenu.addItem(lookAheadOptionItem);
 				optionsMenu.addItem(vibrateOnTouchOptionItem);
 				optionsMenu.addItem(keyboardInMenuOptionItem);
@@ -1202,6 +1205,22 @@ public class Menu
 			return;
 		}
 
+		if (item == visualPresetAction) {
+			gd.runOnUiThread(() -> {
+				if (currentMenu != optionsMenu || gd.isFinishing()) return;
+				final int[] selected = {Settings.getVisualPreset()};
+				new android.app.AlertDialog.Builder(gd).setTitle(R.string.visual_preset)
+						.setSingleChoiceItems(R.array.visual_presets, selected[0], (dialog, index) -> selected[0] = index)
+						.setNegativeButton(android.R.string.cancel, null)
+						.setPositiveButton(R.string.visual_apply_restart, (dialog, which) -> {
+							if (selected[0] == Settings.getVisualPreset()) return;
+							Settings.setVisualPreset(selected[0]);
+							saveAll();
+							gd.restartApp();
+						}).show();
+			});
+			return;
+		}
 		if (item == touchLayoutAction) {
 			gd.runOnUiThread(() -> { if (currentMenu == optionsMenu && !gd.isFinishing()) new TouchLayoutDialog(gd).show(); });
 			return;

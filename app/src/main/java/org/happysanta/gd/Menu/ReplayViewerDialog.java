@@ -116,13 +116,14 @@ public final class ReplayViewerDialog {
         }
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
-            canvas.drawColor(Color.rgb(248,248,248));
+            org.happysanta.gd.GamePalette palette = org.happysanta.gd.GDActivity.shared.palette();
+            canvas.drawColor(palette.dark() ? palette.surface : Color.rgb(248,248,248));
             Replay.Frame f = replay.getFrameAt(position);
             if (f == null) return;
             cx = f.x[0]/65536.0;
             cy = f.y[0]/65536.0;
             scale = Math.max(1, Math.min(getWidth()/60f, getHeight()/35f));
-            p.setColor(Color.rgb(70,80,85)); p.setStrokeWidth(2);
+            p.setColor(palette.dark() ? palette.terrain : Color.rgb(70,80,85)); p.setStrokeWidth(2);
             p.setStyle(Paint.Style.STROKE);
             double min = cx - getWidth()/scale/2, max = cx + getWidth()/scale/2;
             int lo=0, hi=track.pointsCount;
@@ -136,7 +137,7 @@ public final class ReplayViewerDialog {
                 canvas.drawLine(x(a[0]/32768.0),y(a[1]/32768.0),
                         x(b[0]/32768.0),y(b[1]/32768.0),p);
             }
-            p.setColor(Color.rgb(30,90,160)); p.setStrokeWidth(3);
+            p.setColor(palette.dark() ? palette.editorTrack : Color.rgb(30,90,160)); p.setStrokeWidth(3);
             line(canvas,f,0,1); line(canvas,f,0,2); line(canvas,f,1,3);
             line(canvas,f,2,4); line(canvas,f,3,4); line(canvas,f,3,5); line(canvas,f,4,5);
             canvas.drawCircle(fx(f,1),fy(f,1),Math.max(3,scale*1.3f),p);

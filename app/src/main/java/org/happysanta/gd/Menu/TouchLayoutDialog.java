@@ -146,7 +146,7 @@ public final class TouchLayoutDialog {
         }
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
-            canvas.drawColor(0xffdce6ee);
+            canvas.drawColor(activity.palette().dark() ? activity.palette().background : 0xffdce6ee);
             int w = draft.layoutWidth(getWidth());
             float x = draft.alignment == TouchLayoutProfile.LEFT ? 0 :
                     draft.alignment == TouchLayoutProfile.RIGHT ? getWidth() - w : (getWidth() - w) / 2f;
@@ -158,10 +158,10 @@ public final class TouchLayoutDialog {
                 float l = x + w * (i % 3) / 3f, t = y + h * (i / 3) / 3f;
                 if (draft.visible(i)) {
                     paint.setStyle(Paint.Style.FILL);
-                    paint.setColor(0xfffafafa);
+                    paint.setColor(activity.palette().dark() ? activity.palette().surface : 0xfffafafa);
                     paint.setAlpha(alpha);
                     canvas.drawRect(l + gap, t + gap, l + w / 3f - gap, t + h / 3f - gap, paint);
-                    paint.setColor(0xff202020);
+                    paint.setColor(activity.palette().dark() ? activity.palette().text : 0xff202020);
                     paint.setAlpha(alpha);
                 } else {
                     // Show invisible hit zones as outlines in the editor only.

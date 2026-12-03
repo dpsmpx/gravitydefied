@@ -18,4 +18,11 @@
 		<item name="android:windowContentOverlay">@null</item>
 	</style>
 
+    <style name="AppThemeDark" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:colorAccent">#A3E635</item>
+        <item name="android:windowBackground">#202A34</item>
+        <item name="android:statusBarColor">#202A34</item>
+        <item name="android:navigationBarColor">#202A34</item>
+    </style>
 </resources>
