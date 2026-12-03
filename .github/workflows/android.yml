@@ -130,6 +130,12 @@ jobs:
           test -s tools/mrg-catalog-report.json
           java -cp /tmp/gd-tests MrgCatalogTest app/src/main/assets/mrg-catalog-v1.tsv
 
+      - name: Test offline pack management
+        run: |
+          mkdir -p /tmp/gd-tests
+          javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Levels/{LevelHeader,MrgValidator,MrgExportFiles}.java app/src/main/java/org/happysanta/gd/Storage/PackMetadata.java tests/{MrgValidatorTest,PackManagementTest}.java
+          java -cp /tmp/gd-tests PackManagementTest
+
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
 

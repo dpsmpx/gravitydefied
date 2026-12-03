@@ -170,7 +170,31 @@ public class LevelsManager {
 		return new FileInputStream(file);
 	}
 
-	public long saveEditedPack(long levelId, LevelPackEditor.Pack pack) throws Exception {
+	/** Metadata-only change. The bundled original keeps its upstream attribution. */
+	public synchronized void renameInstalledPack(long id,PackMetadata labels)throws IOException{
+		Level stored=dataSource.getLevel(id);
+		if(id<=1||stored==null||stored.isDefault())throw new IOException("Pack metadata is read-only");
+		if(!dataSource.updatePackLabels(id,labels))throw new IOException("Unable to update pack metadata");
+		if(currentLevel!=null&&currentLevel.getId()==id){
+			currentLevel.setName(labels.name);currentLevel.setAuthor(labels.author);
+		}
+	}
+
+	/** Read-only duplicate audit of installed packages; never removes or replaces user data. */
+	public Level[] findIdenticalPacks(long id)throws IOException{
+		String hash;
+		try(InputStream in=openPackBytes(id)){hash=MrgValidator.geometryHash(MrgValidator.readBounded(in));}
+		ArrayList<Level> matches=new ArrayList<>();
+		for(Level other:getAllInstalledLevels()){
+			if(other.getId()==id)continue;
+			try(InputStream in=openPackBytes(other.getId())){
+				if(hash.equals(MrgValidator.geometryHash(MrgValidator.readBounded(in))))matches.add(other);
+			}catch(IOException ignored){}
+		}
+		return matches.toArray(new Level[0]);
+	}
+
+	public synchronized long saveEditedPack(long levelId, LevelPackEditor.Pack pack) throws Exception {
 		if (levelId <= 0) {
 			File temp = File.createTempFile("gravitydefied-editor-", ".mrg", getGDActivity().getCacheDir());
 			try {

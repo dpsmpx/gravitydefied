@@ -91,6 +91,15 @@ public class LevelsDataSource {
 		logDebug("LevelsDataSource.resetAllLevelsSettings: result = " + result);
 	}
 
+	/** Update only display fields: preserve identifiers, counts, progress and records. */
+	public synchronized boolean updatePackLabels(long id,PackMetadata labels){
+		ContentValues values=new ContentValues();
+		values.put(LevelsSQLiteOpenHelper.LEVELS_COLUMN_NAME,labels.name);
+		values.put(LevelsSQLiteOpenHelper.LEVELS_COLUMN_AUTHOR,labels.author);
+		return db.update(LevelsSQLiteOpenHelper.TABLE_LEVELS,values,
+				LevelsSQLiteOpenHelper.LEVELS_COLUMN_ID+" = ?",new String[]{Long.toString(id)})==1;
+	}
+
 	public synchronized void updateLevelMetadata(Level level) {
 		ContentValues values = new ContentValues();
 		values.put(LevelsSQLiteOpenHelper.LEVELS_COLUMN_NAME, level.getName());

@@ -483,4 +483,16 @@
     <string name="mrg_catalog_all">Все источники</string>
     <string name="mrg_catalog_count">%1$d из %2$d уникальных пакетов</string>
     <string name="mrg_catalog_duplicate_installed">Идентичный пакет уже установлен. Существующий прогресс сохранён.</string>
+    <string name="pack_edit_metadata">Изменить имя и автора пакета</string>
+    <string name="pack_name">Название пакета</string>
+    <string name="pack_metadata_notice">Изменяются только локальные метаданные. Трассы, рекорды и повторы сохраняются.</string>
+    <string name="pack_metadata_invalid">Введите название и при необходимости автора, до 128 символов каждое.</string>
+    <string name="pack_metadata_failed">Не удалось обновить метаданные.</string>
+    <string name="pack_find_duplicates">Найти установленные дубликаты</string>
+    <string name="pack_duplicate_scanning">Сравнение геометрии установленных пакетов</string>
+    <string name="pack_duplicate_failed">Не удалось проверить этот пакет.</string>
+    <string name="pack_duplicate_none">Среди читаемых и структурно корректных установленных пакетов совпадений нет.</string>
+    <string name="pack_duplicate_found">Совпадающих установленных пакетов: %1$d. Данные не изменены.</string>
+    <string name="editor_export_draft">Экспорт несохранённого черновика MRG</string>
+    <string name="editor_export_preparing">Подготовка и проверка временной копии черновика</string>
 </resources>

@@ -18,6 +18,7 @@ import org.happysanta.gd.Menu.Views.MenuTextView;
 import org.happysanta.gd.R;
 import org.happysanta.gd.Storage.Level;
 import org.happysanta.gd.Storage.LevelsManager;
+import org.happysanta.gd.Storage.PackMetadata;
 
 import static org.happysanta.gd.Helpers.getDp;
 import static org.happysanta.gd.Helpers.getGDActivity;
@@ -228,7 +229,7 @@ public class LevelMenuElement
 		screen.setTitle(level.getName());
 
 		if (!level.getAuthor().equals(""))
-			screen.addItem(new BigTextMenuElement(Html.fromHtml(String.format(getString(R.string.author_tpl), level.getAuthor()))));
+			screen.addItem(new BigTextMenuElement(Html.fromHtml(String.format(getString(R.string.author_tpl), Html.escapeHtml(level.getAuthor())))));
 		if (level.getInstalledTs() > 0)
 			screen.addItem(new BigTextMenuElement(Html.fromHtml(String.format(getString(R.string.installed_tpl), level.getFullInstalledDate()))));
 		else if (level.getAddedTs() > 0)
@@ -262,6 +263,8 @@ public class LevelMenuElement
 			}
 
 			screen.addItem(new EditorActionMenuElement(getString(R.string.mrg_export), () -> getGDActivity().openMrgExportPicker(level.getId(),level.getName())));
+			if(!level.isDefault())screen.addItem(new EditorActionMenuElement(getString(R.string.pack_edit_metadata),this::editMetadata));
+			screen.addItem(new EditorActionMenuElement(getString(R.string.pack_find_duplicates),this::findDuplicates));
 
 			if (!level.isDefault() && levelsManager.getCurrentId() != level.getId()) {
 				ActionMenuElement deleteAction = menu.createAction(ActionMenuElement.DELETE);
@@ -278,6 +281,65 @@ public class LevelMenuElement
 		} else {
 			screen.highlightElement();
 		}
+	}
+
+	private void editMetadata(){
+		GDActivity gd=getGDActivity();
+		final long id=level.getId();
+		gd.runOnUiThread(()->{
+			if(gd.isFinishing()||gd.isDestroyed()||id<=1)return;
+			LinearLayout layout=new LinearLayout(gd);layout.setOrientation(LinearLayout.VERTICAL);
+			int pad=getDp(16);layout.setPadding(pad,pad/2,pad,0);
+			android.widget.EditText name=new android.widget.EditText(gd);
+			name.setSingleLine(true);name.setHint(R.string.pack_name);
+			name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(PackMetadata.MAX_LENGTH)});
+			name.setText(level.getName());layout.addView(name);
+			android.widget.EditText author=new android.widget.EditText(gd);
+			author.setSingleLine(true);author.setHint(R.string.editor_author);
+			author.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(PackMetadata.MAX_LENGTH)});
+			author.setText(level.getAuthor());layout.addView(author);
+			android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(gd).setTitle(R.string.pack_edit_metadata)
+					.setMessage(R.string.pack_metadata_notice).setView(layout)
+					.setPositiveButton(android.R.string.ok,null).setNegativeButton(android.R.string.cancel,null).create();
+			dialog.setOnShowListener(ignored->dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+				final PackMetadata labels;
+				try{labels=PackMetadata.of(name.getText().toString(),author.getText().toString());}
+				catch(IllegalArgumentException e){name.setError(gd.getString(R.string.pack_metadata_invalid));return;}
+				try{
+					gd.levelsManager.renameInstalledPack(id,labels);
+					level.setName(labels.name);level.setAuthor(labels.author);
+					updateNameLine();updateLevelsLine();dialog.dismiss();
+					if(getGameMenu().getCurrentMenu()==getGameMenu().levelScreen)buildScreen();
+				}catch(Exception e){name.setError(gd.getString(R.string.pack_metadata_failed));}
+			}));
+			dialog.show();
+		});
+	}
+	private void findDuplicates(){
+		GDActivity gd=getGDActivity();final long id=level.getId();
+		gd.runOnUiThread(()->{
+			if(gd.isFinishing()||gd.isDestroyed())return;
+			android.app.ProgressDialog progress=android.app.ProgressDialog.show(gd,getString(R.string.pack_find_duplicates),getString(R.string.pack_duplicate_scanning),true,false);
+			new Thread(()->{
+				Level[] matches=null;
+				try{matches=gd.levelsManager.findIdenticalPacks(id);}catch(Exception ignored){}
+				final Level[] result=matches;
+				gd.runOnUiThread(()->{
+					if(gd.isFinishing()||gd.isDestroyed())return;
+					progress.dismiss();
+					String message;
+					if(result==null)message=getString(R.string.pack_duplicate_failed);
+					else if(result.length==0)message=getString(R.string.pack_duplicate_none);
+					else{
+						StringBuilder text=new StringBuilder(gd.getString(R.string.pack_duplicate_found,result.length));
+						for(Level other:result)text.append("\n").append(other.getName()).append(" (#").append(other.getId()).append(")");
+						message=text.toString();
+					}
+					new android.app.AlertDialog.Builder(gd).setTitle(R.string.pack_find_duplicates)
+						.setMessage(message).setPositiveButton(android.R.string.ok,null).show();
+				});
+			},"InstalledMrgDuplicates").start();
+		});
 	}
 
 	@Override

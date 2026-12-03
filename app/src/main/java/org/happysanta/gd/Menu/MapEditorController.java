@@ -155,6 +155,7 @@ public class MapEditorController {
         }
 
         packScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_track_library), this::openLibrary));
+        packScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_export_draft), () -> getGDActivity().openMrgDraftExportPicker(workingPack.copy())));
         packScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_save_copy), () -> savePack(false, true)));
         if(workingLevelId>0)packScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_overwrite), this::confirmOverwrite));
         packScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_use_pack), this::usePack));
