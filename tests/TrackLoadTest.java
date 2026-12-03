@@ -71,10 +71,13 @@ public class TrackLoadTest {
             // Change the other engine's coefficients before every first-engine step.
             second.setLeague(i%4);
             yes(first.getLeague()==1);
-            yes(first._dovI()==reference._dovI());
+            int result=first._dovI();
+            yes(result==reference._dovI());
             Replay.Frame a=new Replay.Frame(i),b=new Replay.Frame(i);
             first.copyReplayState(a);reference.copyReplayState(b);
             yes(Arrays.equals(a.x,b.x)&&Arrays.equals(a.y,b.y)&&Arrays.equals(a.angle,b.angle));
+            yes(first.getCollisionBudgetAborts()==reference.getCollisionBudgetAborts());
+            if(result==5){first._doZV(true);reference._doZV(true);}
         }
         yes(Physics.bodyRadius(0)==0x1c000);
         // No static scalar configuration remains (including mode/timing values).
@@ -141,6 +144,8 @@ public class TrackLoadTest {
             yes(!l.commitSelection(beforePack));
             l._doIII(1,0);
             lockRegression(file);
+            // Exercise both the bundled course and the short synthetic collision fixture.
+            physicsIsolation(Paths.get("app/src/main/assets/levels.mrg"));
             physicsIsolation(file);
             Level selected=l.levels;
             Path missing=file.resolveSibling(file.getFileName()+".missing");

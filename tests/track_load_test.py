@@ -23,7 +23,7 @@ with tempfile.TemporaryDirectory() as tmp:
     sources.append(str(root/"Storage/SpeedrunRecords.java"))
     sources += [str(root/"Game"/(name+".java")) for name in ("SpeedrunSession","SpeedrunPrefetch")]
     subprocess.run(["javac","-d",str(t),*sources,"tests/TrackLoadTest.java","tests/SpeedrunPrefetchTest.java","tests/SpeedrunRecordsTest.java"],check=True)
-    subprocess.run(["java","-cp",str(t),"TrackLoadTest"],check=True)
+    subprocess.run(["java","-cp",str(t),"TrackLoadTest"],check=True,timeout=45)
     subprocess.run(["java","-cp",str(t),"SpeedrunPrefetchTest"],check=True)
     subprocess.run(["java","-cp",str(t),"SpeedrunRecordsTest"],check=True)
 menu=(root/"Menu/Menu.java").read_text()

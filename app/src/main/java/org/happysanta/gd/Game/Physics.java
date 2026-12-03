@@ -715,14 +715,22 @@ public class Physics {
 		return m_Hak[1].m_ifan[m_waI].x > m_lf._dovI() || m_Hak[2].m_ifan[m_waI].x > m_lf._dovI();
 	}
 
+	// A malformed or wedged collision must never monopolize the game worker.
+	private static final int MAX_COLLISION_SUBSTEPS=512,MAX_CONTACT_PASSES=32;
+	private long collisionBudgetAborts;
+	public synchronized long getCollisionBudgetAborts(){return collisionBudgetAborts;}
+	private int abortCollisionStep(){collisionBudgetAborts++;m_mZ=true;return 5;}
+
 	private int _uII(int j) {
 		boolean flag = m_RZ;
 		int i1 = 0;
 		int j1 = j;
 		int j2;
+		int substeps=0;
 		do {
 			if (i1 >= j)
 				break;
+			if(++substeps>MAX_COLLISION_SUBSTEPS)return abortCollisionStep();
 			_aaIV(j1 - i1);
 			int k1;
 			if (!flag && _longvZ())
@@ -733,6 +741,7 @@ public class Physics {
 				return k1 == 3 ? 1 : 2;
 			if (k1 == 0) {
 				int midpoint = i1 + j1 >> 1;
+				if(midpoint<=i1)return abortCollisionStep();
 				if ((midpoint - i1 >= 0 ? midpoint - i1 : -(midpoint - i1)) < 8) {
 					_caIV(m_waI);
 					if (_baII(m_waI) == 0)
@@ -750,8 +759,10 @@ public class Physics {
 				j1 = i1 + j1 >> 1;
 			} else {
 				int i2;
+				int contacts=0;
 				if (k1 == 1)
 					do {
+						if(++contacts>MAX_CONTACT_PASSES)return abortCollisionStep();
 						_caIV(m_waI);
 						j2 = _baII(m_waI);
 						i2 = j2;
