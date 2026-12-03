@@ -205,6 +205,14 @@ jobs:
           javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/TiltSteering.java tests/TiltSteeringTest.java
           java -cp /tmp/gd-tests TiltSteeringTest
 
+      - name: Test finish score writes and menu regression
+        run: |
+          mkdir -p /tmp/gd-score-test/src/org/happysanta/gd /tmp/gd-score-test/classes
+          printf '%s\n' 'package org.happysanta.gd; public final class Settings { public static final String NAME_DEFAULT="AAA"; }' > /tmp/gd-score-test/src/org/happysanta/gd/Settings.java
+          javac -d /tmp/gd-score-test/classes /tmp/gd-score-test/src/org/happysanta/gd/Settings.java app/src/main/java/org/happysanta/gd/Storage/HighScores.java tests/HighScoresTest.java
+          java -cp /tmp/gd-score-test/classes HighScoresTest
+          python3 tests/finish_menu_test.py
+
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
 
