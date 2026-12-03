@@ -219,6 +219,12 @@ public class Physics {
 	};
 	private int replayInputX;
 	private int replayInputY;
+	private Runnable flagAnimation=()->{};
+
+	/** The owning view supplies an instance-local animation update before publication. */
+	public synchronized void setFlagAnimation(Runnable update){
+		flagAnimation=java.util.Objects.requireNonNull(update);
+	}
 
 	public Physics(Loader f1) {
 		m_vaI = 0;
@@ -683,7 +689,7 @@ public class Physics {
 		m_wZ = m_rZ;
 		if (m_vZ)
 			_pvV();
-		GameView._dovV();
+		flagAnimation.run();
 		_qvV();
 		int j;
 		if ((j = _uII(m_YI)) == 5 || m_mZ)

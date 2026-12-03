@@ -19,7 +19,7 @@ import static org.happysanta.gd.Helpers.*;
 
 public class GameView extends View {
 
-	private int m_VI = 0;
+	private volatile int m_VI = 0;
 	private int m_vcI = 0;
 	private final int[] startFlagIndexes = {
 			2, 0, 1, 0
@@ -275,10 +275,11 @@ public class GameView extends View {
 		g.drawBitmap(b.bitmap,null,bitmapBounds,null);
 	}
 
-	public static void _dovV() {
+	private void advanceFlagAnimation() {
 		m_vcI += 655;
 		int j = 32768 + ((FPMath.sin(m_vcI) >= 0 ? FPMath.sin(m_vcI) : -FPMath.sin(m_vcI)) >> 1);
-		m_VI += (int) (6553L * (long) j >> 16);
+		int next=m_VI+(int)(6553L*(long)j>>16);
+		m_VI=next>0x38000?0:next;
 	}
 
 	/*
@@ -407,6 +408,7 @@ public class GameView extends View {
 	}
 
 	public void setPhysicsEngine(Physics b1) {
+		b1.setFlagAnimation(this::advanceFlagAnimation);
 		physEngine = b1;
 		physEngine._caseIV(m_abI >= m_dI ? m_dI : m_abI);
 	}
@@ -669,16 +671,12 @@ public class GameView extends View {
 	}
 
 	public void drawStartFlag(int j, int k) {
-		if (m_VI > 0x38000)
-			m_VI = 0;
 		setColor(0, 0, 0);
 		_aIIIV(j, k, j, k + 32);
 		drawBitmap(Bitmap.get(Bitmap.FLAGS, startFlagIndexes[m_VI >> 16]), offsetX(j), offsetY(k) - 32);
 	}
 
 	public void drawFinishFlag(int j, int k) {
-		if (m_VI > 0x38000)
-			m_VI = 0;
 		setColor(0, 0, 0);
 		_aIIIV(j, k, j, k + 32);
 		drawBitmap(Bitmap.get(Bitmap.FLAGS, finishFlagIndexes[m_VI >> 16]), offsetX(j), offsetY(k) - 32);
