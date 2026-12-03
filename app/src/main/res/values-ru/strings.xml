@@ -495,4 +495,16 @@
     <string name="pack_duplicate_found">Совпадающих установленных пакетов: %1$d. Данные не изменены.</string>
     <string name="editor_export_draft">Экспорт несохранённого черновика MRG</string>
     <string name="editor_export_preparing">Подготовка и проверка временной копии черновика</string>
+    <string name="pack_archive">Переместить в архив</string>
+    <string name="pack_archive_list">Архив пакетов</string>
+    <string name="pack_archive_notice">Скрыть пакет из списка установленных? Трассы, рекорды и повторы останутся на устройстве. Восстановление доступно в архиве. Место на диске не освобождается.</string>
+    <string name="pack_archive_protected">Активный или оригинальный пакет нельзя архивировать.</string>
+    <string name="pack_archive_failed">Не удалось архивировать пакет.</string>
+    <string name="pack_archive_working">Архивирование пакета</string>
+    <string name="pack_archive_empty">Архив пуст.</string>
+    <string name="pack_archive_retained">Трассы, рекорды и повторы сохранены на устройстве. Экспорт MRG создаст отдельный файл трасс.</string>
+    <string name="pack_restore">Восстановить пакет</string>
+    <string name="pack_restored">Пакет восстановлен с исходным идентификатором и прогрессом.</string>
+    <string name="pack_restore_failed">Не удалось восстановить пакет. Проверьте наличие исходного файла.</string>
+    <string name="pack_duplicate_archived">Идентичный пакет находится в архиве. Восстановите его, чтобы сохранить прогресс.</string>
 </resources>

@@ -491,4 +491,16 @@
     <string name="pack_duplicate_found">Matching installed packs: %1$d. No data has been changed.</string>
     <string name="editor_export_draft">Export unsaved draft as MRG</string>
     <string name="editor_export_preparing">Preparing and validating a private draft snapshot</string>
+    <string name="pack_archive">Move to archive</string>
+    <string name="pack_archive_list">Archived packs</string>
+    <string name="pack_archive_notice">Hide this pack from installed packs? Tracks, records and replays remain on this device. Restore it from Archived packs. This does not free storage.</string>
+    <string name="pack_archive_protected">The active or original pack cannot be archived.</string>
+    <string name="pack_archive_failed">Unable to archive this pack.</string>
+    <string name="pack_archive_working">Archiving pack</string>
+    <string name="pack_archive_empty">No archived packs.</string>
+    <string name="pack_archive_retained">Tracks, records and replays are retained on this device. Export MRG for a separate track file.</string>
+    <string name="pack_restore">Restore pack</string>
+    <string name="pack_restored">Pack restored with its original identity and progress.</string>
+    <string name="pack_restore_failed">Unable to restore the pack. Check that the original file is available.</string>
+    <string name="pack_duplicate_archived">An identical pack is in Archived packs. Restore it to retain its progress.</string>
 </resources>

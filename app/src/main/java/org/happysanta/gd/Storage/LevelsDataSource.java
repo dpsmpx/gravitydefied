@@ -16,6 +16,8 @@ public class LevelsDataSource {
 
 	private SQLiteDatabase db;
 	private LevelsSQLiteOpenHelper dbHelper;
+	private static final String ACTIVE=LevelsSQLiteOpenHelper.LEVELS_COLUMN_ARCHIVED+" = 0";
+	private static final String ARCHIVED=LevelsSQLiteOpenHelper.LEVELS_COLUMN_ARCHIVED+" = 1";
 
 	public LevelsDataSource(Context context) {
 		dbHelper = new LevelsSQLiteOpenHelper(context);
@@ -61,6 +63,31 @@ public class LevelsDataSource {
 		Level level = cursorToLevel(cursor);
 		cursor.close();
 		return level;
+	}
+
+	/** The archive flag is the entire transaction: no file, replay or score mutation. */
+	public synchronized boolean setArchived(long id,boolean archived){
+		if(id<=1)return false;
+		ContentValues values=new ContentValues();
+		values.put(LevelsSQLiteOpenHelper.LEVELS_COLUMN_ARCHIVED,archived?1:0);
+		return db.update(LevelsSQLiteOpenHelper.TABLE_LEVELS,values,
+				LevelsSQLiteOpenHelper.LEVELS_COLUMN_ID+" = ? AND "+
+				LevelsSQLiteOpenHelper.LEVELS_COLUMN_IS_DEFAULT+" = 0 AND "+(archived?ACTIVE:ARCHIVED),
+				new String[]{Long.toString(id)})==1;
+	}
+
+	public synchronized boolean isArchived(long id){
+		try(Cursor cursor=db.query(LevelsSQLiteOpenHelper.TABLE_LEVELS,new String[]{LevelsSQLiteOpenHelper.LEVELS_COLUMN_ID},
+				LevelsSQLiteOpenHelper.LEVELS_COLUMN_ID+" = ? AND "+ARCHIVED,new String[]{Long.toString(id)},null,null,null)){
+			return cursor.moveToFirst();
+		}
+	}
+
+	public synchronized List<Level> getArchivedLevels(){
+		try(Cursor cursor=db.query(LevelsSQLiteOpenHelper.TABLE_LEVELS,null,ARCHIVED,null,null,null,
+				LevelsSQLiteOpenHelper.LEVELS_COLUMN_NAME+" COLLATE NOCASE ASC")){
+			return levelsFromCursor(cursor);
+		}
 	}
 
 	public synchronized void deleteLevel(Level level) {
@@ -141,7 +168,7 @@ public class LevelsDataSource {
 			apiIdsArray[i] = apiIds.get(i).toString();
 		}
 
-		Cursor cursor = db.rawQuery("SELECT " + LevelsSQLiteOpenHelper.LEVELS_COLUMN_API_ID + ", " + LevelsSQLiteOpenHelper.LEVELS_COLUMN_ID + " FROM " + LevelsSQLiteOpenHelper.TABLE_LEVELS + " WHERE " + LevelsSQLiteOpenHelper.LEVELS_COLUMN_API_ID + " IN (" + makePlaceholders(apiIdsArray.length) + ")", apiIdsArray);
+		Cursor cursor = db.rawQuery("SELECT " + LevelsSQLiteOpenHelper.LEVELS_COLUMN_API_ID + ", " + LevelsSQLiteOpenHelper.LEVELS_COLUMN_ID + " FROM " + LevelsSQLiteOpenHelper.TABLE_LEVELS + " WHERE " + LevelsSQLiteOpenHelper.LEVELS_COLUMN_API_ID + " IN (" + makePlaceholders(apiIdsArray.length) + ") AND " + ACTIVE, apiIdsArray);
 		cursor.moveToFirst();
 
 		while (!cursor.isAfterLast()) {
@@ -156,7 +183,7 @@ public class LevelsDataSource {
 	}
 
 	public synchronized List<Level> getAllLevels() {
-		Cursor cursor = db.query(LevelsSQLiteOpenHelper.TABLE_LEVELS, null, null, null, null, null, null);
+		Cursor cursor = db.query(LevelsSQLiteOpenHelper.TABLE_LEVELS, null, ACTIVE, null, null, null, null);
 
 		List<Level> levels = levelsFromCursor(cursor);
 		cursor.close();
@@ -165,7 +192,7 @@ public class LevelsDataSource {
 	}
 
 	public synchronized List<Level> getLevels(int offset, int count) {
-		Cursor cursor = db.query(LevelsSQLiteOpenHelper.TABLE_LEVELS, null, null, null, null, LevelsSQLiteOpenHelper.LEVELS_COLUMN_ID + " ASC", offset + ", " + count);
+		Cursor cursor = db.query(LevelsSQLiteOpenHelper.TABLE_LEVELS, null, ACTIVE, null, null, null, LevelsSQLiteOpenHelper.LEVELS_COLUMN_ID + " ASC", offset + ", " + count);
 
 		List<Level> levels = levelsFromCursor(cursor);
 		cursor.close();
@@ -174,7 +201,13 @@ public class LevelsDataSource {
 	}
 
 	public synchronized Level getLevel(long id) {
-		Cursor cursor = db.query(LevelsSQLiteOpenHelper.TABLE_LEVELS, null, LevelsSQLiteOpenHelper.LEVELS_COLUMN_ID + " = " + id, null, null, null, null);
+		return getLevelInternal(id,false);
+	}
+	public synchronized Level getAnyLevel(long id){
+		return getLevelInternal(id,true);
+	}
+	private Level getLevelInternal(long id,boolean includeArchived){
+		Cursor cursor = db.query(LevelsSQLiteOpenHelper.TABLE_LEVELS, null, LevelsSQLiteOpenHelper.LEVELS_COLUMN_ID + " = ?" + (includeArchived?"":" AND "+ACTIVE), new String[]{Long.toString(id)}, null, null, null);
 		cursor.moveToFirst();
 
 		Level level = null;
@@ -205,7 +238,7 @@ public class LevelsDataSource {
 	}
 
 	public synchronized boolean isApiIdInstalled(long apiId) {
-		Cursor cursor = db.query(LevelsSQLiteOpenHelper.TABLE_LEVELS, new String[]{LevelsSQLiteOpenHelper.LEVELS_COLUMN_ID}, LevelsSQLiteOpenHelper.LEVELS_COLUMN_API_ID + " = " + apiId, null, null, null, null);
+		Cursor cursor = db.query(LevelsSQLiteOpenHelper.TABLE_LEVELS, new String[]{LevelsSQLiteOpenHelper.LEVELS_COLUMN_ID}, LevelsSQLiteOpenHelper.LEVELS_COLUMN_API_ID + " = " + apiId + " AND " + ACTIVE, null, null, null, null);
 		boolean installed = cursor.getCount() > 0;
 		cursor.close();
 		return installed;

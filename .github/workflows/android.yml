@@ -136,6 +136,9 @@ jobs:
           javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Levels/{LevelHeader,MrgValidator,MrgExportFiles}.java app/src/main/java/org/happysanta/gd/Storage/PackMetadata.java tests/{MrgValidatorTest,PackManagementTest}.java
           java -cp /tmp/gd-tests PackManagementTest
 
+      - name: Test pack archive migration contract
+        run: python3 tests/pack_archive_test.py
+
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
 

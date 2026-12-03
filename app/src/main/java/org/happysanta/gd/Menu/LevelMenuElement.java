@@ -268,6 +268,7 @@ public class LevelMenuElement
 
 			if (!level.isDefault() && levelsManager.getCurrentId() != level.getId()) {
 				ActionMenuElement deleteAction = menu.createAction(ActionMenuElement.DELETE);
+				deleteAction.setText(getString(R.string.pack_archive));
 				deleteAction.setHandler(this);
 
 				screen.addItem(deleteAction);
@@ -363,12 +364,12 @@ public class LevelMenuElement
 						break;
 
 					showConfirm(
-							getString(R.string.delete_levels),
-							getString(R.string.delete_levels_confirmation),
+							getString(R.string.pack_archive),
+							getString(R.string.pack_archive_notice),
 							new Runnable() {
 								@Override
 								public void run() {
-									gd.levelsManager.deleteAsync(level, new Runnable() {
+									gd.levelsManager.archiveAsync(level, new Runnable() {
 										@Override
 										public void run() {
 											long id = level.getId();

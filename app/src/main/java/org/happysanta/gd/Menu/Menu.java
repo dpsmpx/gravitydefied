@@ -589,6 +589,7 @@ public class Menu
 				// LevelsManager
 				managerScreen.addItem(new EditorActionMenuElement(getString(R.string.download_mods), this::openModCatalog));
 				managerScreen.addItem(new SimpleMenuElementNew(getString(R.string.installed_mods), managerInstalledScreen, this));
+				managerScreen.addItem(new EditorActionMenuElement(getString(R.string.pack_archive_list),()->ArchivedPacksDialog.open(getGDActivity())));
 				managerScreen.addItem(createEmptyLine(true));
 				// managerScreen.addItem(new ActionMenuElement(getString(R.string.install_mrg), this));
 				managerScreen.addItem(new ActionMenuElement(getString(R.string.install_mrg), ActionMenuElement.SELECT_FILE, this));

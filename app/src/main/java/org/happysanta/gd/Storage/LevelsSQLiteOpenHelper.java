@@ -6,7 +6,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 
 public class LevelsSQLiteOpenHelper extends SQLiteOpenHelper {
 
-	private static final int DATABASE_VERSION = 2;
+	private static final int DATABASE_VERSION = 3;
 	private static final String DATABASE_NAME = "levels.db";
 
 	public static final String TABLE_LEVELS = "levels";
@@ -22,6 +22,7 @@ public class LevelsSQLiteOpenHelper extends SQLiteOpenHelper {
 	public static final String LEVELS_COLUMN_ADDED = "added_ts";
 	public static final String LEVELS_COLUMN_INSTALLED = "installed_ts";
 	public static final String LEVELS_COLUMN_IS_DEFAULT = "is_default";
+	public static final String LEVELS_COLUMN_ARCHIVED = "archived";
 	public static final String LEVELS_COLUMN_API_ID = "api_id";
 	public static final String LEVELS_COLUMN_UNLOCKED_EASY = "unlocked_easy";
 	public static final String LEVELS_COLUMN_UNLOCKED_MEDIUM = "unlocked_medium";
@@ -59,7 +60,8 @@ public class LevelsSQLiteOpenHelper extends SQLiteOpenHelper {
 			+ LEVELS_COLUMN_SELECTED_TRACK + " INTEGER NOT NULL, "
 			+ LEVELS_COLUMN_SELECTED_LEAGUE + " INTEGER NOT NULL, "
 			+ LEVELS_COLUMN_UNLOCKED_LEVELS + " INTEGER NOT NULL, "
-			+ LEVELS_COLUMN_UNLOCKED_LEAGUES + " INTEGER NOT NULL"
+			+ LEVELS_COLUMN_UNLOCKED_LEAGUES + " INTEGER NOT NULL, "
+			+ LEVELS_COLUMN_ARCHIVED + " INTEGER NOT NULL DEFAULT 0"
 			+ ");";
 
 	private static final String TABLE_HIGHSCORES_CREATE = " CREATE TABLE "
@@ -124,6 +126,9 @@ public class LevelsSQLiteOpenHelper extends SQLiteOpenHelper {
 			db.execSQL("UPDATE " + TABLE_LEVELS + " SET " + LEVELS_COLUMN_COUNT_ENDLESS + " = 1, "
 					+ LEVELS_COLUMN_UNLOCKED_ENDLESS + " = CASE WHEN " + LEVELS_COLUMN_UNLOCKED_LEVELS + " >= 3 THEN 1 ELSE 0 END "
 					+ "WHERE " + LEVELS_COLUMN_IS_DEFAULT + " = 1");
+		}
+		if (oldVersion < 3) {
+			db.execSQL("ALTER TABLE " + TABLE_LEVELS + " ADD COLUMN " + LEVELS_COLUMN_ARCHIVED + " INTEGER NOT NULL DEFAULT 0");
 		}
 	}
 
