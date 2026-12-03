@@ -470,7 +470,7 @@ public class GDActivity extends Activity implements Runnable {
 			frame.addView(menuLayout);
 			frame.addView(keyboardLayout);
 			frame.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-				if (touchLayoutReady && r - l != or - ol) applyTouchLayout();
+				if (touchLayoutReady && (r - l != or - ol || b - t != ob - ot)) applyTouchLayout();
 			});
 			touchLayoutReady = true;
 			frame.addView(menuBtn);
@@ -1173,14 +1173,20 @@ public class GDActivity extends Activity implements Runnable {
 		keyboardLayout.setAlpha(p.alpha());
 		FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) keyboardLayout.getLayoutParams();
 		lp.width = p.width == 100 || frame.getWidth() == 0 ? ViewGroup.LayoutParams.MATCH_PARENT : p.layoutWidth(frame.getWidth());
+		lp.bottomMargin = Math.min(Helpers.getDp(p.lift), Math.max(0, frame.getHeight() / 5));
 		lp.gravity = Gravity.BOTTOM | (p.alignment == TouchLayoutProfile.LEFT ? Gravity.LEFT : p.alignment == TouchLayoutProfile.RIGHT ? Gravity.RIGHT : Gravity.CENTER_HORIZONTAL);
 		keyboardLayout.setLayoutParams(lp);
 		for (int i = 0; i < keyboardLayout.getChildCount(); i++) {
 			LinearLayout row = (LinearLayout) keyboardLayout.getChildAt(i);
+			row.setBackgroundColor(p.spacing == 0 && p.visibleMask == TouchLayoutProfile.ALL_VISIBLE ? 0xc6ffffff : 0x00000000);
 			for (int j = 0; j < row.getChildCount(); j++) {
 				View button = row.getChildAt(j);
 				LinearLayout.LayoutParams bp = (LinearLayout.LayoutParams) button.getLayoutParams();
-				bp.height = Helpers.getDp(p.rowHeight(buttonHeight));
+				int spacingPx = Helpers.getDp(p.spacing);
+				int before = spacingPx / 2, after = spacingPx - before;
+				bp.height = Math.max(1, Helpers.getDp(p.rowHeight(buttonHeight)) - spacingPx);
+				bp.setMargins(before, before, after, after);
+				button.setVisibility(p.visible(i * 3 + j) ? View.VISIBLE : View.INVISIBLE);
 				button.setLayoutParams(bp);
 			}
 		}

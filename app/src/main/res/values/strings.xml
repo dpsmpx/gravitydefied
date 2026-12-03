@@ -391,4 +391,8 @@
     <string name="touch_size">Button height: %1$d%%</string>
     <string name="touch_opacity">Opacity: %1$d%%</string>
     <string name="touch_width">Keyboard width: %1$d%%</string>
+    <string name="touch_spacing">Visual spacing: %1$d dp</string>
+    <string name="touch_lift">Vertical lift: %1$d dp</string>
+    <string name="touch_visibility_hint">Visible keys. Unchecked keys are invisible but still respond to touch. Spaces between keys remain active.</string>
+    <string name="touch_key_visible">Show key %1$d</string>
 </resources>
