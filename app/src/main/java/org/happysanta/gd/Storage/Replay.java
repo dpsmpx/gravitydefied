@@ -39,8 +39,21 @@ public final class Replay {
             return last;
         }
 
+        int low=lowerFrameIndex(elapsedMs);
+        int high=low+1;
+        Frame a = frames.get(low);
+        Frame b = frames.get(high);
+        if (b.timeMs <= a.timeMs) {
+            return a;
+        }
+
+        float factor = (float) (elapsedMs - a.timeMs) / (float) (b.timeMs - a.timeMs);
+        return Frame.interpolate(a, b, factor);
+    }
+
+    private int lowerFrameIndex(long elapsedMs) {
         int low = 0;
-        int high = lastIndex;
+        int high = frames.size()-1;
         while (low + 1 < high) {
             int mid = (low + high) >>> 1;
             if (frames.get(mid).timeMs <= elapsedMs) {
@@ -50,14 +63,38 @@ public final class Replay {
             }
         }
 
-        Frame a = frames.get(low);
-        Frame b = frames.get(high);
-        if (b.timeMs <= a.timeMs) {
-            return a;
-        }
+        return low;
+    }
 
-        float factor = (float) (elapsedMs - a.timeMs) / (float) (b.timeMs - a.timeMs);
-        return Frame.interpolate(a, b, factor);
+    /** Caller-owned render scratch: never stored in a replay or shared between threads. */
+    public static final class Pose {
+        public final int[] x=new int[STATE_PARTS],y=new int[STATE_PARTS],angle=new int[STATE_PARTS];
+    }
+
+    public boolean samplePoseAt(long elapsedMs,Pose out){
+        if(frames.isEmpty())return false;
+        Frame first=frames.get(0),last=frames.get(frames.size()-1);
+        Frame a,b;
+        if(elapsedMs<=first.timeMs){a=b=first;}
+        else if(elapsedMs>=last.timeMs){a=b=last;}
+        else{int low=lowerFrameIndex(elapsedMs);a=frames.get(low);b=frames.get(low+1);}
+        if(b.timeMs<=a.timeMs){
+            System.arraycopy(a.x,0,out.x,0,STATE_PARTS);
+            System.arraycopy(a.y,0,out.y,0,STATE_PARTS);
+            System.arraycopy(a.angle,0,out.angle,0,STATE_PARTS);
+        }else{
+            float factor=(float)(elapsedMs-a.timeMs)/(float)(b.timeMs-a.timeMs);
+            interpolatePose(a,b,Math.max(0f,Math.min(1f,factor)),out.x,out.y,out.angle);
+        }
+        return true;
+    }
+
+    private static void interpolatePose(Frame a,Frame b,float factor,int[] x,int[] y,int[] angle){
+        for(int i=0;i<STATE_PARTS;i++){
+            x[i]=(int)Math.round(a.x[i]+((double)b.x[i]-a.x[i])*factor);
+            y[i]=(int)Math.round(a.y[i]+((double)b.y[i]-a.y[i])*factor);
+            angle[i]=(int)Math.round(a.angle[i]+((double)b.angle[i]-a.angle[i])*factor);
+        }
     }
 
     public static final class Frame {
@@ -94,11 +131,7 @@ public final class Replay {
                     Math.round(a.inputY + (b.inputY - a.inputY) * factor)
             );
 
-            for (int i = 0; i < STATE_PARTS; i++) {
-                frame.x[i] = (int)Math.round(a.x[i] + ((double)b.x[i] - a.x[i]) * factor);
-                frame.y[i] = (int)Math.round(a.y[i] + ((double)b.y[i] - a.y[i]) * factor);
-                frame.angle[i] = (int)Math.round(a.angle[i] + ((double)b.angle[i] - a.angle[i]) * factor);
-            }
+            interpolatePose(a,b,factor,frame.x,frame.y,frame.angle);
             return frame;
         }
     }

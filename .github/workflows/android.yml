@@ -192,6 +192,9 @@ jobs:
           mkdir -p /tmp/gd-tests
           javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Storage/Replay.java app/src/main/java/org/happysanta/gd/Game/{GhostProgress,GhostSet}.java tests/GhostProgressTest.java
           java -cp /tmp/gd-tests GhostProgressTest
+          javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Storage/Replay.java tests/ReplayPoseTest.java
+          java -cp /tmp/gd-tests ReplayPoseTest
+          python3 tests/ghost_render_test.py
 
       - name: Test analog stick hysteresis and neutral re-arm
         run: |
