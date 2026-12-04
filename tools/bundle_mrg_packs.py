@@ -7,6 +7,7 @@ against the catalog; the completion marker is written only after every pack pass
 import argparse
 import collections
 import hashlib
+import json
 import pathlib
 import re
 import time
@@ -79,7 +80,7 @@ def bounded_file(path, refs):
         raise ValueError("Unexpected local file size")
     return path.read_bytes()
 
-def obtain(geom, refs, cache, download=fetch, pause=time.sleep):
+def obtain(geom, refs, cache, download=fetch, pause=time.sleep, mirror_dir=None):
     target = cache / (geom + ".mrg")
     if target.is_file():
         try:
@@ -90,6 +91,16 @@ def obtain(geom, refs, cache, download=fetch, pause=time.sleep):
             target.unlink()
     errors = []
     for ref in refs:
+        if mirror_dir is not None and ref[0] == "WHEELIE":
+            try:
+                data = bounded_file(mirror_dir / (str(ref[1]) + ".mrg"), [ref])
+                validate(data, geom, [ref])
+                temp = target.with_suffix(".tmp")
+                temp.write_bytes(data)
+                temp.replace(target)
+                return data
+            except (ValueError, OSError) as exc:
+                errors.append(f"local Wheelie:{ref[1]}: {exc}")
         try:
             data, _ = download(SOURCES[ref[0]], address(ref), ref[2], verbose=False)
             validate(data, geom, [ref])
@@ -122,12 +133,12 @@ def verify(raw, groups, out):
     print(f"Verified {len(groups)} packs, {raw_bytes} MRG bytes, {compressed} raw DEFLATE bytes (before APK overhead)")
     return raw_bytes
 
-def build(raw, groups, out, cache):
+def build(raw, groups, out, cache, mirror_dir=None):
     out.mkdir(parents=True, exist_ok=True)
     cache.mkdir(parents=True, exist_ok=True)
     (out / "complete.tsv").unlink(missing_ok=True)
     for i, (geom, refs) in enumerate(groups.items(), 1):
-        data = obtain(geom, refs, cache)
+        data = obtain(geom, refs, cache, mirror_dir=mirror_dir)
         target = out / (geom + ".mrg")
         target.write_bytes(data)
         if i % 50 == 0 or i == len(groups):
@@ -158,21 +169,37 @@ def inspect_apk(apk, groups, raw):
             if archive.getinfo(name).file_size not in {r[2] for r in refs}:
                 raise ValueError("APK entry size mismatch")
             validate(archive.read(name), geom, refs)
-        print(f"APK {apk.stat().st_size} bytes; bundled assets {sum(i.compress_size for i in infos)} ZIP payload bytes")
+        mrg = [i for i in infos if i.filename.endswith(".mrg")]
+        raw_size = sum(i.file_size for i in mrg)
+        compressed_size = sum(i.compress_size for i in mrg)
+        stored = sum(i.compress_type == zipfile.ZIP_STORED for i in mrg)
+        if compressed_size > raw_size:
+            raise ValueError("Unexpected MRG compression expansion")
+        print(f"APK {apk.stat().st_size} bytes; {len(mrg)} unique MRGs, {raw_size} raw MRG bytes, {compressed_size} ZIP payload bytes, {stored} stored entries")
+        return {"apk_bytes": apk.stat().st_size, "unique_packs": len(mrg),
+                "mrg_raw_bytes": raw_size, "mrg_compressed_bytes": compressed_size,
+                "stored_entries": stored, "catalog_sha256": digest(raw)}
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--acknowledge-rights", action="store_true", help="Confirm authorization for the intended use of community data")
     parser.add_argument("--verify-only", action="store_true", help="Offline check, never download")
     parser.add_argument("--apk", type=pathlib.Path, help="Verify actual APK contents and compression")
+    parser.add_argument("--mirror-dir", type=pathlib.Path, help="Optional pinned Wheelie packs directory; all bytes are still checked against the catalog")
+    parser.add_argument("--report", type=pathlib.Path, help="Write verified APK size report (requires --apk)")
     args = parser.parse_args()
     raw, groups = read_catalog(CATALOG)
+    if args.report and not args.apk:
+        parser.error("--report requires --apk")
     if args.apk:
-        inspect_apk(args.apk, groups, raw)
+        report = inspect_apk(args.apk, groups, raw)
+        if args.report:
+            args.report.parent.mkdir(parents=True, exist_ok=True)
+            args.report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     elif args.verify_only:
         verify(raw, groups, OUT)
     elif args.acknowledge_rights:
-        build(raw, groups, OUT, CACHE)
+        build(raw, groups, OUT, CACHE, args.mirror_dir)
     else:
         parser.error("Use --acknowledge-rights only after checking authorization for the intended use.")
 

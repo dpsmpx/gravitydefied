@@ -31,6 +31,16 @@ with tempfile.TemporaryDirectory() as tmp:
         return a if source=="Wheelie" else b,[]
     assert bundle.obtain(ga,groups[ga],cache,download,lambda _:None)==a
     assert bundle.obtain(ga,groups[ga],cache,download,lambda _:None)==a and calls==["Wheelie"]
+    # Pinned mirror checkout can serve hundreds of verified files in one fetch.
+    (cache/(ga+".mrg")).unlink()
+    mirror=root/"mirror";mirror.mkdir()
+    (mirror/"1.mrg").write_bytes(a)
+    assert bundle.obtain(ga,groups[ga],cache,download,lambda _:None,mirror)==a
+    assert calls==["Wheelie"]
+    (cache/(ga+".mrg")).unlink()
+    (mirror/"1.mrg").write_bytes(b)
+    assert bundle.obtain(ga,groups[ga],cache,download,lambda _:None,mirror)==a
+    assert calls==["Wheelie","Wheelie"]
     for geom,data in ((ga,a),(gb,b)):
         (out/(geom+".mrg")).write_bytes(data)
     (out/"complete.tsv").write_bytes(bundle.marker(raw))
@@ -39,7 +49,9 @@ with tempfile.TemporaryDirectory() as tmp:
     with zipfile.ZipFile(apk,"w",compression=zipfile.ZIP_DEFLATED) as z:
         z.writestr("assets/mrg-catalog-v1.tsv",raw)
         for file in out.iterdir():z.write(file,"assets/bundled-mrg/"+file.name)
-    bundle.inspect_apk(apk,groups,raw)
+    report=bundle.inspect_apk(apk,groups,raw)
+    assert report["unique_packs"]==2 and report["mrg_raw_bytes"]==len(a)+len(b)
+    assert report["mrg_compressed_bytes"]<=report["mrg_raw_bytes"]
     (out/(gb+".mrg")).write_bytes(a)
     try:bundle.verify(raw,groups,out)
     except ValueError:pass
