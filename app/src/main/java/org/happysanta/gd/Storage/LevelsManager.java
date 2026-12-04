@@ -602,11 +602,17 @@ public class LevelsManager {
 		return install(file,source.name,source.author,pack.originalApiId());
 	}
 	public void downloadVerifiedCatalog(MrgCatalog.Pack pack,MrgCatalog.FileRef source){
+		installVerifiedCatalog(pack,source,false);
+	}
+	public void openBundledCatalog(MrgCatalog.Pack pack){
+		installVerifiedCatalog(pack,pack.files.get(0),true);
+	}
+	private void installVerifiedCatalog(MrgCatalog.Pack pack,MrgCatalog.FileRef source,boolean bundled){
 		final GDActivity gd=owner;
 		gd.runOnUiThread(()->{
 			if(!ownerLive())return;
 			ProgressDialog progress=new ProgressDialog(gd);
-			progress.setMessage(gd.getString(R.string.downloading));
+			progress.setMessage(gd.getString(bundled?R.string.installing:R.string.downloading));
 			progress.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
 			progress.setMax(100);progress.setIndeterminate(true);
 			java.util.concurrent.atomic.AtomicBoolean cancelled=new java.util.concurrent.atomic.AtomicBoolean(false);
@@ -619,14 +625,22 @@ public class LevelsManager {
 					if(found>0)result=-found;
 					else{
 						if(cancelled.get()||!ownerLive())throw new java.io.InterruptedIOException("Cancelled");
-						byte[] bytes=MrgDownload.fetchVerified(source,u->(java.net.HttpURLConnection)u.openConnection(),
+						byte[] bytes;
+						MrgCatalog.FileRef verified=source;
+						if(bundled){
+							// Only the selected MRG is decompressed by AssetManager.
+							try(InputStream in=storageContext.getAssets().open(pack.bundledAsset())){
+								bytes=MrgValidator.readBounded(in);
+							}
+							verified=pack.verifyBundled(bytes);
+						}else bytes=MrgDownload.fetchVerified(source,u->(java.net.HttpURLConnection)u.openConnection(),
 							p->gd.runOnUiThread(()->{if(ownerLive()&&!cancelled.get()&&progress.isShowing()){progress.setIndeterminate(false);progress.setProgress(p);}}),()->cancelled.get()||!ownerLive());
 						if(cancelled.get()||!ownerLive())throw new java.io.InterruptedIOException("Cancelled");
 						temp=File.createTempFile("verified-mrg-", ".mrg",gd.getCacheDir());
 						try(FileOutputStream out=new FileOutputStream(temp)){out.write(bytes);}
 						if(cancelled.get()||!ownerLive())throw new java.io.InterruptedIOException("Cancelled");
 						gd.runOnUiThread(()->{if(ownerLive()&&progress.isShowing()){progress.setCancelable(false);progress.setMessage(gd.getString(R.string.installing));}});
-						result=installCatalogFile(temp,pack,source);
+						result=installCatalogFile(temp,pack,verified);
 					}
 				}catch(Exception e){failure=e;}
 				finally{if(temp!=null)temp.delete();}
@@ -636,7 +650,13 @@ public class LevelsManager {
 					progress.dismiss();
 					if(cancelled.get()&&installed==0)return;
 					if(error!=null)showAlert(getString(R.string.error),gd.getString(R.string.mrg_download_error,String.valueOf(error.getMessage())),null);
-					else if(installed<0)showAlert(getString(R.string.installed),getString(isArchived(-installed)?R.string.pack_duplicate_archived:R.string.mrg_catalog_duplicate_installed),null);
+					else if(installed<0&&isArchived(-installed))showAlert(getString(R.string.installed),getString(R.string.pack_duplicate_archived),null);
+					else if(bundled&&installed!=0){
+						long id=Math.abs(installed);
+						if(id!=getCurrentId())switchPackAsync(gd,id,null,ok->{
+							if(!ok&&ownerLive())showAlert(getString(R.string.error),getString(R.string.catalog_selection_failed),null);
+						});
+					}else if(installed<0)showAlert(getString(R.string.installed),getString(R.string.mrg_catalog_duplicate_installed),null);
 					else if(installed>0)showSuccessfullyInstalledDialog();
 				});
 			},"VerifiedMrgInstall").start();

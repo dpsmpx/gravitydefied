@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Offline synthetic fixtures exercise the bundle builder without downloading community data."""
+import pathlib
+import struct
+import tempfile
+import sys
+import zipfile
+sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/"tools"))
+import bundle_mrg_packs as bundle
+
+def pack(y):
+    record=struct.pack(">BiiiiHiiBb",51,0,15*8192,8192,y*8192,2,0,0,1,y)
+    header=b"".join(struct.pack(">ii",1,34+i*len(record))+bytes([65+i,0]) for i in range(3))+struct.pack(">i",0)
+    return header+record*3
+
+with tempfile.TemporaryDirectory() as tmp:
+    root=pathlib.Path(tmp)
+    a,b=pack(0),pack(1)
+    ga,gb=bundle.geometry(a)[1],bundle.geometry(b)[1]
+    def row(source,sid,data,geom):
+        return "\t".join(map(str,[source,sid,len(data),bundle.digest(data),geom,1,1,1,0,"Name","Author"]))
+    index=root/"index.tsv"
+    index.write_text("# GD-MRG-CATALOG-v1\n"+row("GDTR",1,a,ga)+"\n"+row("WHEELIE",1,a,ga)+"\n"+row("GDMOD",2,b,gb)+"\n",encoding="utf-8")
+    raw,groups=bundle.read_catalog(index)
+    assert len(groups)==2 and groups[ga][0][0]=="WHEELIE"
+    cache=root/"cache";cache.mkdir()
+    out=root/"assets";out.mkdir()
+    calls=[]
+    def download(source,url,limit,verbose):
+        calls.append(source)
+        return a if source=="Wheelie" else b,[]
+    assert bundle.obtain(ga,groups[ga],cache,download,lambda _:None)==a
+    assert bundle.obtain(ga,groups[ga],cache,download,lambda _:None)==a and calls==["Wheelie"]
+    for geom,data in ((ga,a),(gb,b)):
+        (out/(geom+".mrg")).write_bytes(data)
+    (out/"complete.tsv").write_bytes(bundle.marker(raw))
+    assert bundle.verify(raw,groups,out)==len(a)+len(b)
+    apk=root/"app.apk"
+    with zipfile.ZipFile(apk,"w",compression=zipfile.ZIP_DEFLATED) as z:
+        z.writestr("assets/mrg-catalog-v1.tsv",raw)
+        for file in out.iterdir():z.write(file,"assets/bundled-mrg/"+file.name)
+    bundle.inspect_apk(apk,groups,raw)
+    (out/(gb+".mrg")).write_bytes(a)
+    try:bundle.verify(raw,groups,out)
+    except ValueError:pass
+    else:raise AssertionError("Corruption accepted")
+    (out/(gb+".mrg")).unlink()
+    try:bundle.verify(raw,groups,out)
+    except ValueError:pass
+    else:raise AssertionError("Partial bundle accepted")
+print("Offline MRG bundle tests PASS")
