@@ -17,6 +17,10 @@ public class KeyboardController implements View.OnTouchListener {
     private final TouchKeyState state;
     private final InputKeyMixer mixer;
     private final Map<Integer,StickDirections> sticks=new HashMap<>();
+    private final Map<Integer,GamepadAxes> gamepadAxes=new HashMap<>();
+    private final InputKeyMixer gamepad;
+    private int padMask;
+    private boolean clearingPad;
     private final StringBuffer logBuffer = new StringBuffer();
 
     KeyboardController(GDActivity gd) {
@@ -31,6 +35,15 @@ public class KeyboardController implements View.OnTouchListener {
             }
         });
         state = new TouchKeyState(mixer::touch);
+        gamepad=new InputKeyMixer((key,pressed)->{
+            if(pressed)padMask|=1<<key;else padMask&=~(1<<key);
+            GameView game=gd.gameView;
+            if(game==null)return;
+            if(gd.isMenuShown()){
+                game.setGamepadMask(0);
+                if(pressed&&!clearingPad)game.gamepadMenuKey(key+49);
+            }else game.setGamepadMask(clearingPad?0:padMask);
+        });
     }
 
     @Override public boolean onTouch(View v, MotionEvent event) {
@@ -81,10 +94,16 @@ public class KeyboardController implements View.OnTouchListener {
     }
 
     /** Must be called on the UI thread when a gesture or screen ends. */
-    public void releaseAll() { state.clear(); sticks.clear(); mixer.clearHardware(); mixer.tilt(0); }
+    public void releaseAll() { state.clear(); sticks.clear(); mixer.clearHardware(); mixer.tilt(0); clearingPad=true;gamepadAxes.clear();gamepad.clearHardware();padMask=0;clearingPad=false;if(gd.gameView!=null)gd.gameView.setGamepadMask(0); }
     public void tilt(int mask){mixer.tilt(mask);}
     public void hardwareKey(int device, int code, int key, boolean pressed) { mixer.hardware(device, code, key, pressed); }
-    public void releaseHardwareDevice(int device) { sticks.remove(device);mixer.releaseDevice(device); }
+    public void releaseHardwareDevice(int device) { sticks.remove(device);mixer.releaseDevice(device);gamepadAxes.remove(device);gamepad.releaseDevice(device); }
+    public void gamepadKey(int device,int code,int key,boolean pressed){gamepad.hardware(device,code,key,pressed);}
+    public void gamepadMotion(int device,float x,float y,float fx,float fy,float rx,float frx,float hx,float hy,float brake,float gas){
+        GamepadAxes axes=gamepadAxes.get(device);
+        if(axes==null){axes=new GamepadAxes();gamepadAxes.put(device,axes);}
+        gamepad.axes(device,axes.sample(x,y,fx,fy,rx,frx,hx,hy,brake,gas,Settings.isAnalogStickEnabled(),gd.isMenuShown()));
+    }
     public void stick(int device,float x,float y,float flatX,float flatY){
         StickDirections directions=sticks.get(device);
         if(directions==null){directions=new StickDirections();sticks.put(device,directions);}

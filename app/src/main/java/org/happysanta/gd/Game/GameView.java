@@ -188,6 +188,9 @@ public class GameView extends View {
 			}
 	};
 	private int inputOption;
+	private volatile int gamepadMask;
+	public synchronized void setGamepadMask(int mask){gamepadMask=mask;if(physEngine!=null)_xavV();}
+	public void gamepadMenuKey(int key){if(activity.isMenuShown()&&menu!=null)menu.keyPressed(key);}
 	private boolean[] m_aeaZ;
 	private boolean[] m_LaZ;
 	// private int defaultHeight;
@@ -400,9 +403,10 @@ public class GameView extends View {
 		return spritesFromBitmap(bitmap, j, k);
 	}
 
-	public void _casevV() {
+	public synchronized void _casevV() {
 		physEngine._nullvV();
 		_avV();
+		if(gamepadMask!=0)_xavV();
 		m_aiI = 0;
 		m_agI = 0;
 	}
@@ -958,6 +962,10 @@ public class GameView extends View {
 				k += m_DaaB[j1][1];
 			}
 
+		if((gamepadMask&(1<<1))!=0)j++;
+		if((gamepadMask&(1<<7))!=0)j--;
+		if((gamepadMask&(1<<3))!=0)k--;
+		if((gamepadMask&(1<<5))!=0)k++;
 		physEngine._aIIV(j, k);
 	}
 

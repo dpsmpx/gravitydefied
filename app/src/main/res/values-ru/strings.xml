@@ -569,4 +569,7 @@
     <string name="editor_page">Страница %1$d/%2$d</string>
     <string name="editor_previous_page">Предыдущая страница</string>
     <string name="editor_next_page">Следующая страница</string>
+    <string name="double_simulation">Симуляция 2×</string>
+    <string name="simulation_hint">Применяется со следующего заезда или перезапуска трассы. Аркада сохраняет свою скорость. Рекорды и призраки разделены по скорости.</string>
+    <string name="gamepad_hint">Геймпад: A / RT — газ, B / LT — тормоз, X / LB — наклон влево, Y / RB — наклон вправо. Крестовина и стики управляют мотоциклом; Start — пауза, A — выбор, B — назад в меню.</string>
 </resources>

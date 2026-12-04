@@ -513,6 +513,7 @@ public class Menu
 				optionsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.simulation_hint)));
 				analogStickOptionItem=new OptionsMenuElement(activityOwner,getString(R.string.analog_stick),Settings.isAnalogStickEnabled()?0:1,this,onOffStrings,true,optionsMenu);
 				optionsMenu.addItem(analogStickOptionItem);
+				optionsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.gamepad_hint)));
 				tiltOptionItem=new OptionsMenuElement(activityOwner,getString(R.string.tilt_steering),Settings.isTiltEnabled()?0:1,this,onOffStrings,true,optionsMenu);
 				optionsMenu.addItem(tiltOptionItem);
 				touchLayoutAction = new ActionMenuElement(activityOwner,getString(R.string.touch_layout) + ">", this);

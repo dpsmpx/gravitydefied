@@ -1149,6 +1149,26 @@ public class GDActivity extends Activity implements Runnable {
 	@Override
 	public boolean dispatchKeyEvent(KeyEvent event) {
 		if (inited && keyboardController != null && gameView != null && hasWindowFocus()) {
+			int code=event.getKeyCode(),source=event.getSource();
+			boolean pad=KeyEvent.isGamepadButton(code)||(source&android.view.InputDevice.SOURCE_GAMEPAD)==android.view.InputDevice.SOURCE_GAMEPAD||
+					(source&android.view.InputDevice.SOURCE_JOYSTICK)==android.view.InputDevice.SOURCE_JOYSTICK;
+			android.view.InputDevice input=event.getDevice();
+			if(input!=null&&(input.getSources()&android.view.InputDevice.SOURCE_GAMEPAD)==android.view.InputDevice.SOURCE_GAMEPAD)
+				pad|=code==KeyEvent.KEYCODE_DPAD_UP||code==KeyEvent.KEYCODE_DPAD_DOWN||code==KeyEvent.KEYCODE_DPAD_LEFT||code==KeyEvent.KEYCODE_DPAD_RIGHT||code==KeyEvent.KEYCODE_DPAD_CENTER;
+			if(pad&&(event.getAction()==KeyEvent.ACTION_DOWN||event.getAction()==KeyEvent.ACTION_UP)){
+				boolean down=event.getAction()==KeyEvent.ACTION_DOWN&&!event.isCanceled();
+				if(code==KeyEvent.KEYCODE_BUTTON_START||code==KeyEvent.KEYCODE_BUTTON_SELECT||
+						(menuShown&&code==KeyEvent.KEYCODE_BUTTON_B)){
+					if(down&&event.getRepeatCount()==0)handleBackPressed();
+					if(!down)keyboardController.gamepadKey(event.getDeviceId(),code,-1,false);
+					return true;
+				}
+				int padKey=HardwareKeyMap.gamepadKey(code,menuShown);
+				if(padKey>=0||KeyEvent.isGamepadButton(code)){
+					if(!down||event.getRepeatCount()==0)keyboardController.gamepadKey(event.getDeviceId(),code,padKey,down);
+					return true;
+				}
+			}
 			int key = HardwareKeyMap.logicalKey(event.getKeyCode());
 			if (key >= 0 && (event.getAction() == KeyEvent.ACTION_DOWN || event.getAction() == KeyEvent.ACTION_UP)) {
 				if (event.getAction() == KeyEvent.ACTION_UP || event.isCanceled())
@@ -1166,27 +1186,39 @@ public class GDActivity extends Activity implements Runnable {
 		return super.dispatchKeyEvent(event);
 	}
 
+	private static float axis(android.view.MotionEvent e,int axis){
+		android.view.InputDevice d=e.getDevice();
+		return d!=null&&d.getMotionRange(axis,e.getSource())!=null?e.getAxisValue(axis):0;
+	}
+	private static float flat(android.view.MotionEvent e,int axis){
+		android.view.InputDevice d=e.getDevice();
+		android.view.InputDevice.MotionRange range=d==null?null:d.getMotionRange(axis,e.getSource());
+		return range==null?0:range.getFlat();
+	}
+	private static float trigger(android.view.MotionEvent e,int axis){
+		android.view.InputDevice d=e.getDevice();
+		android.view.InputDevice.MotionRange range=d==null?null:d.getMotionRange(axis,e.getSource());
+		return range==null?0:GamepadAxes.trigger(e.getAxisValue(axis),range.getMin(),range.getMax());
+	}
 	@Override
 	public boolean dispatchGenericMotionEvent(android.view.MotionEvent event){
 		if(event.getActionMasked()==android.view.MotionEvent.ACTION_MOVE&&
 				(event.getSource()&android.view.InputDevice.SOURCE_JOYSTICK)==android.view.InputDevice.SOURCE_JOYSTICK&&
-				keyboardController!=null){
-			int deviceId=event.getDeviceId();
-			if(!inited||menuShown||m_cZ||!hasWindowFocus()||!Settings.isAnalogStickEnabled()){
-				keyboardController.releaseStick(deviceId);
-				return super.dispatchGenericMotionEvent(event);
-			}
-			android.view.InputDevice device=event.getDevice();
-			if(device!=null){
-				android.view.InputDevice.MotionRange x=device.getMotionRange(android.view.MotionEvent.AXIS_X,event.getSource());
-				android.view.InputDevice.MotionRange y=device.getMotionRange(android.view.MotionEvent.AXIS_Y,event.getSource());
-				if(x!=null&&y!=null){
-					keyboardController.stick(deviceId,event.getAxisValue(android.view.MotionEvent.AXIS_X),
-						event.getAxisValue(android.view.MotionEvent.AXIS_Y),x.getFlat(),y.getFlat());
-					return true;
-				}
-			}
-			keyboardController.releaseStick(deviceId);
+				keyboardController!=null&&inited&&!m_cZ&&hasWindowFocus()){
+			int device=event.getDeviceId();
+			// Some controllers expose right stick as Z/RZ, others as RX/RY.
+			android.view.InputDevice d=event.getDevice();
+			if(d==null)return super.dispatchGenericMotionEvent(event);
+			int rx=d.getMotionRange(android.view.MotionEvent.AXIS_RX,event.getSource())!=null?
+					android.view.MotionEvent.AXIS_RX:android.view.MotionEvent.AXIS_Z;
+			keyboardController.gamepadMotion(device,
+				axis(event,android.view.MotionEvent.AXIS_X),axis(event,android.view.MotionEvent.AXIS_Y),
+				flat(event,android.view.MotionEvent.AXIS_X),flat(event,android.view.MotionEvent.AXIS_Y),
+				axis(event,rx),flat(event,rx),
+				axis(event,android.view.MotionEvent.AXIS_HAT_X),axis(event,android.view.MotionEvent.AXIS_HAT_Y),
+				Math.max(trigger(event,android.view.MotionEvent.AXIS_LTRIGGER),trigger(event,android.view.MotionEvent.AXIS_BRAKE)),
+				Math.max(trigger(event,android.view.MotionEvent.AXIS_RTRIGGER),trigger(event,android.view.MotionEvent.AXIS_GAS)));
+			return true;
 		}
 		return super.dispatchGenericMotionEvent(event);
 	}
