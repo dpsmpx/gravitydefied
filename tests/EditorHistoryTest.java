@@ -8,9 +8,11 @@ public class EditorHistoryTest {
     public static void main(String[] args) {
         EditorHistory h = new EditorHistory(2);
         int[] a={0,4,0,10,20}, b={1,4,0,12,20}, c={1,3,0,15,20}, d={1,3,0,17,20};
+        yes(!h.canUndo()&&!h.canRedo());
         yes(!h.record(a,a)); yes(h.undo(a)==null);
-        yes(h.record(a,b)); a[0]=99;
-        eq(h.undo(b),0,4,0,10,20); eq(h.redo(new int[]{0,4,0,10,20}),b);
+        yes(!h.canUndo()&&!h.canRedo());
+        yes(h.record(a,b)); yes(h.canUndo()&&!h.canRedo()); a[0]=99;
+        eq(h.undo(b),0,4,0,10,20); yes(!h.canUndo()&&h.canRedo()); eq(h.redo(new int[]{0,4,0,10,20}),b); yes(h.canUndo()&&!h.canRedo());
         yes(h.record(b,c)); yes(h.record(c,d));
         eq(h.undo(d),c); eq(h.undo(c),b); yes(h.undo(b)==null);
         yes(!h.record(b,b)); eq(h.redo(b),c);

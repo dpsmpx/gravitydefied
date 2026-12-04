@@ -246,3 +246,17 @@ assert "int first=Math.max(0,page.start-offset),last=Math.min(size,page.end-offs
 assert "packPage=EditorPage.forItem(ordinal);" in editor
 assert "screen.contentRevision()==revision" in editor and "select.accept(page.index+1)" in editor
 print("Bounded editor page view construction contracts PASS")
+
+# Editor rendering and hit tests use monotonic X bounds with a legacy full-scan fallback.
+editor_view=(root.parent/"Menu/MapEditorView.java").read_text()
+assert "EditorGeometry.strictlyIncreasingX(track.points.size(),pointX)" in editor_view
+assert "orderedX?EditorGeometry.lowerBoundX" in editor_view and "orderedX?EditorGeometry.upperBoundX" in editor_view
+assert "firstVisible-1" in editor_view and "endVisible+1" in editor_view
+assert "for(int i=firstVisible;i<endVisible;i++)" in editor_view
+assert "bestDistanceSquared" in editor_view and "firstAt(worldX(x-27f))" in editor_view
+assert "GDActivity.shared" not in editor_view and "palette=context.palette();" in editor_view
+assert "if(point.x==newX&&point.y==newY)return;" in editor_view
+assert editor_view.index("if(point.x==newX&&point.y==newY)return;")<editor_view.index("if(dragBefore==null)dragBefore=snapshot();")
+assert "if (movingPoint) dragBefore = snapshot();" not in editor_view
+assert "if(!history.canUndo())return false;" in editor_view and "if(!history.canRedo())return false;" in editor_view
+print("Editor viewport and history allocation contracts PASS")
