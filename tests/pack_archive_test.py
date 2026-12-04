@@ -200,9 +200,15 @@ assert "downloadFile.setOwnerCancelled(()->!ownerLive());" in legacy
 assert "installFileAsync(outputFile," in legacy and "},true);" in legacy
 verified=owned.split("public void downloadVerifiedCatalog(",1)[1].split("public void downloadLevel(",1)[0]
 assert "()->cancelled.get()||!ownerLive()" in verified and "finally{if(temp!=null)temp.delete();}" in verified
-assert "if(bundled){" in verified and "storageContext.getAssets().open(pack.bundledAsset())" in verified
-assert "verified=pack.verifyBundled(bytes);" in verified
-assert "}else bytes=MrgDownload.fetchVerified(" in verified
+bundled=owned.split("private synchronized long installBundledCatalog(",1)[1].split("public void downloadVerifiedCatalog(",1)[0]
+assert bundled.count("installedGeometry(")==1
+assert bundled.index("installedGeometry(")<bundled.index("if(found>0)return -found;")<bundled.index("storageContext.getAssets().open(pack.bundledAsset())")<bundled.index("pack.verifyBundled(bytes)")<bundled.index("return install(temp,")
+assert "finally{temp.delete();}" in bundled
+assert "if(bundled)result=installBundledCatalog(" in verified and "byte[] bytes=MrgDownload.fetchVerified(" in verified
+assert "if(bundled&&cancelled.get())return;" in verified
+lookup=owned.split("private long installedGeometry(",1)[1].split("private synchronized long installCatalogFile(",1)[0]
+assert "MrgValidator.matchesPackGeometry(" in lookup and "current.getAsBoolean()" in lookup
+assert "level.getCount(" not in lookup
 assert "switchPackAsync(gd,id,null,ok->" in verified
 download_file=(root.parent/"API/DownloadFile.java").read_text()
 assert "()->isCancelled()||ownerCancelled.getAsBoolean()" in download_file
