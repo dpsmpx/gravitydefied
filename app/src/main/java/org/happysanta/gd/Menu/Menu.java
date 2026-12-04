@@ -205,6 +205,12 @@ public class Menu
 	private Loader getLevelLoader(){return activityOwner.levelLoader;}
 	private LevelsManager getLevelsManager(){return activityOwner.levelsManager;}
 	private String getString(int resource){return activityOwner.getString(resource);}
+	private void showAlert(String title,String message,Runnable listener){
+		Helpers.showAlert(activityOwner,()->activityOwner.menu==this,title,message,listener);
+	}
+	private void showConfirm(String title,String message,Runnable onOk,Runnable onCancel){
+		Helpers.showConfirm(activityOwner,()->activityOwner.menu==this,title,message,onOk,onCancel);
+	}
 	private String[] getStringArray(int resource){return activityOwner.getResources().getStringArray(resource);}
 
 	public Menu(GDActivity owner) {
