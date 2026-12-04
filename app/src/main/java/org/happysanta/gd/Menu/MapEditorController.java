@@ -8,6 +8,7 @@ import android.widget.EditText;
 import org.happysanta.gd.GDActivity;
 import org.happysanta.gd.Levels.LevelPackEditor;
 import org.happysanta.gd.Levels.EditorGeometry;
+import org.happysanta.gd.Levels.EditorPackQueries;
 import org.happysanta.gd.Levels.LevelPackEditor.Pack;
 import org.happysanta.gd.Levels.LevelPackEditor.Track;
 import org.happysanta.gd.R;
@@ -196,7 +197,7 @@ public class MapEditorController {
         requestRead(current->{
             Level stored=levelsManager.getLeveL(id);
             if(stored==null)throw new java.io.IOException("Pack unavailable");
-            Pack loaded=levelsManager.readPack(stored);
+            Pack loaded=levelsManager.readPack(stored,current);
             if(loaded.name==null||loaded.name.isEmpty())loaded.name=stored.getName();
             if(loaded.author==null||loaded.author.isEmpty())loaded.author=stored.getAuthor();
             return loaded;
@@ -271,7 +272,7 @@ public class MapEditorController {
         }
 
         packScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_track_library), this::openLibrary));
-        packScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_export_draft), () -> getGDActivity().openMrgDraftExportPicker(workingPack.copy())));
+        packScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_export_draft), () -> getGDActivity().openMrgDraftExportPicker(workingPack)));
         packScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_save_copy), () -> savePack(false, true)));
         if(workingLevelId>0)packScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_overwrite), this::confirmOverwrite));
         packScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_use_pack), this::usePack));
@@ -379,14 +380,7 @@ public class MapEditorController {
         });
     }
     private boolean duplicateGeometry(Track track){
-        for(int group=0;group<LevelPackEditor.GROUPS;group++)for(Track other:workingPack.groups[group]){
-            if(other==track||other.points.size()!=track.points.size()||other.startIndex!=track.startIndex
-                    ||other.finishIndex!=track.finishIndex||other.startY!=track.startY||other.finishY!=track.finishY)continue;
-            boolean same=true;
-            for(int i=0;i<track.points.size();i++)if(other.points.get(i).x!=track.points.get(i).x||other.points.get(i).y!=track.points.get(i).y){same=false;break;}
-            if(same)return true;
-        }
-        return false;
+        return EditorPackQueries.hasDuplicate(workingPack,track);
     }
     private void validateTrack(Track track,boolean test){
         int[] xy=editorView.geometry();
@@ -616,9 +610,11 @@ public class MapEditorController {
             if(!current.getAsBoolean()||result.size()>=LIBRARY_LIMIT)break;
             if(pack.getId()==draftId)continue;
             try{
-                Pack source=levelsManager.readPack(pack);
+                ArrayList<LevelPackEditor.Match> matches=levelsManager.findEditorTracks(
+                        pack,needle,LIBRARY_LIMIT-result.size(),current);
                 if(!current.getAsBoolean())break;
-                collectTracks(result,pack.getName(),source,needle,difficulty);
+                for(LevelPackEditor.Match match:matches)
+                    result.add(new TrackRef(pack.getName(),difficulty[match.group],match.track,match.group,match.index));
             }catch(Exception ignored){
                 // One unavailable pack must not hide matches from the remaining packs.
             }
@@ -644,26 +640,8 @@ public class MapEditorController {
     }
 
     private String uniqueTrackName(String name) {
-        String base = name == null || name.isEmpty() ? getString(R.string.editor_new_track) : name;
-        String candidate = base;
-        int counter = 2;
-
-        while (containsTrackName(candidate)) {
-            candidate = base + " (" + counter + ")";
-            counter++;
-        }
-        return candidate;
-    }
-
-    private boolean containsTrackName(String name) {
-        for (int group = 0; group < LevelPackEditor.GROUPS; group++) {
-            for (Track track : workingPack.groups[group]) {
-                if (track.name.equalsIgnoreCase(name)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        String base=name==null||name.isEmpty()?getString(R.string.editor_new_track):name;
+        return EditorPackQueries.uniqueName(workingPack,base);
     }
 
     private void openMods() {

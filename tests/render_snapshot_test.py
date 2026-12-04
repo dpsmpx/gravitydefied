@@ -228,10 +228,17 @@ assert editor_read.count("current.getAsBoolean()&&guard.isValid()")>=2
 assert "if(!current.getAsBoolean())return;" in editor_read
 assert editor_read.index("menu.submitEditorRead(navigation,")<editor_read.index("read.load(current)")<editor_read.index("ownerActivity.runOnUiThread(")
 open_pack=editor.split("private void openPack(Level level)",1)[1].split("private void newPack()",1)[0]
-assert open_pack.index("requestRead(current->")<open_pack.index("levelsManager.readPack(stored)")<open_pack.index("},loaded->")<open_pack.index("workingPack=loaded;")
+assert open_pack.index("requestRead(current->")<open_pack.index("levelsManager.readPack(stored,current)")<open_pack.index("},loaded->")<open_pack.index("workingPack=loaded;")
 library_read=editor.split("private ArrayList<TrackRef> findTracks(",1)[1].split("private void addLibraryTrack(",1)[0]
 assert "workingPack" not in library_read and "workingLevelId" not in library_read
 assert "if(!current.getAsBoolean()||result.size()>=LIBRARY_LIMIT)break;" in library_read
+assert "levelsManager.findEditorTracks(" in library_read and "LIBRARY_LIMIT-result.size(),current" in library_read
+assert "levelsManager.readPack(" not in library_read
+assert "EditorPackQueries.hasDuplicate(workingPack,track)" in editor
+assert "EditorPackQueries.uniqueName(workingPack,base)" in editor
+assert "openMrgDraftExportPicker(workingPack)" in editor
+export=activity.split("public void openMrgDraftExportPicker(",1)[1].split("private void launchMrgExportPicker(",1)[0]
+assert export.index("pendingMrgExport!=0")<export.index("snapshot=draft.copy()")<export.index("new Thread(")
 assert "private static final int LIBRARY_LIMIT=100;" in editor and "if(result.size()>=LIBRARY_LIMIT)return;" in editor
 assert "requestRead(current->levelsManager.getAllInstalledLevels()" in editor
 assert "boolean submitEditorRead(long navigation,Runnable read)" in menu

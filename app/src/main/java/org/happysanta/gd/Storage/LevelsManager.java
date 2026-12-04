@@ -148,29 +148,32 @@ public class LevelsManager {
 		return new File(ownedLevelsDirectory(), DEFAULT_EDITED_MRG_NAME);
 	}
 
-	public LevelPackEditor.Pack readPack(Level level) throws Exception {
-		if (level == null) {
-			throw new IOException("No level pack");
+	private InputStream openEditablePack(Level level)throws IOException{
+		if(level==null)throw new IOException("No level pack");
+		if(level.getId()==1){
+			File edited=getDefaultEditedLevelsFile();
+			if(edited.isFile()&&edited.canRead())return new FileInputStream(edited);
+			return storageContext.getAssets().open("levels.mrg");
 		}
+		File file=ownedMrgFile(level.getId());
+		if(file==null||!file.isFile()||!file.canRead())throw new IOException("Unable to read level pack");
+		return new FileInputStream(file);
+	}
 
-		if (level.getId() == 1) {
-			File edited = getDefaultEditedLevelsFile();
-			if (edited.isFile() && edited.canRead()) {
-				try (InputStream in = new FileInputStream(edited)) {
-					return LevelPackEditor.read(in, level.getName(), level.getAuthor());
-				}
-			}
-			try (InputStream in = storageContext.getAssets().open("levels.mrg")) {
-				return LevelPackEditor.read(in, level.getName(), level.getAuthor());
-			}
-		}
+	public LevelPackEditor.Pack readPack(Level level)throws Exception{
+		return readPack(level,()->true);
+	}
 
-		File file = ownedMrgFile(level.getId());
-		if (file == null || !file.isFile() || !file.canRead()) {
-			throw new IOException("Unable to read level pack");
+	public LevelPackEditor.Pack readPack(Level level,java.util.function.BooleanSupplier current)throws IOException{
+		try(InputStream in=openEditablePack(level)){
+			return LevelPackEditor.read(in,level.getName(),level.getAuthor(),current);
 		}
-		try (InputStream in = new FileInputStream(file)) {
-			return LevelPackEditor.read(in, level.getName(), level.getAuthor());
+	}
+
+	public ArrayList<LevelPackEditor.Match> findEditorTracks(Level level,String query,int limit,
+	                                                        java.util.function.BooleanSupplier current)throws IOException{
+		try(InputStream in=openEditablePack(level)){
+			return LevelPackEditor.readMatching(in,query,limit,current);
 		}
 	}
 
