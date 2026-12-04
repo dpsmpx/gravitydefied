@@ -7,10 +7,6 @@ on:
         description: Publish verified APK as GitHub prerelease
         type: boolean
         default: false
-  push:
-    branches: [master]
-    paths:
-      - '.github/workflows/signed-release.yml'
 
 permissions:
   contents: read
@@ -24,7 +20,7 @@ jobs:
     # Never expose signing credentials to PR code or non-master branches.
     if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
         with:
@@ -40,8 +36,26 @@ jobs:
         with:
           gradle-version: "9.6.0"
           cache-provider: basic
+      - name: Restore verified MRG cache
+        id: mrg-cache
+        uses: actions/cache@v4
+        with:
+          path: .mrg-bundle/cache
+          key: gd-mrg-v1-${{ hashFiles('app/src/main/assets/mrg-catalog-v1.tsv') }}
+      - name: Check out pinned Wheelie MRG mirror
+        if: steps.mrg-cache.outputs.cache-hit != 'true'
+        uses: actions/checkout@v6
+        with:
+          repository: MihailPreis/Wheelie
+          ref: a11ab72e4e83fcd97031145a4bcb4a8985af9e24
+          path: .mrg-bundle/mirror
+          sparse-checkout: mods-src/packs
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Materialize complete deduplicated mod bundle
+        run: python3 tools/bundle_mrg_packs.py --acknowledge-rights --mirror-dir .mrg-bundle/mirror/mods-src/packs
       - name: Build unsigned release APK
-        run: gradle --no-daemon :app:assembleRelease
+        run: gradle --no-daemon -PbundledMods=true :app:assembleRelease
       - name: Sign and verify APK
         shell: bash
         env:
@@ -75,6 +89,10 @@ jobs:
           "$tools/apksigner" verify --verbose artifacts/GravityDefied-release.apk
           "$tools/zipalign" -c -P 16 4 artifacts/GravityDefied-release.apk
           (cd artifacts && sha256sum GravityDefied-release.apk > GravityDefied-release.apk.sha256)
+      - name: Verify all bundled mods in the signed APK
+        run: |
+          python3 tools/bundle_mrg_packs.py --apk artifacts/GravityDefied-release.apk --report artifacts/mod-bundle-size.json
+          cat artifacts/mod-bundle-size.json >> "$GITHUB_STEP_SUMMARY"
       - name: Upload signed APK and checksum
         uses: actions/upload-artifact@v4
         with:
@@ -82,6 +100,7 @@ jobs:
           path: |
             artifacts/GravityDefied-release.apk
             artifacts/GravityDefied-release.apk.sha256
+            artifacts/mod-bundle-size.json
           if-no-files-found: error
           retention-days: 30
 
@@ -104,6 +123,6 @@ jobs:
           set -euo pipefail
           (cd artifacts && sha256sum -c GravityDefied-release.apk.sha256)
           tag="signed-android-$GITHUB_RUN_NUMBER"
-          gh release create "$tag" artifacts/GravityDefied-release.apk artifacts/GravityDefied-release.apk.sha256 \
+          gh release create "$tag" artifacts/GravityDefied-release.apk artifacts/GravityDefied-release.apk.sha256 artifacts/mod-bundle-size.json \
             --target "$GITHUB_SHA" --title "Gravity Defied signed build #$GITHUB_RUN_NUMBER" \
             --prerelease --generate-notes

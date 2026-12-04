@@ -20,6 +20,10 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # Full APKs are built for the maintainer's branches; external PRs remain metadata-only.
+    env:
+      FULL_MOD_BUNDLE: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
 
     steps:
       - name: Check out source
@@ -241,21 +245,48 @@ jobs:
           python3 tests/highscore_storage_test.py
           python3 tests/menu_progress_test.py
 
+      - name: Restore verified MRG cache
+        if: env.FULL_MOD_BUNDLE == 'true'
+        id: mrg-cache
+        uses: actions/cache@v4
+        with:
+          path: .mrg-bundle/cache
+          key: gd-mrg-v1-${{ hashFiles('app/src/main/assets/mrg-catalog-v1.tsv') }}
+
+      - name: Check out pinned Wheelie MRG mirror
+        if: env.FULL_MOD_BUNDLE == 'true' && steps.mrg-cache.outputs.cache-hit != 'true'
+        uses: actions/checkout@v6
+        with:
+          repository: MihailPreis/Wheelie
+          ref: a11ab72e4e83fcd97031145a4bcb4a8985af9e24
+          path: .mrg-bundle/mirror
+          sparse-checkout: mods-src/packs
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Materialize complete deduplicated mod bundle
+        if: env.FULL_MOD_BUNDLE == 'true'
+        run: python3 tools/bundle_mrg_packs.py --acknowledge-rights --mirror-dir .mrg-bundle/mirror/mods-src/packs
+
       - name: Build debug APK
-        run: gradle --no-daemon :app:assembleDebug
+        run: gradle --no-daemon -PbundledMods="$FULL_MOD_BUNDLE" :app:assembleDebug
 
       - name: Verify APK
         run: |
           test -s app/build/outputs/apk/debug/app-debug.apk
           mkdir -p artifacts
           cp app/build/outputs/apk/debug/app-debug.apk artifacts/GravityDefied-debug.apk
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --version || true
-          ls -lh artifacts/GravityDefied-debug.apk
+          if [[ "$FULL_MOD_BUNDLE" == "true" ]]; then
+            python3 tools/bundle_mrg_packs.py --apk artifacts/GravityDefied-debug.apk --report artifacts/mod-bundle-size.json
+            cat artifacts/mod-bundle-size.json >> "$GITHUB_STEP_SUMMARY"
+          fi
+          (cd artifacts && sha256sum GravityDefied-debug.apk > GravityDefied-debug.apk.sha256)
+          ls -lh artifacts
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: GravityDefied-Android-debug
-          path: artifacts/GravityDefied-debug.apk
+          path: artifacts/
           if-no-files-found: error
           retention-days: 30
