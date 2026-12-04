@@ -51,12 +51,12 @@ public class LevelsMenuScreen extends MenuScreen {
 
 	public LevelsMenuScreen(String title, MenuScreen navTarget) {
 		super(title, navTarget);
-		listActivity=getGDActivity();
+		listActivity=ownerActivity;
 
 		elements = new Vector();
 		levels = new ArrayList<>();
 
-		Context context = getGDActivity();
+		Context context = ownerActivity;
 
 		// Create progress
 		progressWrap = new FrameLayout(context);
@@ -227,7 +227,7 @@ public class LevelsMenuScreen extends MenuScreen {
 	@Override
 	public void onShow() {
 		super.onShow();
-		GDActivity activity = getGDActivity();
+		GDActivity activity = ownerActivity;
 
 		if (leftFromScreen) {
 			clearList();
@@ -256,6 +256,7 @@ public class LevelsMenuScreen extends MenuScreen {
 
 	@Override
 	public void onHide(MenuScreen newMenu) {
+		super.onHide(newMenu);
 		GDActivity activity = listActivity;
 		Menu owner=activity.menu;
 
@@ -392,7 +393,7 @@ public class LevelsMenuScreen extends MenuScreen {
 	 * The task identity remains current until the final batch is rendered. */
 	protected class AsyncAddElements extends AsyncTask<Level[], Void, Void> {
 		private static final int BATCH_SIZE=12;
-		private final GDActivity activity=getGDActivity();
+		private final GDActivity activity=ownerActivity;
 		private final LevelsManager manager=activity.levelsManager;
 		private final Handler main=new Handler(Looper.getMainLooper());
 		private final boolean checkInstalled=getThis() instanceof DownloadLevelsMenuScreen;

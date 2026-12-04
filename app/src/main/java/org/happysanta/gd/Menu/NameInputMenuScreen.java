@@ -19,7 +19,7 @@ public class NameInputMenuScreen extends MenuScreen {
 	protected static final String CURSOR = "^";
 	protected static final int WORD_SPACE = 3;
 
-	protected static int wordWidth = 0;
+	protected final int wordWidth;
 
 	protected int cursorPosition = 0;
 	protected byte chars[];
@@ -29,16 +29,13 @@ public class NameInputMenuScreen extends MenuScreen {
 	protected MenuLinearLayout nameLayout;
 	protected MenuLinearLayout cursorLayout;
 
-	static {
-		wordWidth = getWordWidth();
-	}
-
 	public NameInputMenuScreen(String title, MenuScreen navTarget, byte nameChars[]) {
-		super(title, navTarget);
+ 		super(title, navTarget);
+		wordWidth=getWordWidth();
 
 		chars = nameChars;
 
-		Context context = getGDActivity();
+		Context context = ownerActivity;
 
 		nameTextViews = new MenuTextView[3];
 		cursorTextViews = new MenuTextView[3];
@@ -65,9 +62,9 @@ public class NameInputMenuScreen extends MenuScreen {
 	}
 
 	protected MenuTextView createTextView() {
-		Context context = getGDActivity();
+		Context context = ownerActivity;
 		MenuTextView textView = new MenuTextView(context);
-		textView.setTextColor(getGDActivity().palette().text);
+		textView.setTextColor(ownerActivity.palette().text);
 		textView.setTypeface(Global.robotoCondensedTypeface);
 		textView.setTextSize(ClickableMenuElement.TEXT_SIZE);
 		textView.setLayoutParams(new LinearLayout.LayoutParams(
@@ -77,8 +74,8 @@ public class NameInputMenuScreen extends MenuScreen {
 		return textView;
 	}
 
-	protected static int getWordWidth() {
-		Context context = getGDActivity();
+	protected int getWordWidth() {
+		Context context = ownerActivity;
 
 		String text = "W";
 		TextView textView = new TextView(context);
@@ -101,7 +98,7 @@ public class NameInputMenuScreen extends MenuScreen {
 
 			case MenuScreen.KEY_FIRE: // select
 				if (cursorPosition == 2) {
-					getGameMenu().setCurrentMenu(navTarget, false);
+					ownerActivity.menu.setCurrentMenu(navTarget, false);
 				} else {
 					cursorPosition++;
 					updateCursorPosition();

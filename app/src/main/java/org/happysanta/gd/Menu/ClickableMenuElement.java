@@ -21,6 +21,7 @@ public class ClickableMenuElement
 
 	public static final int TEXT_SIZE = 20;
 	public static final int PADDING_TOP = 5;
+	protected final org.happysanta.gd.GDActivity elementOwner=getGDActivity();
 	protected View textView;
 	protected String text;
 	protected View.OnTouchListener onTouchListener;
@@ -54,7 +55,7 @@ public class ClickableMenuElement
 
 	protected void createAllViews() {
 		final ClickableMenuElement self = this;
-		Context context = getGDActivity();
+		Context context = elementOwner;
 
 		layout = new LinearLayout(context);
 		layout.setOrientation(LinearLayout.HORIZONTAL);
@@ -70,7 +71,7 @@ public class ClickableMenuElement
 		onTouchListener = new View.OnTouchListener() {
 			@Override
 			public boolean onTouch(View view, MotionEvent motionEvent) {
-				if (disabled) return false;
+				if (disabled||!elementOwner.ownsLiveUi()) return false;
 
 				switch (motionEvent.getAction()) {
 					case MotionEvent.ACTION_DOWN:
@@ -116,7 +117,7 @@ public class ClickableMenuElement
 	}
 
 	protected View createMainView() {
-		Context context = getGDActivity();
+		Context context = elementOwner;
 		MenuTextView mtv = new MenuTextView(context);
 		mtv.setText(getTextForView());
 		mtv.setTextColor(defaultColorStateList());
@@ -132,7 +133,7 @@ public class ClickableMenuElement
 	}
 
 	protected ColorStateList defaultColorStateList() {
-		return org.happysanta.gd.ThemeViews.menuText(getGDActivity().palette());
+		return org.happysanta.gd.ThemeViews.menuText(elementOwner.palette());
 	}
 
 	@Override

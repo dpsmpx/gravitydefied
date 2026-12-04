@@ -199,13 +199,23 @@ public class Menu
 	// private Timer helmetRotationTimer;
 	// public int helmetAngle;
 
-	public Menu() {
+	private final GDActivity activityOwner;
+	private GDActivity getGDActivity(){return activityOwner;}
+	private GameView getGDView(){return activityOwner.gameView;}
+	private Loader getLevelLoader(){return activityOwner.levelLoader;}
+	private LevelsManager getLevelsManager(){return activityOwner.levelsManager;}
+	private String getString(int resource){return activityOwner.getString(resource);}
+	private String[] getStringArray(int resource){return activityOwner.getResources().getStringArray(resource);}
+
+	public Menu(GDActivity owner) {
+		activityOwner=java.util.Objects.requireNonNull(owner);
 		// Background color (instead of raster.png)
 		bgPaint = new Paint();
 		bgPaint.setColor(getGDActivity().palette().menuOverlay);
 	}
 
 	public void load(int step) {
+		if(!activityOwner.ownsLiveUi())return;
 		GDActivity activity = getGDActivity();
 		Loader loader = getLevelLoader();
 		LevelsManager levelsManager = getLevelsManager();
@@ -366,7 +376,7 @@ public class Menu
 			case 4:
 				retirePackLists();
 				final int presentationGroup=rebuildingPresentation?levelSelector.getSelectedOption():level.getSelectedLevel();
-				mainMenu = new MenuScreen(getString(R.string.main), null);
+				mainMenu = new MenuScreen(activityOwner,getString(R.string.main),null);
 				statisticsMenu = new MenuScreen(getString(R.string.player_statistics), mainMenu);
 				achievementsMenu = new MenuScreen(getString(R.string.achievements), statisticsMenu);
 				modeStatisticsMenu=new MenuScreen(getString(R.string.stats_modes),statisticsMenu);
@@ -633,7 +643,7 @@ public class Menu
 				// managerInstalledScreen.addItem(new TextMenuElement(getString(R.string.installed_levels_text)));
 
 				// Level screen
-				levelScreen = new MenuScreen("", null);
+				levelScreen = new MenuScreen(activityOwner,"",null);
 				break;
 		}
 	}
@@ -1520,6 +1530,7 @@ public class Menu
 		setCurrentMenuInternal(newMenu,flag,false);
 	}
 	private void setCurrentMenuInternal(MenuScreen newMenu,boolean flag,boolean finishPublication){
+		if(!activityOwner.ownsLiveUi()||activityOwner.menu!=this)return;
 		if(isPackSwitchInFlight()&&!installingPackPresentation&&!(finishPublication&&(finishReadInFlight||finishProgressInFlight)&&newMenu==finishedMenu))return;
 		if(arcadeOriginal!=null&&(newMenu==playMenu||newMenu==mainMenu)){
 			menuLoop.submit(()->restoreRandomArcade(newMenu));return;
@@ -1596,7 +1607,7 @@ public class Menu
 	}
 
 	private boolean currentHighScores(GDActivity gd,Loader loader,long packId,long revision,long generation,int group,int track){
-		return gd.alive&&!gd.isFinishing()&&!gd.isDestroyed()&&gd.isMenuShown()&&
+		return gd.ownsLiveUi()&&gd.menu==this&&gd.isMenuShown()&&
 			currentMenu==highScoreMenu&&trackStatsGeneration.get()==generation&&
 			getLevelLoader()==loader&&getLevelsManager().getCurrentId()==packId&&
 			loader.getSelectionRevision()==revision&&getSelectedLevel()==group&&getSelectedTrack()==track;
@@ -1819,7 +1830,7 @@ public class Menu
 	/** Only ordinary settings screens can rebuild their presentation. The game loop,
 	 * physics, race clock, loader, replay state and statistics stay attached to this Menu. */
 	private boolean canRefreshPresentation(GDActivity gd){
-		return gd.alive&&!gd.isFinishing()&&!gd.isDestroyed()&&gd.isMenuShown()&&
+		return gd.ownsLiveUi()&&gd.menu==this&&gd.isMenuShown()&&
 			gd.menu==this&&currentMenu==optionsMenu&&!rebuildingPresentation&&!isPackSwitchInFlight()&&
 			!gd.isEditorTest()&&!gd.isArcadeMode()&&!gd.isSpeedrunMode()&&!gd.isTrainingMode();
 	}
@@ -2454,7 +2465,7 @@ public class Menu
 		return screen!=null&&(screen==statisticsMenu||screen==modeStatisticsMenu||screen==achievementsMenu);
 	}
 	private boolean currentSummary(GDActivity gd,MenuScreen screen,long generation){
-		return gd.alive&&!gd.isFinishing()&&!gd.isDestroyed()&&gd.isMenuShown()&&
+		return gd.ownsLiveUi()&&gd.menu==this&&gd.isMenuShown()&&
 			currentMenu==screen&&trackStatsGeneration.get()==generation;
 	}
 	private void renderReadStatus(MenuScreen screen,int message){
@@ -2573,7 +2584,7 @@ public class Menu
 	}
 
 	private boolean currentTrackStats(GDActivity gd,Loader loader,long packId,long revision,long generation,int group,int track){
-		return gd.alive&&!gd.isFinishing()&&!gd.isDestroyed()&&gd.isMenuShown()&&
+		return gd.ownsLiveUi()&&gd.menu==this&&gd.isMenuShown()&&
 			currentMenu==trackStatisticsMenu&&trackStatsGeneration.get()==generation&&
 			getLevelLoader()==loader&&getLevelsManager().getCurrentId()==packId&&
 			loader.getSelectionRevision()==revision&&getSelectedLevel()==group&&getSelectedTrack()==track;

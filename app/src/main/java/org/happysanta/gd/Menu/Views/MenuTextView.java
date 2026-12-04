@@ -4,7 +4,6 @@ import android.content.Context;
 import android.graphics.Typeface;
 import android.widget.TextView;
 
-import static org.happysanta.gd.Helpers.runOnUiThread;
 
 public class MenuTextView extends TextView {
 
@@ -32,7 +31,7 @@ public class MenuTextView extends TextView {
 	}
 
 	public void setTextOnUiThread(final CharSequence sequence) {
-		runOnUiThread(new Runnable() {
+		MenuUi.dispatch(this,new Runnable() {
 			@Override
 			public void run() {
 				MenuTextView.super.setText(sequence);
@@ -42,7 +41,7 @@ public class MenuTextView extends TextView {
 
 	@Override
 	public void setTextSize(final float size) {
-		runOnUiThread(new Runnable() {
+		MenuUi.dispatch(this,new Runnable() {
 			@Override
 			public void run() {
 				MenuTextView.super.setTextSize(size);
@@ -52,7 +51,7 @@ public class MenuTextView extends TextView {
 
 	@Override
 	public void setTypeface(final Typeface typeface) {
-		runOnUiThread(new Runnable() {
+		MenuUi.dispatch(this,new Runnable() {
 			@Override
 			public void run() {
 				MenuTextView.super.setTypeface(typeface);
@@ -62,7 +61,7 @@ public class MenuTextView extends TextView {
 
 	@Override
 	public void setVisibility(final int visibility) {
-		runOnUiThread(new Runnable() {
+		MenuUi.dispatch(this,new Runnable() {
 			@Override
 			public void run() {
 				MenuTextView.super.setVisibility(visibility);

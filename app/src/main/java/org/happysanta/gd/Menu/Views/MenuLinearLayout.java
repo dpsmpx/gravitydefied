@@ -5,7 +5,6 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.widget.LinearLayout;
 
-import static org.happysanta.gd.Helpers.runOnUiThread;
 
 public class MenuLinearLayout extends LinearLayout {
 
@@ -22,7 +21,7 @@ public class MenuLinearLayout extends LinearLayout {
 
 	@Override
 	public void removeAllViews() {
-		runOnUiThread(new Runnable() {
+		MenuUi.dispatch(this,new Runnable() {
 			@Override
 			public void run() {
 				MenuLinearLayout.super.removeAllViews();
@@ -32,7 +31,7 @@ public class MenuLinearLayout extends LinearLayout {
 
 	@Override
 	public void setVisibility(final int visibility) {
-		runOnUiThread(new Runnable() {
+		MenuUi.dispatch(this,new Runnable() {
 			@Override
 			public void run() {
 				MenuLinearLayout.super.setVisibility(visibility);
@@ -42,7 +41,7 @@ public class MenuLinearLayout extends LinearLayout {
 
 	@Override
 	public void addView(final View view) {
-		runOnUiThread(new Runnable() {
+		MenuUi.dispatch(this,new Runnable() {
 			@Override
 			public void run() {
 				MenuLinearLayout.super.addView(view);
@@ -52,7 +51,7 @@ public class MenuLinearLayout extends LinearLayout {
 
 	@Override
 	public void setPadding(final int left, final int top, final int right, final int bottom) {
-		runOnUiThread(new Runnable() {
+		MenuUi.dispatch(this,new Runnable() {
 			@Override
 			public void run() {
 				MenuLinearLayout.super.setPadding(left, top, right, bottom);
