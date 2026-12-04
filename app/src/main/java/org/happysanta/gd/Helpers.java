@@ -98,21 +98,16 @@ public class Helpers {
 	}
 
 	public static Bitmap loadBitmapFromDrawable(int id) {
-		BitmapFactory.Options options = null;
-		if (!isSDK11OrHigher()) {
-			options = new BitmapFactory.Options();
-			options.inPreferredConfig = Bitmap.Config.ARGB_8888;
-		}
-		return BitmapFactory.decodeResource(getGDActivity().getResources(), id);
+		return BitmapFactory.decodeResource(GDApplication.resourcesContext().getResources(), id);
 	}
 
 	public static Bitmap loadBitmapFromAsset(String name) throws IOException {
 		if (name.startsWith("/")) name = name.substring(1);
-		Bitmap bmp = null;
-		InputStream s = getGDActivity().getAssets().open(name);
-		bmp = BitmapFactory.decodeStream(s);
-		s.close();
-		return bmp;
+		try(InputStream source=GDApplication.resourcesContext().getAssets().open(name)){
+			Bitmap bitmap=BitmapFactory.decodeStream(source);
+			if(bitmap==null)throw new IOException("Unable to decode bitmap");
+			return bitmap;
+		}
 	}
 
 	public static void logDebug(String s) {

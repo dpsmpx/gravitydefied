@@ -27,9 +27,10 @@ public class Bitmap {
 	public final static int BLUELEG = 101;
 	public final static int BLUEBODY = 102;
 
-	public android.graphics.Bitmap bitmap;
-	protected static GDBitmapHolder holders[];
-	protected static Bitmap empty = null;
+	// Process-wide immutable sprite references; decoding uses application resources only.
+	public final android.graphics.Bitmap bitmap;
+	private static final GDBitmapHolder[] holders;
+	private static final Bitmap empty;
 
 	Bitmap(android.graphics.Bitmap b) {
 		bitmap = b;
@@ -113,7 +114,7 @@ public class Bitmap {
 			return get(BIKER, index - 100);
 		}
 
-		if (holders.length >= index - 1) {
+		if (index>=0&&index<holders.length) {
 			GDBitmapHolder holder = holders[index];
 
 			if (holder != null && !holder.isArray && holder.bitmap != null) {
@@ -125,9 +126,9 @@ public class Bitmap {
 	}
 
 	public static Bitmap get(int index, int arrayIndex) {
-		if (holders.length >= index - 1) {
+		if (index>=0&&index<holders.length) {
 			GDBitmapHolder holder = holders[index];
-			if (holder != null && holder.isArray && holder.bitmaps != null && holder.bitmaps.length >= arrayIndex - 1) {
+			if (holder != null && holder.isArray && holder.bitmaps != null && arrayIndex>=0&&arrayIndex<holder.bitmaps.length) {
 				return holder.bitmaps[arrayIndex];
 			}
 		}
@@ -165,17 +166,19 @@ public class Bitmap {
 
 	private static class GDBitmapHolder {
 
-		public Bitmap bitmap = null;
-		public Bitmap bitmaps[] = null;
-		public boolean isArray = false;
+		private final Bitmap bitmap;
+		private final Bitmap[] bitmaps;
+		private final boolean isArray;
 
 		GDBitmapHolder(Bitmap bitmap) {
 			this.bitmap = bitmap;
+			this.bitmaps=null;
+			this.isArray=false;
 		}
 
 		GDBitmapHolder(Bitmap bitmaps[]) {
-			this.bitmaps = new Bitmap[bitmaps.length];
-			System.arraycopy(bitmaps, 0, this.bitmaps, 0, bitmaps.length);
+			this.bitmap=null;
+			this.bitmaps=bitmaps.clone();
 			isArray = true;
 		}
 

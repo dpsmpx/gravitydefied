@@ -66,4 +66,26 @@ assert "collisionBudgetAborts++;m_mZ=true;return 5;" in p
 assert "Physics.m_hI" not in activity+menu and "Physics.m_foraI" not in v
 level=(root.parent/"Levels/Level.java").read_text()
 assert "view.isTrackShadowsEnabled()" in level and "getLevelLoader()" not in level
+bitmap=(root/"Bitmap.java").read_text()
+assert "public final android.graphics.Bitmap bitmap;" in bitmap
+assert "private static final GDBitmapHolder[] holders;" in bitmap
+assert "index>=0&&index<holders.length" in bitmap
+assert "arrayIndex>=0&&arrayIndex<holder.bitmaps.length" in bitmap
+helpers=(root.parent/"Helpers.java").read_text()
+decode=helpers.split("public static Bitmap loadBitmapFromDrawable(",1)[1].split("public static void logDebug(",1)[0]
+assert "getGDActivity()" not in decode and "GDApplication.resourcesContext()" in decode
+assert "try(InputStream source=" in decode
+global_resources=(root.parent/"Global.java").read_text()
+assert "getGDActivity()" not in global_resources and "GDApplication.resourcesContext()" in global_resources
+helmet=(root.parent/"Menu/Views/MenuHelmetView.java").read_text()
+assert "private final HelmetSelection<MenuHelmetView> selection;" in helmet
+assert "getHelmetSelection()" in helmet and "getHelmetSelection()" in activity
+assert "lastActive" not in helmet and "clearStaticFields" not in helmet+activity
+assert "private int angle = 0;" in helmet and "private long angleLastMs = 0;" in helmet
+assert "SystemClock.elapsedRealtime()" in helmet
+assert "if(show&&isAttachedToWindow()&&isShown()&&getWindowVisibility()==VISIBLE)" in helmet
+assert "postInvalidateDelayed(angleInterval)" in helmet and "helmetDestination.set(" in helmet
+assert "selection.set(this,show,checkLast,MenuHelmetView::setHelmetVisible)" in helmet
+selection=(root.parent/"Menu/Views/HelmetSelection.java").read_text()
+assert "WeakReference<T> active" in selection and "public synchronized void set(" in selection
 print("Render snapshot, owner isolation and live settings presentation contracts PASS")
