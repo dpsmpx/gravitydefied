@@ -132,8 +132,16 @@ library=activity.split("private boolean replayLibraryLive(",1)[1].split("private
 for guard in ("ownsLiveUi()", "menu == ownerMenu", "ownerMenu.getCurrentMenu() == screen", "levelLoader == loader", "levelsManager == manager", "loader.getSelectionRevision() == revision", "libraryGeneration.get() == generation"):
     assert guard in library
 assert library.index("libraryGeneration.incrementAndGet()")<library.index("loader.readReplayTrack(")
-assert library.count("replayLibraryLive(ownerMenu,screen,loader,manager,revision,opening)")>=3
-assert library.count("replayLibraryLive(ownerMenu,screen,loader,manager,revision,generation)")>=2
+assert library.count("replayLibraryLive(ownerMenu,screen,loader,manager,revision,opening,navigation,group,track,league)")>=3
+assert library.count("replayLibraryLive(ownerMenu,screen,loader,manager,revision,generation,navigation,group,track,league)")>=2
+assert "ownerMenu.isReplayLibraryContext(screen,navigation,group,track,league)" in library
+prepare=library.split("public void showReplayLibrary(",1)[1].split("private void showPreparedReplayLibrary(",1)[0]
+assert prepare.index("ownerMenu.submitReplayLibraryRead(navigation")<prepare.index("loader.readReplayTrack(")<prepare.index("ReplayIdentity.hashGeometry(")<prepare.index("runOnUiThread(")<prepare.index("showPreparedReplayLibrary(")
+assert "new AlertDialog.Builder" not in prepare
+assert "return menuReads.submit(navigation,read);" in menu
+assert "trackStatsGeneration.get()==navigation" in menu
+assert "getSelectedLevel()==group&&getSelectedTrack()==track&&leagueSelector.getSelectedOption()==league" in menu
+assert "final long navigation=replayNavigationGeneration();" in menu
 picker=activity.split("private void launchReplayPicker(",1)[1].split("private void showReplayResult(",1)[0]
 assert "if (!ownsLiveUi() || pendingReplayIdentity != null) return;" in picker
 assert "if(gd.ownsLiveUi()&&currentFinishRead(gd,manager))requestClassicFinishScores" in menu
@@ -141,3 +149,12 @@ assert "gd.levelsManager==manager&&packRecoveryRequired&&!packSwitchInFlight" in
 assert "if(ownerLive())gd.openMrgFilePicker();" in manager
 assert "if(ownerLive())downloadLevelFrom(level,callback,fallback);" in manager
 print("Direct dialog and replay library owner contracts PASS")
+
+# Viewer uses the already differential-tested caller-owned interpolation buffer.
+viewer=(root.parent/"Menu/ReplayViewerDialog.java").read_text()
+assert "private final Replay.Pose pose = new Replay.Pose();" in viewer
+assert "if (!replay.samplePoseAt(position, pose)) return;" in viewer
+assert "replay.getFrameAt(" not in viewer and "Replay.Frame f" not in viewer
+assert "if (!activity.ownsLiveUi() || saved == null || saved.replay.isEmpty()) return;" in viewer
+assert "if (!activity.ownsLiveUi()) { dialog.dismiss(); return; }" in viewer
+print("Replay viewer scratch pose and lifecycle contracts PASS")

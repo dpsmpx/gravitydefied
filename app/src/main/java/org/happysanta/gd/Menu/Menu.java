@@ -80,6 +80,17 @@ public class Menu
 		menuReads.invalidate(generation);
 		return generation;
 	}
+	/** Replay geometry shares the bounded, lifecycle-owned menu read worker. */
+	public long replayNavigationGeneration(){return trackStatsGeneration.get();}
+	public boolean isReplayLibraryContext(MenuScreen screen,long navigation,int group,int track,int league){
+		return activityOwner.ownsLiveUi()&&activityOwner.menu==this&&activityOwner.isMenuShown()
+				&&!isPackSwitchInFlight()&&screen==playMenu&&currentMenu==screen
+				&&trackStatsGeneration.get()==navigation
+				&&getSelectedLevel()==group&&getSelectedTrack()==track&&leagueSelector.getSelectedOption()==league;
+	}
+	public boolean submitReplayLibraryRead(long navigation,Runnable read){
+		return menuReads.submit(navigation,read);
+	}
 	public void cancelTrackStart(){trackStartGeneration.incrementAndGet();}
 	public void wakeLoop(){menuLoop.signal();}
 	private volatile Loader.RestorePoint editorOriginal;
@@ -1914,7 +1925,12 @@ public class Menu
 		}
 		if (item == replayLibraryAction) {
 			final int group = getSelectedLevel(), track = getSelectedTrack(), league = leagueSelector.getSelectedOption();
-			gd.runOnUiThread(() -> { if (gd.ownsLiveUi() && gd.menu==this && currentMenu == playMenu) gd.showReplayLibrary(group, track, league); });
+			final long navigation=replayNavigationGeneration();
+			final MenuScreen screen=currentMenu;
+			gd.runOnUiThread(() -> {
+				if(isReplayLibraryContext(screen,navigation,group,track,league))
+					gd.showReplayLibrary(group,track,league);
+			});
 			return;
 		}
 		if (item == ghostModeAction) {

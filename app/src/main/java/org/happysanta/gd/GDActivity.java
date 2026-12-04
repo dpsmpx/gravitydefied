@@ -1595,61 +1595,85 @@ public class GDActivity extends Activity implements Runnable {
 
     private boolean replayLibraryLive(org.happysanta.gd.Menu.Menu ownerMenu,
                                       org.happysanta.gd.Menu.MenuScreen screen, Loader loader,
-                                      LevelsManager manager, long revision, long generation) {
+                                      LevelsManager manager, long revision, long generation,
+                                      long navigation, int group, int track, int league) {
         return ownsLiveUi() && isMenuShown() && menu == ownerMenu && ownerMenu.getCurrentMenu() == screen
                 && levelLoader == loader && levelsManager == manager
-                && loader.getSelectionRevision() == revision && libraryGeneration.get() == generation;
+                && loader.getSelectionRevision() == revision && libraryGeneration.get() == generation
+                && ownerMenu.isReplayLibraryContext(screen,navigation,group,track,league);
     }
 
     public void showReplayLibrary(int group, int track, int league) {
         if (!ownsLiveUi() || !isMenuShown() || menu == null || levelLoader == null || levelsManager == null) return;
         final org.happysanta.gd.Menu.Menu ownerMenu = menu;
         final org.happysanta.gd.Menu.MenuScreen screen = ownerMenu.getCurrentMenu();
-        if (screen == null) return;
+        final long navigation = ownerMenu.replayNavigationGeneration();
+        if (!ownerMenu.isReplayLibraryContext(screen,navigation,group,track,league)) return;
         final Loader loader = levelLoader;
         final LevelsManager manager = levelsManager;
-        final long revision = loader.getSelectionRevision();
+        final long revision = loader.getSelectionRevision(), packId = manager.getCurrentId();
         final long opening = libraryGeneration.incrementAndGet();
         ReplayStore.cancelReads(libraryReadOwner);
-        try {
-            org.happysanta.gd.Levels.Level geometry = loader.readReplayTrack(group, track);
-            ReplayIdentity identity = new ReplayIdentity(manager.getCurrentId(), group, track, league,
-                    ReplayIdentity.hashGeometry(geometry.startX, geometry.startY, geometry.finishX, geometry.finishY,
-                            geometry.m_gotoI, geometry.m_forI, geometry.points, geometry.pointsCount));
-            if (!replayLibraryLive(ownerMenu,screen,loader,manager,revision,opening)) return;
-            String[] options = {getString(R.string.ghost_best), getString(R.string.ghost_last),
-                    getString(R.string.ghost_imported), getString(R.string.replay_import)};
-            new AlertDialog.Builder(this).setTitle(R.string.replay_library)
-                    .setItems(options, (d, index) -> {
-                        if (!replayLibraryLive(ownerMenu,screen,loader,manager,revision,opening)) return;
-                        if (index == 3) {
-                            launchReplayPicker(identity, null);
+        boolean accepted = ownerMenu.submitReplayLibraryRead(navigation, () -> {
+            if (!replayLibraryLive(ownerMenu,screen,loader,manager,revision,opening,navigation,group,track,league)) return;
+            try {
+                org.happysanta.gd.Levels.Level geometry = loader.readReplayTrack(group, track);
+                ReplayIdentity identity = new ReplayIdentity(packId, group, track, league,
+                        ReplayIdentity.hashGeometry(geometry.startX, geometry.startY, geometry.finishX, geometry.finishY,
+                                geometry.m_gotoI, geometry.m_forI, geometry.points, geometry.pointsCount));
+                runOnUiThread(() -> {
+                    if (!replayLibraryLive(ownerMenu,screen,loader,manager,revision,opening,navigation,group,track,league)
+                            || manager.getCurrentId()!=packId) return;
+                    showPreparedReplayLibrary(ownerMenu,screen,loader,manager,revision,opening,navigation,geometry,identity);
+                });
+            } catch (Exception e) {
+                logDebug("Replay library preparation failed");
+                runOnUiThread(() -> {
+                    if (replayLibraryLive(ownerMenu,screen,loader,manager,revision,opening,navigation,group,track,league))
+                        showReplayResult(false);
+                });
+            }
+        });
+        if (accepted) android.widget.Toast.makeText(this,R.string.please_wait,android.widget.Toast.LENGTH_SHORT).show();
+        else if (replayLibraryLive(ownerMenu,screen,loader,manager,revision,opening,navigation,group,track,league))
+            showReplayResult(false);
+    }
+
+    private void showPreparedReplayLibrary(org.happysanta.gd.Menu.Menu ownerMenu,
+                                           org.happysanta.gd.Menu.MenuScreen screen, Loader loader,
+                                           LevelsManager manager, long revision, long opening, long navigation,
+                                           org.happysanta.gd.Levels.Level geometry, ReplayIdentity identity) {
+        final int group=identity.group, track=identity.track, league=identity.league;
+        if (!replayLibraryLive(ownerMenu,screen,loader,manager,revision,opening,navigation,group,track,league)) return;
+        String[] options = {getString(R.string.ghost_best), getString(R.string.ghost_last),
+                getString(R.string.ghost_imported), getString(R.string.replay_import)};
+        new AlertDialog.Builder(this).setTitle(R.string.replay_library)
+                .setItems(options, (d, index) -> {
+                    if (!replayLibraryLive(ownerMenu,screen,loader,manager,revision,opening,navigation,group,track,league)) return;
+                    if (index == 3) {
+                        launchReplayPicker(identity, null);
+                        return;
+                    }
+                    ReplayStore.Slot slot = ReplayStore.Slot.values()[index];
+                    final long generation=libraryGeneration.incrementAndGet();
+                    boolean queued=ReplayStore.loadAsync(identity,slot,libraryReadOwner,saved->runOnUiThread(()->{
+                        if (!replayLibraryLive(ownerMenu,screen,loader,manager,revision,generation,navigation,group,track,league)
+                                || manager.getCurrentId()!=identity.packId) return;
+                        if(saved==null){
+                            new AlertDialog.Builder(this).setMessage(R.string.replay_unavailable)
+                                    .setPositiveButton(android.R.string.ok,null).show();
                             return;
                         }
-                        ReplayStore.Slot slot = ReplayStore.Slot.values()[index];
-                        final long generation=libraryGeneration.incrementAndGet();
-                        boolean queued=ReplayStore.loadAsync(identity,slot,libraryReadOwner,saved->runOnUiThread(()->{
-                            if (!replayLibraryLive(ownerMenu,screen,loader,manager,revision,generation)
+                        String[] actions={getString(R.string.replay_view),getString(R.string.replay_export)};
+                        new AlertDialog.Builder(this).setTitle(options[index]).setItems(actions,(dd,action)->{
+                            if (!replayLibraryLive(ownerMenu,screen,loader,manager,revision,generation,navigation,group,track,league)
                                     || manager.getCurrentId()!=identity.packId) return;
-                            if(saved==null){
-                                new AlertDialog.Builder(this).setMessage(R.string.replay_unavailable)
-                                        .setPositiveButton(android.R.string.ok,null).show();
-                                return;
-                            }
-                            String[] actions={getString(R.string.replay_view),getString(R.string.replay_export)};
-                            new AlertDialog.Builder(this).setTitle(options[index]).setItems(actions,(dd,action)->{
-                                if (!replayLibraryLive(ownerMenu,screen,loader,manager,revision,generation)
-                                        || manager.getCurrentId()!=identity.packId) return;
-                                if(action==0)ReplayViewerDialog.show(this,geometry,saved);
-                                else launchReplayPicker(identity,slot);
-                            }).setNegativeButton(R.string.back,null).show();
-                        }));
-                        if(!queued)showReplayResult(false);
-                    }).setNegativeButton(R.string.back, null).show();
-        } catch (Exception e) {
-            logDebug("Replay library: " + e);
-            if (replayLibraryLive(ownerMenu,screen,loader,manager,revision,opening)) showReplayResult(false);
-        }
+                            if(action==0)ReplayViewerDialog.show(this,geometry,saved);
+                            else launchReplayPicker(identity,slot);
+                        }).setNegativeButton(R.string.back,null).show();
+                    }));
+                    if(!queued)showReplayResult(false);
+                }).setNegativeButton(R.string.back, null).show();
     }
 
     private void launchReplayPicker(ReplayIdentity identity, ReplayStore.Slot slot) {
