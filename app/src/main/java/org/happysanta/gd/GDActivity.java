@@ -2096,22 +2096,33 @@ public class GDActivity extends Activity implements Runnable {
 	}
 
 	public void sendKeyboardLogs() {
-		final ProgressDialog progressDialog = ProgressDialog.show(this, getString(R.string.please_wait), getString(R.string.please_wait), true);
-		API.sendKeyboardLogs(keyboardController.getLog(), new ResponseHandler() {
-			@Override
-			public void onResponse(Response response) {
-				progressDialog.dismiss();
-				keyboardController.clearLogBuffer();
-				Helpers.showAlert(getString(R.string.ok), "Done", null);
-			}
+		runOnUiThread(() -> {
+			if (!ownsLiveUi() || keyboardController == null) return;
+			final ProgressDialog progressDialog = ProgressDialog.show(this, getString(R.string.please_wait), getString(R.string.please_wait), true);
+			API.sendKeyboardLogs(keyboardController.getLog(), new ResponseHandler() {
+				@Override
+				public void onResponse(Response response) {
+					finishKeyboardLogs(progressDialog, true);
+				}
 
-			@Override
-			public void onError(APIException error) {
-				progressDialog.dismiss();
-				Helpers.showAlert(getString(R.string.error), "Unable to send logs. Maybe log is empty?", null);
-			}
+				@Override
+				public void onError(APIException error) {
+					finishKeyboardLogs(progressDialog, false);
+				}
+			});
 		});
 	}
+
+	private void finishKeyboardLogs(ProgressDialog progressDialog, boolean success) {
+		runOnUiThread(() -> {
+			if (!ownsLiveUi()) return;
+			progressDialog.dismiss();
+			if (success) keyboardController.clearLogBuffer();
+			Helpers.showAlert(this, null, getString(success ? R.string.ok : R.string.error),
+					success ? "Done" : "Unable to send logs. Maybe log is empty?", null);
+		});
+	}
+
 
 	private class ButtonCoords {
 
