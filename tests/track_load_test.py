@@ -10,19 +10,20 @@ with tempfile.TemporaryDirectory() as tmp:
         "android/content/SharedPreferences":'package android.content; public interface SharedPreferences {long getLong(String key,long fallback); String getString(String key,String fallback); Editor edit(); interface Editor {Editor putLong(String key,long value); Editor putString(String key,String value); void apply();}}',
         "GDActivity":'package org.happysanta.gd; public class GDActivity { public static GDActivity shared; public Assets getAssets(){return new Assets();} public static class Assets {public java.io.InputStream open(String s)throws java.io.IOException{throw new java.io.IOException();}}}',
         "Helpers":'package org.happysanta.gd; public class Helpers {public static org.happysanta.gd.Levels.Loader getLevelLoader(){return null;} public static void logDebug(String s){}}',
-        "Game/GameView":'package org.happysanta.gd.Game; public class GameView {public void setColor(int a,int b,int c){} public void _aIIIV(int a,int b,int c,int d){} public void drawStartFlag(int a,int b){} public void drawFinishFlag(int a,int b){} public boolean isTrackShadowsEnabled(){return true;}}',
-        "Game/Physics":'package org.happysanta.gd.Game; public class Physics {public static int[] m_foraI={0x1c000,0x10000,32768}; public static int _doIII(int x,int y){int a=Math.abs(x),b=Math.abs(y);return (int)(64448L*Math.max(a,b)>>16)+(int)(28224L*Math.min(a,b)>>16);}}',
-        "Menu/SimpleMenuElement":'package org.happysanta.gd.Menu; public class SimpleMenuElement {public int x,y,m_eI,m_dI;}',
+        "Game/GameView":'package org.happysanta.gd.Game; public class GameView {public void setColor(int a,int b,int c){} public void _aIIIV(int a,int b,int c,int d){} public void _aIIIV(int a,int b,int c,int d,int e){} public void drawStartFlag(int a,int b){} public void drawFinishFlag(int a,int b){} public void drawFender(float a,float b,int c){} public void drawEngine(float a,float b,int c){} public void drawLine(int a,int b,int c,int d){} public void drawWheel(float a,float b,int c){} public void drawLineWheel(float a,float b,int c){} public void drawBikerPart(int a,int b,int c,int d,int e,int f){} public void drawHelmet(float a,float b,int c){} public void drawSteering(int a,int b){} public void _tryvV(){} public void translateCanvas(float a,float b){} public void restoreCanvas(int a){} public void _ifIIIV(int a,int b,int c,int d){} public int saveCanvas(){return 0;} public boolean isMenuShown(){return false;} public boolean isTrackShadowsEnabled(){return true;}}',
+        "Menu/SimpleMenuElement":'package org.happysanta.gd.Menu; public class SimpleMenuElement {public int x,y,m_bI,m_eI,m_dI,m_gotoI,m_nullI,m_longI,m_fI; public void init(){x=y=m_bI=m_eI=m_dI=m_gotoI=m_nullI=m_longI=m_fI=0;}}',
     }
     sources=[]
     for name,src in stubs.items():
         p=t/(name+".java");p.parent.mkdir(parents=True,exist_ok=True);p.write_text(src);sources.append(str(p))
     sources += [str(root/"Levels"/(name+".java")) for name in ("Loader","Level","Reader","LevelHeader","MrgValidator","InvalidTrackException","PerspectiveProjection")]
     sources.append(str(root/"Storage/ReplayIdentity.java"))
+    sources.append(str(root/"Storage/Replay.java"))
+    sources += [str(root/"Game"/(name+".java")) for name in ("Physics","FPMath","k","RaceTelemetry")]
     sources.append(str(root/"Storage/SpeedrunRecords.java"))
     sources += [str(root/"Game"/(name+".java")) for name in ("SpeedrunSession","SpeedrunPrefetch")]
     subprocess.run(["javac","-d",str(t),*sources,"tests/TrackLoadTest.java","tests/SpeedrunPrefetchTest.java","tests/SpeedrunRecordsTest.java"],check=True)
-    subprocess.run(["java","-cp",str(t),"TrackLoadTest"],check=True)
+    subprocess.run(["java","-cp",str(t),"TrackLoadTest"],check=True,timeout=45)
     subprocess.run(["java","-cp",str(t),"SpeedrunPrefetchTest"],check=True)
     subprocess.run(["java","-cp",str(t),"SpeedrunRecordsTest"],check=True)
 menu=(root/"Menu/Menu.java").read_text()

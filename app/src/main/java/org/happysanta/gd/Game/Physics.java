@@ -24,28 +24,30 @@ public class Physics {
 	public static final int m_acI = 3;
 	public static final int m_newI = 4;
 	public static final int m_ZI = 5 */
-	public static int m_YI;
-	public static int m_voidI;
-	public static int m_gI;
-	public static int m_fI;
-	public static int m_eI;
-	public static int m_aeI;
-	public static int m_adI;
-	public static int m_yI;
-	public static int m_qI;
-	public static int m_xI;
-	public static int m_foraI[] = {
+	private int m_YI=1310;
+	private int m_voidI=0x190000;
+	private int m_gI;
+	private int m_fI;
+	private int m_eI;
+	private int m_aeI;
+	private int m_adI;
+	private int m_yI;
+	private int m_qI;
+	private int m_xI;
+	private static final int[] m_foraI = {
 			0x1c000, 0x10000, 32768
 	};
-	public static int m_PI;
-	public static int m_jI;
-	public static int m_QI;
-	public static int m_charI;
-	public static int m_abI;
-	public static int m_WI;
-	public static int m_AI;
-	public static int m_longI;
-	public static int m_hI = 0;
+	private int m_PI;
+	private int m_jI;
+	private int m_QI;
+	private int m_charI;
+	private int m_abI;
+	private int m_WI;
+	private int m_AI;
+	private int m_longI;
+	private volatile int m_hI = 0;
+	public int getLeague(){return m_hI;}
+	public static int bodyRadius(int index){return m_foraI[index];}
 	// private final int m_pI = 3276;
 	private final int m_KaaI[][] = {
 			{
@@ -268,7 +270,8 @@ public class Physics {
 		m_nI = 0;
 		m_GI = 0xa0000;
 		m_lf = f1;
-		_doZV(true);
+		// Fully initialize coefficients before constructing integration buffers.
+		setLeague(0);
 		m_vZ = false;
 		_charvV();
 		m_IZ = false;
@@ -307,7 +310,7 @@ public class Physics {
 		}
 	}
 
-	public void _byteIV(int j) {
+	public synchronized void _byteIV(int j) {
 		m_zI = j;
 		switch (j) {
 			case 1: // '\001'
@@ -712,14 +715,22 @@ public class Physics {
 		return m_Hak[1].m_ifan[m_waI].x > m_lf._dovI() || m_Hak[2].m_ifan[m_waI].x > m_lf._dovI();
 	}
 
+	// A malformed or wedged collision must never monopolize the game worker.
+	private static final int MAX_COLLISION_SUBSTEPS=512,MAX_CONTACT_PASSES=32;
+	private long collisionBudgetAborts;
+	public synchronized long getCollisionBudgetAborts(){return collisionBudgetAborts;}
+	private int abortCollisionStep(){collisionBudgetAborts++;m_mZ=true;return 5;}
+
 	private int _uII(int j) {
 		boolean flag = m_RZ;
 		int i1 = 0;
 		int j1 = j;
 		int j2;
+		int substeps=0;
 		do {
 			if (i1 >= j)
 				break;
+			if(++substeps>MAX_COLLISION_SUBSTEPS)return abortCollisionStep();
 			_aaIV(j1 - i1);
 			int k1;
 			if (!flag && _longvZ())
@@ -730,6 +741,7 @@ public class Physics {
 				return k1 == 3 ? 1 : 2;
 			if (k1 == 0) {
 				int midpoint = i1 + j1 >> 1;
+				if(midpoint<=i1)return abortCollisionStep();
 				if ((midpoint - i1 >= 0 ? midpoint - i1 : -(midpoint - i1)) < 8) {
 					_caIV(m_waI);
 					if (_baII(m_waI) == 0)
@@ -747,8 +759,10 @@ public class Physics {
 				j1 = i1 + j1 >> 1;
 			} else {
 				int i2;
+				int contacts=0;
 				if (k1 == 1)
 					do {
+						if(++contacts>MAX_CONTACT_PASSES)return abortCollisionStep();
 						_caIV(m_waI);
 						j2 = _baII(m_waI);
 						i2 = j2;
@@ -1086,6 +1100,8 @@ public class Physics {
      * Rendering preferences remain live; held inputs are deliberately released.
      */
     public static final class Checkpoint {
+        private final Physics owner;
+        private final int league;
         private final Object track;
         private final int[] collision;
         private final int[][] bodies = new int[6][4];
@@ -1119,6 +1135,7 @@ public class Physics {
         private final boolean m_RZ;
 
         private Checkpoint(Physics engine) {
+            owner=engine;league=engine.m_hI;
             track = engine.m_lf.levels;
             collision = engine.m_lf.captureCollisionState();
             m_vaI = engine.m_vaI;
@@ -1180,7 +1197,7 @@ public class Physics {
     }
 
     public synchronized boolean restoreCheckpoint(Checkpoint checkpoint) {
-        if (checkpoint == null || checkpoint.track != m_lf.levels) return false;
+        if (checkpoint == null || checkpoint.owner!=this || checkpoint.league!=m_hI || checkpoint.track != m_lf.levels) return false;
         synchronized (m_Hak) {
             m_vaI = checkpoint.m_vaI;
             m_waI = checkpoint.m_waI;

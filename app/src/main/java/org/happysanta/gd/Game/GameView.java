@@ -439,7 +439,7 @@ public class GameView extends View {
 			frame.x[1],frame.y[1],frame.x[2],frame.y[2],physEngine.renderCenterX(),physEngine.renderCenterY()-0x20000);
 		ghostPaint.setColor(color);ghostPaint.setAlpha(150);ghostPaint.setStrokeWidth(1.7f);
 		ghostPaint.setStyle(Paint.Style.STROKE);
-		float radius=Physics.m_foraI[0]/16384f;
+		float radius=Physics.bodyRadius(0)/16384f;
 		for(int i=1;i<=2;i++)canvas.drawCircle(offsetX(frame.x[i]/16384f),offsetY(frame.y[i]/16384f)+offset,radius,ghostPaint);
 		ghostLine(frame,1,0,offset);ghostLine(frame,0,2,offset);ghostLine(frame,1,3,offset);
 		ghostLine(frame,3,4,offset);ghostLine(frame,4,2,offset);ghostLine(frame,3,5,offset);ghostLine(frame,4,5,offset);

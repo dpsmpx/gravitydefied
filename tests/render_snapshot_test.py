@@ -54,6 +54,16 @@ for method in ("drawStartFlag","drawFinishFlag"):
 assert "if(!activity.ownsLiveUi())return;" in v
 assert "gameView.isMenuShown()" in p and "j.isMenuShown()" in p
 assert "getGDActivity()" not in p
+assert not re.search(r"^\s*public static int m_\w+(?:\s*;|\s*=)",p,re.M)
+assert "private volatile int m_hI" in p and "public int getLeague()" in p
+assert "private static final int[] m_foraI" in p and "Physics.bodyRadius(0)" in v
+assert "checkpoint.owner!=this" in p and "checkpoint.league!=m_hI" in p
+collision=p.split("private int _uII(",1)[1].split("private void _copyState(",1)[0]
+assert "if(++substeps>MAX_COLLISION_SUBSTEPS)return abortCollisionStep();" in collision
+assert "if(++contacts>MAX_CONTACT_PASSES)return abortCollisionStep();" in collision
+assert "if(midpoint<=i1)return abortCollisionStep();" in collision
+assert "collisionBudgetAborts++;m_mZ=true;return 5;" in p
+assert "Physics.m_hI" not in activity+menu and "Physics.m_foraI" not in v
 level=(root.parent/"Levels/Level.java").read_text()
 assert "view.isTrackShadowsEnabled()" in level and "getLevelLoader()" not in level
 print("Render snapshot, owner isolation and live settings presentation contracts PASS")

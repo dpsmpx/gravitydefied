@@ -1166,7 +1166,7 @@ public class Menu
 			Loader.Selection prepared=loader.prepareTemporary(temp);
 			gd.runOnUiThread(()->{
 				if(!validTrackStart(gd,loader,playMenu,generation,group,track,league)||arcadeOriginal!=null)return;
-				int originalLeague=org.happysanta.gd.Game.Physics.m_hI;
+				int originalLeague=gd.physEngine.getLeague();
 				Loader.RestorePoint original=loader.commitTemporary(prepared);
 				if(original==null)return;
 				arcadeOriginalLeague=originalLeague;arcadeSeed=seed;arcadeDifficulty=profile;
@@ -1224,7 +1224,7 @@ public class Menu
 				Loader.Selection prepared=loader.prepareTemporary(temp);
 				gd.runOnUiThread(()->{
 					if(!validModeStart(gd,loader,returnScreen,generation)||gd.isEditorTest()||editorOriginal!=null)return;
-					int originalLeague=org.happysanta.gd.Game.Physics.m_hI;
+					int originalLeague=gd.physEngine.getLeague();
 					Loader.RestorePoint original=loader.commitTemporary(prepared);
 					if(original==null)return;
 					editorOriginalLeague=originalLeague;editorReturn=returnScreen;

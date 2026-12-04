@@ -1,5 +1,7 @@
 import org.happysanta.gd.Levels.*;
 import org.happysanta.gd.Storage.ReplayIdentity;
+import org.happysanta.gd.Game.Physics;
+import org.happysanta.gd.Storage.Replay;
 import java.util.Arrays;
 import java.io.*;
 import java.nio.file.*;
@@ -57,6 +59,31 @@ public class TrackLoadTest {
             l.release.countDown();workers.shutdownNow();
             yes(workers.awaitTermination(5,TimeUnit.SECONDS));
         }
+    }
+    static void physicsIsolation(Path file)throws Exception{
+        Physics first=new Physics(new Loader(file.toFile()));
+        Physics second=new Physics(new Loader(file.toFile()));
+        Physics reference=new Physics(new Loader(file.toFile()));
+        first.setLeague(1);reference.setLeague(1);
+        second.setLeague(3);
+        yes(first.getLeague()==1&&second.getLeague()==3);
+        for(int i=0;i<20;i++){
+            // Change the other engine's coefficients before every first-engine step.
+            second.setLeague(i%4);
+            yes(first.getLeague()==1);
+            int result=first._dovI();
+            yes(result==reference._dovI());
+            Replay.Frame a=new Replay.Frame(i),b=new Replay.Frame(i);
+            first.copyReplayState(a);reference.copyReplayState(b);
+            yes(Arrays.equals(a.x,b.x)&&Arrays.equals(a.y,b.y)&&Arrays.equals(a.angle,b.angle));
+            yes(first.getCollisionBudgetAborts()==reference.getCollisionBudgetAborts());
+            if(result==5){first._doZV(true);reference._doZV(true);}
+        }
+        yes(Physics.bodyRadius(0)==0x1c000);
+        // No static scalar configuration remains (including mode/timing values).
+        for(java.lang.reflect.Field field:Physics.class.getDeclaredFields())
+            yes(!(java.lang.reflect.Modifier.isStatic(field.getModifiers())&&
+                  field.getType()==int.class&&!java.lang.reflect.Modifier.isFinal(field.getModifiers())));
     }
     public static void main(String[] args)throws Exception{
         Path file=Files.createTempFile("gd-track",".mrg");
@@ -117,6 +144,9 @@ public class TrackLoadTest {
             yes(!l.commitSelection(beforePack));
             l._doIII(1,0);
             lockRegression(file);
+            // Exercise both the bundled course and the short synthetic collision fixture.
+            physicsIsolation(Paths.get("app/src/main/assets/levels.mrg"));
+            physicsIsolation(file);
             Level selected=l.levels;
             Path missing=file.resolveSibling(file.getFileName()+".missing");
             try{l.setLevelsFile(missing.toFile());throw new AssertionError("missing pack accepted");}catch(IOException expected){}
