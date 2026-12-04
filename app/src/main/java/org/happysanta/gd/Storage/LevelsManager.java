@@ -853,9 +853,12 @@ public class LevelsManager {
 		return dataSource.getHighScores(packId,level,track);
 	}
 
+	public HighScores getHighScoresForPack(long packId,int level,int track,int multiplier){
+		return dataSource.getHighScores(packId,level,track,multiplier);
+	}
 	public HighScores recordHighScore(HighScores displayed,int league,String name,long time) {
 		return dataSource.recordHighScore(displayed.getLevelId(),displayed.getLevel(),
-			(int)displayed.getTrack(),league,name,time);
+			(int)displayed.getTrack(),league,name,time,displayed.getSimulationMultiplier());
 	}
 
 	public synchronized void clearHighScoresForPack(long packId) {

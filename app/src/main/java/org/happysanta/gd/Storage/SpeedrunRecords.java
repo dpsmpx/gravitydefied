@@ -36,6 +36,10 @@ public final class SpeedrunRecords {
         String base=key(loader,route.wholePack?-1:route.groupAt(0),league);
         return noCrash?base+"_no_crash":base;
     }
+    public static String categoryKey(Loader loader,SpeedrunSession.Route route,int league,boolean noCrash,int multiplier)throws IOException{
+        String base=categoryKey(loader,route,league,noCrash);
+        return multiplier==1?base+"_1x":base;
+    }
     public long best(String key){synchronized(LOCK){return preferences.getLong(key,0);}}
     public static final class Best{
         public final long millis;public final long[] splits;

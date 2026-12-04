@@ -78,7 +78,8 @@ public class Settings {
 			.putBoolean(VIBRATE_ENABLED,VIBRATE_ENABLED_DEFAULT)
 			.putBoolean(KEYBOARD_IN_MENU_ENABLED,KEYBOARD_IN_MENU_ENABLED_DEFAULT)
 			.putInt(INPUT_OPTION,INPUT_OPTION_DEFAULT)
-			.putBoolean("analog_stick",false)
+			.putBoolean("analog_stick",true)
+			.putBoolean("double_simulation",true)
 			.putBoolean("tilt_steering",false)
 			.putString("touch_layout_v1",TouchLayoutProfile.CLASSIC.encode())
 			.putInt("ghost_mode",1)
@@ -192,7 +193,10 @@ public class Settings {
 		setString("touch_layout_v1", profile.encode());
 	}
 
-	public static boolean isAnalogStickEnabled(){return preferences.getBoolean("analog_stick",false);}
+	public static boolean isDoubleSimulationEnabled(){return preferences.getBoolean("double_simulation",true);}
+	public static void setDoubleSimulationEnabled(boolean enabled){setBoolean("double_simulation",enabled);}
+	public static int simulationMultiplier(){return isDoubleSimulationEnabled()?2:1;}
+	public static boolean isAnalogStickEnabled(){return preferences.getBoolean("analog_stick",true);}
 	public static void setAnalogStickEnabled(boolean enabled){setBoolean("analog_stick",enabled);}
 	public static boolean isTiltEnabled(){return preferences.getBoolean("tilt_steering",false);}
 	public static void setTiltEnabled(boolean enabled){setBoolean("tilt_steering",enabled);}

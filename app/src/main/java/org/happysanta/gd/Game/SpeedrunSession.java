@@ -4,6 +4,7 @@ package org.happysanta.gd.Game;
 public final class SpeedrunSession {
     public final int group, league, trackCount;
     public final String recordKey;
+    public final int simulationMultiplier;
     private final long[] splits,referenceSplits;
     public final Route route;
     public final boolean noCrash;
@@ -20,6 +21,11 @@ public final class SpeedrunSession {
     }
 
     public SpeedrunSession(Route route,int league,boolean noCrash,String recordKey,long referenceBest,long[] referenceSplits){
+        this(route,league,noCrash,recordKey,referenceBest,referenceSplits,2);
+    }
+    public SpeedrunSession(Route route,int league,boolean noCrash,String recordKey,long referenceBest,long[] referenceSplits,int multiplier){
+        if(multiplier!=1&&multiplier!=2)throw new IllegalArgumentException("Invalid simulation speed");
+        simulationMultiplier=multiplier;
         if(route==null||league<0||league>3||recordKey==null)throw new IllegalArgumentException("Invalid speedrun");
         this.route=route;this.group=route.groupAt(0);this.league=league;this.noCrash=noCrash;
         this.trackCount=route.count();this.recordKey=recordKey;this.referenceBest=Math.max(0,referenceBest);

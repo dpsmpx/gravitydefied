@@ -6,7 +6,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 
 public class LevelsSQLiteOpenHelper extends SQLiteOpenHelper {
 
-	private static final int DATABASE_VERSION = 3;
+	private static final int DATABASE_VERSION = 4;
 	private static final String DATABASE_NAME = "levels.db";
 
 	public static final String TABLE_LEVELS = "levels";
@@ -38,6 +38,7 @@ public class LevelsSQLiteOpenHelper extends SQLiteOpenHelper {
 	public static final String HIGHSCORES_COLUMN_LEVEL_ID = "level_id";
 	public static final String HIGHSCORES_COLUMN_LEVEL = "level";
 	public static final String HIGHSCORES_COLUMN_TRACK = "track";
+	public static final String HIGHSCORES_COLUMN_SPEED = "simulation_speed";
 
 	private static final String TABLE_LEVELS_CREATE = "CREATE TABLE "
 			+ TABLE_LEVELS + "("
@@ -70,6 +71,7 @@ public class LevelsSQLiteOpenHelper extends SQLiteOpenHelper {
 			+ HIGHSCORES_COLUMN_LEVEL_ID + " INTEGER NOT NULL, "
 			+ HIGHSCORES_COLUMN_LEVEL + " INTEGER NOT NULL, "
 			+ HIGHSCORES_COLUMN_TRACK + " INTEGER NOT NULL, "
+			+ HIGHSCORES_COLUMN_SPEED + " INTEGER NOT NULL DEFAULT 2, "
 
 			// 100cc
 			+ getHighscoresTimeColumn(0, 0) + " INTEGER NOT NULL, "
@@ -130,6 +132,11 @@ public class LevelsSQLiteOpenHelper extends SQLiteOpenHelper {
 		if (oldVersion < 3) {
 			db.execSQL("ALTER TABLE " + TABLE_LEVELS + " ADD COLUMN " + LEVELS_COLUMN_ARCHIVED + " INTEGER NOT NULL DEFAULT 0");
 		}
+		if(oldVersion<4){
+			db.execSQL("ALTER TABLE " + TABLE_HIGHSCORES + " ADD COLUMN " + HIGHSCORES_COLUMN_SPEED + " INTEGER NOT NULL DEFAULT 2");
+			db.execSQL("DROP INDEX IF EXISTS level_id_level_track_index");
+			createHighscoresIndexes(db);
+		}
 	}
 
 	private void createLevelsIndexes(SQLiteDatabase db) {
@@ -141,7 +148,7 @@ public class LevelsSQLiteOpenHelper extends SQLiteOpenHelper {
 		db.execSQL("CREATE INDEX level_id_level_track_index ON " + TABLE_HIGHSCORES + "("
 				+ HIGHSCORES_COLUMN_LEVEL_ID + ", "
 				+ HIGHSCORES_COLUMN_LEVEL + ", "
-				+ HIGHSCORES_COLUMN_TRACK
+				+ HIGHSCORES_COLUMN_TRACK + ", " + HIGHSCORES_COLUMN_SPEED
 				+ ")");
 	}
 

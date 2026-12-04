@@ -128,7 +128,7 @@ public class Menu
 	private OptionsMenuElement shadowsOptionItem;
 	private OptionsMenuElement driverSpriteOptionItem;
 	private OptionsMenuElement bikeSpriteOptionItem;
-	private OptionsMenuElement inputOptionItem,analogStickOptionItem,tiltOptionItem;
+	private OptionsMenuElement inputOptionItem,analogStickOptionItem,tiltOptionItem,doubleSimulationOptionItem;
 	private OptionsMenuElement lookAheadOptionItem, cameraViewportOptionItem;
 	private ActionMenuElement visualPresetAction;
 	private OptionsMenuElement keyboardInMenuOptionItem;
@@ -508,6 +508,9 @@ public class Menu
 				optionsMenu.addItem(driverSpriteOptionItem);
 				optionsMenu.addItem(bikeSpriteOptionItem);
 				optionsMenu.addItem(inputOptionItem);
+				doubleSimulationOptionItem=new OptionsMenuElement(activityOwner,getString(R.string.double_simulation),Settings.isDoubleSimulationEnabled()?0:1,this,onOffStrings,true,optionsMenu);
+				optionsMenu.addItem(doubleSimulationOptionItem);
+				optionsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.simulation_hint)));
 				analogStickOptionItem=new OptionsMenuElement(activityOwner,getString(R.string.analog_stick),Settings.isAnalogStickEnabled()?0:1,this,onOffStrings,true,optionsMenu);
 				optionsMenu.addItem(analogStickOptionItem);
 				tiltOptionItem=new OptionsMenuElement(activityOwner,getString(R.string.tilt_steering),Settings.isTiltEnabled()?0:1,this,onOffStrings,true,optionsMenu);
@@ -795,7 +798,7 @@ public class Menu
 			long begin=System.nanoTime();
 			try{
 				if(expected==manager.getCurrentLevel())
-					loaded=manager.getHighScoresForPack(packId,group,index);
+					loaded=manager.getHighScoresForPack(packId,group,index,gd.getAttemptSimulationMultiplier());
 			}catch(RuntimeException e){logDebug("Finish score read failed");}
 			finally{reportFinishStage(scoreReadProbe,"score read",begin);}
 			final HighScores scores=loaded;
@@ -1268,7 +1271,7 @@ public class Menu
 				currentScores=null;
 				levelIndex=levelSelector.getSelectedOption();
 				track=trackSelector.getSelectedOption();
-				finishedTime=getDurationString(lastTrackTime);
+				finishedTime=getDurationString(lastTrackTime)+" ("+gd.getAttemptSimulationMultiplier()+"×)";
 				break;
 
 			case 3: // Training finish: no score or unlock writes.
@@ -1532,7 +1535,7 @@ public class Menu
 		menuReads.submit(generation,()->{
 			if(!currentHighScores(gd,loader,packId,revision,generation,group,track))return;
 			HighScores loaded;
-			try{loaded=gd.levelsManager.getHighScoresForPack(packId,group,track);}
+			try{loaded=gd.levelsManager.getHighScoresForPack(packId,group,track,Settings.simulationMultiplier());}
 			catch(RuntimeException e){logDebug("High score read failed: "+e);loaded=null;}
 			final HighScores result=loaded;
 			gd.runOnUiThread(()->{
@@ -1548,7 +1551,7 @@ public class Menu
 	}
 	private void renderHighScoreMenu(int league){
 		highScoreMenu.clear();
-		highScoreMenu.setTitle(getString(R.string.highscores) + ": " + browsingScoreName);
+		highScoreMenu.setTitle(getString(R.string.highscores) + " ("+Settings.simulationMultiplier()+"×): " + browsingScoreName);
 
 		HighScoreTextMenuElement subtitle = new HighScoreTextMenuElement(activityOwner,Html.fromHtml(getString(R.string.league) + ": " + leagueSelector.getOptions()[league]));
 		subtitle.setIsSubtitle(true);
@@ -2006,6 +2009,10 @@ public class Menu
 				}
 				return;
 			}
+			if(item==doubleSimulationOptionItem){
+				Settings.setDoubleSimulationEnabled(doubleSimulationOptionItem.getSelectedOption()==0);
+				return;
+			}
 			if(item==analogStickOptionItem){
 				Settings.setAnalogStickEnabled(analogStickOptionItem.getSelectedOption()==0);
 				return;
@@ -2350,12 +2357,13 @@ public class Menu
 		if(!validSpeedrunStart(gd,loader,screen,generation,previous))return;
 		try{
 			if(loader.getSelectionRevision()!=revision)return;
-			String key=SpeedrunRecords.categoryKey(loader,route,league,noCrash);
+			int multiplier=previous==null?Settings.simulationMultiplier():previous.simulationMultiplier;
+			String key=SpeedrunRecords.categoryKey(loader,route,league,noCrash,multiplier);
 			if(expectedKey!=null&&!expectedKey.equals(key))throw new java.io.IOException("Speedrun pack changed");
 			SpeedrunRecords.Best reference=new SpeedrunRecords(gd).reference(key,route.count());
 			Loader.Selection prepared=loader.prepareSelection(route.groupAt(0),route.trackAt(0));
 			if(loader.getSelectionRevision()!=revision)return;
-			SpeedrunSession session=new SpeedrunSession(route,league,noCrash,key,reference.millis,reference.splits);
+			SpeedrunSession session=new SpeedrunSession(route,league,noCrash,key,reference.millis,reference.splits,multiplier);
 			gd.runOnUiThread(()->{
 				if(!validSpeedrunStart(gd,loader,screen,generation,previous)||!loader.commitSelection(prepared))return;
 				gd.startSpeedrun(session);
@@ -2376,7 +2384,7 @@ public class Menu
 		if (session == null) return "";
 		StringBuilder text = new StringBuilder();
 		if (result) text.append(getString(session.isFinished() ? R.string.speedrun_completed : R.string.speedrun_failed)).append("<br>");
-		text.append(getString(speedrunCategory(session))).append("<br>");
+		text.append(getString(speedrunCategory(session))).append(" (").append(session.simulationMultiplier).append("×)<br>");
 		if(session.noCrash&&session.isAborted()&&session.crashes()>0)
 			text.append(getString(R.string.speedrun_crash_failed)).append("<br>");
 		text.append(getString(R.string.speedrun_notice)).append("<br>");

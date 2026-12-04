@@ -33,7 +33,7 @@ public final class ReplayCodec {
         });
         try (DataOutputStream out = new DataOutputStream(new BufferedOutputStream(zip))) {
             ReplayIdentity id = saved.identity;
-            out.writeInt(MAGIC); out.writeInt(VERSION); out.writeInt(ReplayIdentity.RULES);
+            out.writeInt(MAGIC); out.writeInt(VERSION); out.writeInt(id.rules);
             out.writeLong(id.packId); out.writeInt(id.group); out.writeInt(id.track);
             out.writeInt(id.league); out.write(id.geometry()); out.writeByte(saved.outcome.ordinal());
             out.writeLong(saved.replay.timeCs); out.writeInt(saved.replay.frames.size());
@@ -48,12 +48,15 @@ public final class ReplayCodec {
 
     public static Saved read(InputStream source, ReplayIdentity expected) throws IOException {
         try (DataInputStream in = new DataInputStream(new BufferedInputStream(new GZIPInputStream(source)))) {
-            if (in.readInt() != MAGIC || in.readInt() != VERSION || in.readInt() != ReplayIdentity.RULES)
+            if (in.readInt() != MAGIC || in.readInt() != VERSION)
+                throw new IOException("Unsupported replay version/rules");
+            int rules=in.readInt();
+            if(!ReplayIdentity.supportedRules(rules))
                 throw new IOException("Unsupported replay version/rules");
             long pack = in.readLong();
             int group = in.readInt(), track = in.readInt(), league = in.readInt();
             byte[] geometry = new byte[32]; in.readFully(geometry);
-            ReplayIdentity identity = new ReplayIdentity(pack, group, track, league, geometry);
+            ReplayIdentity identity = new ReplayIdentity(pack, group, track, league, geometry,rules);
             if (expected != null && !expected.matches(identity)) throw new IOException("Incompatible track or league");
             int outcome = in.readUnsignedByte();
             long timeCs = in.readLong();

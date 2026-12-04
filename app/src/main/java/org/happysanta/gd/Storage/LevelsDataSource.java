@@ -290,15 +290,19 @@ public class LevelsDataSource {
 
 	/** Missing rows are represented by an unsaved score object; browsing never writes. */
 	public synchronized HighScores getHighScores(long levelId, int level, int track) {
+		return getHighScores(levelId,level,track,2);
+	}
+	public synchronized HighScores getHighScores(long levelId,int level,int track,int multiplier){
 		HighScores scores=new HighScores();
+		scores.setSimulationMultiplier(multiplier);
 		scores.setLevelId(levelId);
 		scores.setLevel(level);
 		scores.setTrack(track);
 		try(Cursor cursor=db.query(LevelsSQLiteOpenHelper.TABLE_HIGHSCORES,null,
 				LevelsSQLiteOpenHelper.HIGHSCORES_COLUMN_LEVEL_ID+" = ? AND "+
 				LevelsSQLiteOpenHelper.HIGHSCORES_COLUMN_LEVEL+" = ? AND "+
-				LevelsSQLiteOpenHelper.HIGHSCORES_COLUMN_TRACK+" = ?",
-				new String[]{Long.toString(levelId),Integer.toString(level),Integer.toString(track)},
+				LevelsSQLiteOpenHelper.HIGHSCORES_COLUMN_TRACK+" = ? AND "+LevelsSQLiteOpenHelper.HIGHSCORES_COLUMN_SPEED+" = ?",
+				new String[]{Long.toString(levelId),Integer.toString(level),Integer.toString(track),Integer.toString(multiplier)},
 				null,null,null,null)){
 			if(cursor.moveToFirst())fillHighScoresFromCursor(cursor,scores);
 		}
@@ -307,7 +311,10 @@ public class LevelsDataSource {
 
 	/** Re-read at confirmation under the same storage lock, never overwrite a stale menu snapshot. */
 	public synchronized HighScores recordHighScore(long packId,int group,int track,int league,String name,long time){
-		HighScores scores=getHighScores(packId,group,track);
+		return recordHighScore(packId,group,track,league,name,time,2);
+	}
+	public synchronized HighScores recordHighScore(long packId,int group,int track,int league,String name,long time,int multiplier){
+		HighScores scores=getHighScores(packId,group,track,multiplier);
 		if(!scores.saveHighScore(league,name,time))return scores;
 		ContentValues values=new ContentValues();
 		for(int l=0;l<4;l++){
@@ -320,6 +327,7 @@ public class LevelsDataSource {
 			values.put(LevelsSQLiteOpenHelper.HIGHSCORES_COLUMN_LEVEL_ID,packId);
 			values.put(LevelsSQLiteOpenHelper.HIGHSCORES_COLUMN_LEVEL,group);
 			values.put(LevelsSQLiteOpenHelper.HIGHSCORES_COLUMN_TRACK,track);
+			values.put(LevelsSQLiteOpenHelper.HIGHSCORES_COLUMN_SPEED,multiplier);
 			scores.setId(db.insertOrThrow(LevelsSQLiteOpenHelper.TABLE_HIGHSCORES,null,values));
 		}else{
 			int updated=db.update(LevelsSQLiteOpenHelper.TABLE_HIGHSCORES,values,
@@ -347,7 +355,7 @@ public class LevelsDataSource {
 		db.beginTransaction();
 		try{
 			HighScores result=displayed;
-			if(name!=null)result=recordHighScore(snapshot.getId(),displayed.getLevel(),(int)displayed.getTrack(),league,name,time);
+			if(name!=null)result=recordHighScore(snapshot.getId(),displayed.getLevel(),(int)displayed.getTrack(),league,name,time,displayed.getSimulationMultiplier());
 			updateFinishProgress(snapshot);
 			db.setTransactionSuccessful();
 			return result;

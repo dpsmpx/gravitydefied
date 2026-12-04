@@ -145,6 +145,8 @@ public class GDActivity extends Activity implements Runnable {
 	private boolean statisticsDifficultTrack;
 	private volatile boolean trainingMode;
 	private volatile org.happysanta.gd.Game.ArcadeRules arcadeRules;
+	private volatile int attemptSimulationMultiplier=2;
+	public int getAttemptSimulationMultiplier(){return attemptSimulationMultiplier;}
 	private Physics.Checkpoint arcadeRecent,arcadeOlder;
 	private long arcadeCaptureAt;
 	private int arcadeRecoveries;
@@ -990,7 +992,7 @@ public class GDActivity extends Activity implements Runnable {
 				elapsedNanos = 0L;
 			else if (elapsedNanos > PHYSICS_CYCLE_NANOS)
 				elapsedNanos = PHYSICS_CYCLE_NANOS;
-			int simulationSpeed=org.happysanta.gd.Game.ArcadeRules.multiplier(arcadeRules);
+			int simulationSpeed=org.happysanta.gd.Game.ArcadeRules.multiplier(arcadeRules,attemptSimulationMultiplier);
 			physicsAccumulatorNanos += elapsedNanos * simulationSpeed;
 
 			int physicsSteps = 0;
@@ -1348,6 +1350,8 @@ public class GDActivity extends Activity implements Runnable {
 		arcadeRecoveries=0;
 		speedrunCrashCounted = false;
 		replayRecorder.cancel();
+		SpeedrunSession currentRun=speedrun;
+		attemptSimulationMultiplier=currentRun==null?Settings.simulationMultiplier():currentRun.simulationMultiplier;
 		loadBestReplay();
 
 		physEngine._doZV(true);
@@ -1377,7 +1381,7 @@ public class GDActivity extends Activity implements Runnable {
         try{
             byte[] geometry=track.getReplayGeometry();
             if(geometry==null)return null;
-            return new ReplayIdentity(packId,group,index,league,geometry);
+            return new ReplayIdentity(packId,group,index,league,geometry,ReplayIdentity.rulesForMultiplier(attemptSimulationMultiplier));
         }catch(RuntimeException e){
             logDebug("Replay identity unavailable: "+e);
             return null;
@@ -1620,7 +1624,7 @@ public class GDActivity extends Activity implements Runnable {
                 org.happysanta.gd.Levels.Level geometry = loader.readReplayTrack(group, track);
                 ReplayIdentity identity = new ReplayIdentity(packId, group, track, league,
                         ReplayIdentity.hashGeometry(geometry.startX, geometry.startY, geometry.finishX, geometry.finishY,
-                                geometry.m_gotoI, geometry.m_forI, geometry.points, geometry.pointsCount));
+                                geometry.m_gotoI, geometry.m_forI, geometry.points, geometry.pointsCount),ReplayIdentity.rulesForMultiplier(Settings.simulationMultiplier()));
                 runOnUiThread(() -> {
                     if (!replayLibraryLive(ownerMenu,screen,loader,manager,revision,opening,navigation,group,track,league)
                             || manager.getCurrentId()!=packId) return;

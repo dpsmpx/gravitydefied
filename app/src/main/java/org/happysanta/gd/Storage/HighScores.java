@@ -10,6 +10,9 @@ public class HighScores {
 	private long levelId = 0;
 	private int level = 0;
 	private int track = 0;
+	private int simulationMultiplier=2;
+	public int getSimulationMultiplier(){return simulationMultiplier;}
+	public void setSimulationMultiplier(int multiplier){if(multiplier!=1&&multiplier!=2)throw new IllegalArgumentException("Invalid simulation speed");simulationMultiplier=multiplier;}
 	private long[][] times = new long[4][3];
 	private String[][] names = new String[4][3];
 
