@@ -206,6 +206,7 @@ public class Menu
 	// private MenuScreen managerDownloadOptionsScreen;
 	private SimpleMenuElementNew managerMenuItem;
 	public MenuScreen levelScreen;
+	volatile Object levelDetailToken;
 	// private SimpleMenuElement managerInstalledItem;
 	// private SimpleMenuElement managerDownloadItem;
 	// private HelmetRotationTask helmetRotationTask;
@@ -662,6 +663,7 @@ public class Menu
 				// managerInstalledScreen.addItem(new TextMenuElement(activityOwner,getString(R.string.installed_levels_text)));
 
 				// Level screen
+				levelDetailToken=null;
 				levelScreen = new MenuScreen(activityOwner,"",null);
 				break;
 		}
@@ -1606,6 +1608,7 @@ public class Menu
 		trackStartGeneration.incrementAndGet();
 		final long statsGeneration=invalidateMenuReads();
 		if(newMenu!=highScoreMenu){browsingScores=null;browsingScoreName=null;browsingScoreFailed=false;}
+		if(newMenu!=levelScreen)levelDetailToken=null;
 		currentMenu = newMenu;
 		wakeLoop();
 		if (currentMenu != null) {
