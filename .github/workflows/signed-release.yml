@@ -48,9 +48,9 @@ jobs:
           if [[ "$EVENT" == workflow_dispatch ]]; then
             echo "build=true" >> "$GITHUB_OUTPUT"
             echo "final=false" >> "$GITHUB_OUTPUT"
-          elif grep -Fq 'versionName = "1.3.1"' app/build.gradle &&
-               grep -Fq 'versionCode = 33' app/build.gradle; then
-            existing="$(git ls-remote --tags origin refs/tags/v1.3.1)"
+          elif grep -Fq 'versionName = "1.3.2"' app/build.gradle &&
+               grep -Fq 'versionCode = 34' app/build.gradle; then
+            existing="$(git ls-remote --tags origin refs/tags/v1.3.2)"
             if [[ -z "$existing" ]]; then
               echo "build=true" >> "$GITHUB_OUTPUT"
               echo "final=true" >> "$GITHUB_OUTPUT"
@@ -97,7 +97,21 @@ jobs:
       - name: Materialize complete deduplicated mod bundle
         run: python3 tools/bundle_mrg_packs.py --acknowledge-rights --mirror-dir .mrg-bundle/mirror/mods-src/packs
       - name: Build unsigned release APK
-        run: gradle --no-daemon -PbundledMods=true :app:assembleRelease
+        shell: bash
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3; do
+            log="${RUNNER_TEMP}/gd-release-build.log"
+            if gradle --no-daemon -PbundledMods=true :app:assembleRelease 2>&1 | tee "$log"; then
+              exit 0
+            fi
+            if ! grep -Eq 'status code 429|HTTP (Error )?429|Too Many Requests' "$log" || [[ "$attempt" == 3 ]]; then
+              exit 1
+            fi
+            echo "Transient repository throttling; retrying the same release build."
+            sleep "$((attempt * 15))"
+          done
+          exit 1
       - name: Sign and verify APK
         shell: bash
         env:
@@ -175,9 +189,9 @@ jobs:
             # Refuse publication if another master commit landed during signing.
             current="$(gh api "repos/$GH_REPO/git/ref/heads/master" --jq .object.sha)"
             [[ "$current" == "$GITHUB_SHA" ]]
-            gh release create v1.3.1 "${files[@]}" --target "$GITHUB_SHA" \
-              --title "Gravity Defied 1.3.1 — Classic speed and gamepad controls" --latest --generate-notes \
-              --notes "Optional classic 1× simulation (2× remains default), speed-separated records and replays, Android gamepad controls with D-pad, sticks, triggers and menu navigation. Extended offline collection: 2,661 mod packs and 107,398 unique track geometries including the original default pack. Adds 1,811 normalized packs and 69,230 new tracks, with no duplicate additions against the previous library. All new tracks pass the production Loader host test. Original All GD Levels compilation credits: neon5916 (https://4pda.to/forum/index.php?showtopic=579989&view=findpost&p=142393820) and Hollow Shell (https://4pda.to/forum/index.php?showtopic=579989&view=findpost&p=142398139). Android mod by dpsmpx. Signed APK, SHA-256 checksum and verified bundle size report included. Historical base-pack repeats remain unchanged to preserve progress. Device playability and individual third-party redistribution rights are not asserted; see community-import/README.md and MOD_PACKS.md."
+            gh release create v1.3.2 "${files[@]}" --target "$GITHUB_SHA" \
+              --title "Gravity Defied 1.3.2 — Orientation and input settings" --latest --generate-notes \
+              --notes "Five orientation modes (0°, 90°, 180°, 270°, sensor auto), unified input settings, live connected controller/keyboard identification, complete on-screen keypad hiding, centered compact gameplay and optional expanded full-window viewport. Landscape keypad sizing respects the available screen and system insets. No restart is required. Existing gamepad support and the complete 107,398 unique-track collection are retained. Signed APK, SHA-256 checksum and verified bundle size report included. See DEVICE_QA.md for pending physical-device checks."
           else
             tag="signed-android-$GITHUB_RUN_NUMBER"
             gh release create "$tag" "${files[@]}" --target "$GITHUB_SHA" \

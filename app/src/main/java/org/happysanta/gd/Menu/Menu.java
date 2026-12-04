@@ -1470,7 +1470,6 @@ public class Menu
 		GDActivity gd = getGDActivity();
 		GameView view = getGDView();
 
-		gd.setNameEntryKeyboard(newMenu!=null&&newMenu==nameScreen);
 
 		view.removeCommand(backCommand);
 		if (newMenu != mainMenu && newMenu != finishedMenu && newMenu != null)
@@ -1514,6 +1513,7 @@ public class Menu
 		if(newMenu!=highScoreMenu){browsingScores=null;browsingScoreName=null;browsingScoreFailed=false;}
 		if(newMenu!=levelScreen)levelDetailToken=null;
 		currentMenu = newMenu;
+		gd.setNameEntryKeyboard(newMenu!=null&&newMenu==nameScreen);
 		wakeLoop();
 		if (currentMenu != null) {
 			gd.setMenu(currentMenu.getLayout());

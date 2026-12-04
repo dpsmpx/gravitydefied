@@ -77,3 +77,10 @@ For each scenario record PASS/FAIL, exact reproduction steps, perceived stall du
 - [ ] Switch touch layouts with gamepad connected; controls stay unchanged. Mix touch and two controllers; unplug while holding and verify release.
 - [ ] Verify neutral re-arm after pause, dialog, background and reconnection; analog dead zones and axis aliases.
 - [ ] Toggle simulation 2× off/on; new attempt runs 1×/2×, old attempt stays fixed, arcade unaffected; legacy scores and ghosts remain in 2×, 1× separate.
+
+## 1.3.2 display and input checks (physical Android validation pending)
+- [ ] Select 0°, 90°, 180°, 270° and auto; rotate during gameplay and paused menus. No Activity restart, no lost progress, no stuck input. Check phone and tablet, including landscape cutout and navigation bar.
+- [ ] Verify keypad on/off, menu-only keypad option, hidden compact centered view and expanded full-window view in both portrait and landscape. No hidden keypad hit targets; menu button remains reachable.
+- [ ] Verify landscape touch keypad cap, custom width/size/lift, and name-entry buttons when fully hidden.
+- [ ] Connect/disconnect Bluetooth/USB gamepads and hardware keyboards while Input settings is open. Verify displayed names, types and VID/PID where available; no duplicate virtual devices.
+- [ ] Change settings, reopen app, confirm persistence; full reset restores portrait and original touch controls.

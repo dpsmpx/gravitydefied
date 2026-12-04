@@ -82,6 +82,11 @@ jobs:
           javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/TouchKeyState.java tests/TouchKeyStateTest.java
           java -cp /tmp/gd-tests TouchKeyStateTest
 
+      - name: Test orientation, hidden keypad and centered/full viewport
+        run: |
+          javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/DisplayLayout.java tests/DisplayLayoutTest.java
+          java -cp /tmp/gd-tests DisplayLayoutTest
+          python3 tests/display_input_contract_test.py
       - name: Test touch layout profiles
         run: |
           mkdir -p /tmp/gd-tests

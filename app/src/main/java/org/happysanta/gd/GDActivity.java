@@ -675,7 +675,8 @@ public class GDActivity extends Activity implements Runnable {
 						left=Math.max(left,cutout.getSafeInsetLeft());top=Math.max(top,cutout.getSafeInsetTop());
 						right=Math.max(right,cutout.getSafeInsetRight());bottom=Math.max(bottom,cutout.getSafeInsetBottom());
 					}
-					if(left!=safeLeft||top!=safeTop||right!=safeRight||bottom!=safeBottom){
+					boolean changed=left!=safeLeft||top!=safeTop||right!=safeRight||bottom!=safeBottom;
+					if(changed){
 						safeLeft=left;safeTop=top;safeRight=right;safeBottom=bottom;
 						frame.setPadding(left,top,right,bottom);
 					}
@@ -683,7 +684,7 @@ public class GDActivity extends Activity implements Runnable {
 							Helpers.getDp(MENU_TITLE_LAYOUT_TOP_PADDING),Helpers.getDp(MENU_TITLE_LAYOUT_X_PADDING),
 							Helpers.getDp(MENU_TITLE_LAYOUT_BOTTOM_PADDING));
 					keyboardLayout.setPadding(0,0,0,Helpers.getDp(KeyboardController.PADDING));
-					refreshInputPresentation();
+					if(changed)refreshInputPresentation();
 					return insets;
 				}
 			});
@@ -1651,7 +1652,7 @@ public class GDActivity extends Activity implements Runnable {
 		return Math.round(cameraOffsetPx*2f/Math.max(0.01f,density));
 	}
 	public void setNameEntryKeyboard(boolean active){
-		runOnUiThread(()->{nameEntryKeyboard=active;refreshInputPresentation();});
+		runOnUiThread(()->{if(nameEntryKeyboard==active)return;nameEntryKeyboard=active;refreshInputPresentation();});
 	}
 	private void updateKeyboardVisibility(){
 		if(!touchLayoutReady)return;
