@@ -17,7 +17,7 @@ public class InstalledLevelsMenuScreen extends LevelsMenuScreen {
 
 	public InstalledLevelsMenuScreen(String title, MenuScreen navTarget){
 		super(title,navTarget);
-		levelsManager=getGDActivity().levelsManager;
+		levelsManager=listActivity.levelsManager;
 	}
 
 	@Override public void loadLevels(){
@@ -43,7 +43,7 @@ public class InstalledLevelsMenuScreen extends LevelsMenuScreen {
 		super.reloadLevels();
 	}
 	private class AsyncLoadLevels extends AsyncTask<Void,Void,Level[]>{
-		private final GDActivity activity=getGDActivity();
+		private final GDActivity activity=listActivity;
 		@Override protected Level[] doInBackground(Void... params){
 			try{return levelsManager.getAllInstalledLevels();}
 			catch(RuntimeException e){return null;}
@@ -57,9 +57,9 @@ public class InstalledLevelsMenuScreen extends LevelsMenuScreen {
 			addElements=new AsyncAddElements(){
 				@Override protected void onRendered(boolean success){
 					isLoading=false;
-					if(success&&selectedIndex>=0&&getGameMenu().getCurrentMenu()==getThis())
+					if(success&&selectedIndex>=0&&isLiveList()&&activity.menu.getCurrentMenu()==getThis())
 						listLayout.post(()->{
-							if(activity.alive&&!activity.isFinishing()&&!activity.isDestroyed()&&getGameMenu().getCurrentMenu()==getThis()&&selectedIndex>=0&&selectedIndex<elements.size())
+							if(isLiveList()&&activity.menu.getCurrentMenu()==getThis()&&selectedIndex>=0&&selectedIndex<elements.size())
 								scrollToItem(selectedIndex);
 						});
 				}
