@@ -11,13 +11,21 @@ public class BigTextMenuElement
 
 	public BigTextMenuElement(String s) {
 		super(s);
-		createTextView();
 		setTextParams(textView);
 	}
 
 	public BigTextMenuElement(Spanned s) {
 		super(s);
-		createTextView();
+		setTextParams(textView);
+	}
+
+	public BigTextMenuElement(org.happysanta.gd.GDActivity owner,String text){
+		super(owner,text);
+		setTextParams(textView);
+	}
+
+	public BigTextMenuElement(org.happysanta.gd.GDActivity owner,Spanned text){
+		super(owner,text);
 		setTextParams(textView);
 	}
 
