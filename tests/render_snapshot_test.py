@@ -149,3 +149,12 @@ assert "gd.levelsManager==manager&&packRecoveryRequired&&!packSwitchInFlight" in
 assert "if(ownerLive())gd.openMrgFilePicker();" in manager
 assert "if(ownerLive())downloadLevelFrom(level,callback,fallback);" in manager
 print("Direct dialog and replay library owner contracts PASS")
+
+# Viewer uses the already differential-tested caller-owned interpolation buffer.
+viewer=(root.parent/"Menu/ReplayViewerDialog.java").read_text()
+assert "private final Replay.Pose pose = new Replay.Pose();" in viewer
+assert "if (!replay.samplePoseAt(position, pose)) return;" in viewer
+assert "replay.getFrameAt(" not in viewer and "Replay.Frame f" not in viewer
+assert "if (!activity.ownsLiveUi() || saved == null || saved.replay.isEmpty()) return;" in viewer
+assert "if (!activity.ownsLiveUi()) { dialog.dismiss(); return; }" in viewer
+print("Replay viewer scratch pose and lifecycle contracts PASS")
