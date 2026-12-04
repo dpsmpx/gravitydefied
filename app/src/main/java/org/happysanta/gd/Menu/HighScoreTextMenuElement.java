@@ -1,6 +1,7 @@
 package org.happysanta.gd.Menu;
 
 import android.content.Context;
+import org.happysanta.gd.GDActivity;
 import android.graphics.Typeface;
 import android.text.Spanned;
 import android.view.View;
@@ -26,24 +27,32 @@ public class HighScoreTextMenuElement
 			R.drawable.s_medal_silver,
 			R.drawable.s_medal_bronze
 	};
-	protected static Typeface defaultTypeface = null;
+	protected Typeface defaultTypeface;
 
 	protected boolean showMedal = false;
 	protected MenuLinearLayout layout;
 	protected MenuImageView image;
 
 	public HighScoreTextMenuElement(String s) {
-		super(s);
-		createAllViews();
+		this(getGDActivity(), s);
 	}
 
 	public HighScoreTextMenuElement(Spanned text) {
-		super(text);
+		this(getGDActivity(), text);
+	}
+
+	public HighScoreTextMenuElement(GDActivity owner, String text) {
+		super(owner, text);
+		createAllViews();
+	}
+
+	public HighScoreTextMenuElement(GDActivity owner, Spanned text) {
+		super(owner, text);
 		createAllViews();
 	}
 
 	protected void createAllViews() {
-		Context context = getGDActivity();
+		Context context = elementOwner;
 
 		layout = new MenuLinearLayout(context);
 		layout.setOrientation(LinearLayout.HORIZONTAL);
