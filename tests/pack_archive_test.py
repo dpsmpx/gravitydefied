@@ -137,7 +137,8 @@ assert "level!=manager.getCurrentLevel()" in menu_source.split("private synchron
 editor=(menu/"MapEditorController.java").read_text().split("private void savePack(",1)[1].split("private void usePack(",1)[0]
 assert "requestEditorSave(this,dialogGuard(),workingPack" in editor and "saveEditedPack(" not in editor and "restartApp(" not in editor
 save=menu_source.split("void requestEditorSave(",1)[1].split("/** Confirmed transition:",1)[0]
-assert save.index("!guard.isValid()")<save.index("editorSaveInFlight=true")<save.index("snapshot=draft.copy()")<save.index("menuLoop.submitRequired(")<save.index("manager.saveEditedPack(target,snapshot)")
+assert save.index("!guard.isValid()")<save.index("editorSaveInFlight=true")<save.index("LevelPackEditor.snapshot(draft)")<save.index("menuLoop.submitRequired(")<save.index("manager.saveEditedPack(target,snapshot)")
+assert "LevelPackEditor.Snapshot snapshot;" in save and "draft.copy()" not in save
 assert save.index("manager.saveEditedPack(target,snapshot)")<save.index("final long savedId=saved;")<save.index("gd.runOnUiThread(",save.index("final long savedId=saved;"))
 assert save.index("if(overwriteActive)packRecoveryRequired=true")<save.index("editorSaveInFlight=false;",save.index("if(overwriteActive)packRecoveryRequired=true"))<save.index("manager.switchPackAsync(gd,reloadId,null")
 assert "if(!accepted){editorSaveInFlight=false;progress.dismiss();wakeLoop();" in save

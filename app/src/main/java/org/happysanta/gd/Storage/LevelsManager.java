@@ -211,7 +211,7 @@ public class LevelsManager {
 		return matches.toArray(new Level[0]);
 	}
 
-	public synchronized long saveEditedPack(long levelId, LevelPackEditor.Pack pack) throws Exception {
+	public synchronized long saveEditedPack(long levelId, LevelPackEditor.Snapshot pack) throws Exception {
 		requireLiveOwner();
 		if (levelId <= 0) {
 			File temp = File.createTempFile("gravitydefied-editor-", ".mrg", storageContext.getCacheDir());
@@ -255,10 +255,10 @@ public class LevelsManager {
 			stored.setName(pack.name);
 			stored.setAuthor(pack.author);
 			stored.setCount(
-					pack.groups[0].size(),
-					pack.groups[1].size(),
-					pack.groups[2].size(),
-					pack.groups[3].size()
+					pack.count(0),
+					pack.count(1),
+					pack.count(2),
+					pack.count(3)
 			);
 			stored.setSize((int) target.length());
 			stored.setUnlocked(0, 0, -1, 0);
@@ -268,11 +268,11 @@ public class LevelsManager {
 				stored.setSelectedLevel(0);
 			}
 			int selectedGroup = stored.getSelectedLevel();
-			if (pack.groups[selectedGroup].isEmpty()) {
+			if (pack.count(selectedGroup)==0) {
 				stored.setSelectedLevel(0);
 				selectedGroup = 0;
 			}
-			if (stored.getSelectedTrack() >= pack.groups[selectedGroup].size()) {
+			if (stored.getSelectedTrack() >= pack.count(selectedGroup)) {
 				stored.setSelectedTrack(0);
 			}
 			dataSource.updateLevelMetadata(stored);

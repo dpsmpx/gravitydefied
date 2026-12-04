@@ -1753,8 +1753,8 @@ public class GDActivity extends Activity implements Runnable {
 		runOnUiThread(()->{
 			if(!ownsLiveUi()||pendingMrgExport!=0||draft==null)return;
 			pendingMrgExport=-1;
-			final org.happysanta.gd.Levels.LevelPackEditor.Pack snapshot;
-			try{snapshot=draft.copy();}
+			final org.happysanta.gd.Levels.LevelPackEditor.Snapshot snapshot;
+			try{snapshot=org.happysanta.gd.Levels.LevelPackEditor.snapshot(draft);}
 			catch(RuntimeException e){pendingMrgExport=0;showMrgExportResult(false);return;}
 			ProgressDialog progress=ProgressDialog.show(this,getString(R.string.editor_export_draft),getString(R.string.editor_export_preparing),true,false);
 			new Thread(()->{

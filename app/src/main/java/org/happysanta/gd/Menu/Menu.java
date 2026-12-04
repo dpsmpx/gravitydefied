@@ -1661,10 +1661,10 @@ public class Menu
 			final boolean overwriteActive=target>0&&target==activeId;
 			editorSaveInFlight=true;
 			cancelTrackStart();invalidateMenuReads();
-			// A private model copy is necessary before crossing threads. It must not be
-			// obtained from the live draft on the storage worker.
-			final org.happysanta.gd.Levels.LevelPackEditor.Pack snapshot;
-			try{snapshot=draft.copy();}
+			// Capture compact immutable arrays on the UI owner. The storage worker
+			// never observes the live editable model or allocates per-point copies.
+			final org.happysanta.gd.Levels.LevelPackEditor.Snapshot snapshot;
+			try{snapshot=org.happysanta.gd.Levels.LevelPackEditor.snapshot(draft);}
 			catch(RuntimeException ex){editorSaveInFlight=false;wakeLoop();showAlert(getString(R.string.error),getString(R.string.editor_reload_failed),null);return;}
 			final ProgressDialog progress=ProgressDialog.show(gd,getString(R.string.map_editor),getString(R.string.please_wait),true,false);
 			boolean accepted=menuLoop.submitRequired(()->{
