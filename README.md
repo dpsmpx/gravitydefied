@@ -33,6 +33,8 @@ This repository is based on the Android port created and maintained by Gregory K
 
 ### Community mod library
 
+**Archive expansion (1.3.0, pending full APK CI):** the maintainer-supplied All_GD_Levels.zip was audited against the actual signed 1.2.0 APK. 1,811 additional normalized packs contain 69,230 new track geometries, yielding 107,398 unique tracks across the full library and default pack. Existing pack assets, identities and progress are preserved. No new geometry duplicates an existing or another added track. See [community import](community-import/README.md) for provenance, conversion and rejection details. The generated expanded catalog is available only in complete offline builds.
+
 * The verified catalog contains **850 unique MRG packs / 44,410 tracks**, deduplicated from 2,426 verified source entries. Its raw unique MRG payload is 8,907,480 bytes.
 * Maintainer CI debug APKs and manually triggered signed builds contain the full verified collection; external pull requests and ordinary local builds without the offline flag contain catalog metadata and retain verified on-demand downloads.
 * The full offline build includes all catalog geometries as individually compressed APK assets. The game opens and verifies only a selected pack, installs it locally if needed, reuses existing progress, and switches without restarting the Activity. No startup extraction of the entire collection.
@@ -48,7 +50,7 @@ These changes are maintained as modifications on top of the original Android por
 
 ## Project status — final edition
 
-Version **1.2.0** is the final planned maintained edition. Active feature development ends by the maintainer's decision on 2026-12-04. The [roadmap](ROADMAP.md) and [device QA checklist](DEVICE_QA.md) are retained as historical engineering records; unchecked device regressions and optional ideas are not assertions of completed verification. The final signed artifact is published only after CI and signature/bundle verification.
+Version **1.2.0** was the final planned maintained edition. Active feature development ended by the maintainer's decision on 2026-12-04; version 1.3.0 is a narrowly scoped community archive expansion, not a resumption of the optional feature roadmap. The [roadmap](ROADMAP.md) and [device QA checklist](DEVICE_QA.md) are retained as historical engineering records; unchecked device regressions and optional ideas are not assertions of completed verification. The final signed artifact is published only after CI and signature/bundle verification.
 
 ## Development roadmap
 

@@ -23,6 +23,21 @@ with tempfile.TemporaryDirectory() as tmp:
     index.write_text("# GD-MRG-CATALOG-v1\n"+row("GDTR",1,a,ga)+"\n"+row("WHEELIE",1,a,ga)+"\n"+row("GDMOD",2,b,gb)+"\n",encoding="utf-8")
     raw,groups=bundle.read_catalog(index)
     assert len(groups)==2 and groups[ga][0][0]=="WHEELIE"
+    fingerprints=[]
+    assert bundle.geometry(a,fingerprints)[1]==ga and len(fingerprints)==3 and len(set(fingerprints))==1
+    # Archive duplicates cannot be added even under a different pack/source identity.
+    archive_refs=[("ARCHIVE",1,len(b),bundle.digest(b),(1,1,1,0))]
+    bundle.DEFAULT_SHA256=bundle.digest(a)
+    novelty=bundle.Novelty({ga:groups[ga],gb:archive_refs},a)
+    novelty.accept(a,ga,groups[ga])
+    try:novelty.accept(b,gb,archive_refs)
+    except ValueError as e:assert "Duplicate new track geometry" in str(e)
+    else:raise AssertionError("Internal duplicate in archive pack accepted")
+    overlap_refs=[("ARCHIVE",2,len(a),bundle.digest(a),(1,1,1,0))]
+    novelty=bundle.Novelty({ga:overlap_refs},a)
+    try:novelty.accept(a,ga,overlap_refs)
+    except ValueError as e:assert "Duplicate new track geometry" in str(e)
+    else:raise AssertionError("Existing geometry duplicated")
     cache=root/"cache";cache.mkdir()
     out=root/"assets";out.mkdir()
     calls=[]

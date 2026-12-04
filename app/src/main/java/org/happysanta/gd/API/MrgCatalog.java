@@ -9,11 +9,12 @@ import java.util.*;
 /** Verified, versioned offline catalog. One pack per geometry identity, with source aliases. */
 public final class MrgCatalog {
     public static final String ASSET="mrg-catalog-v1.tsv";
+    public static final String EXPANDED_ASSET="mrg-catalog-expanded-v1.tsv";
     public static final String BUNDLE_DIR="bundled-mrg/";
     public static final String BUNDLE_MARKER=BUNDLE_DIR+"complete.tsv";
     public static final String HEADER="# GD-MRG-CATALOG-v1";
     public enum Source {
-        GDTR("GDTR.net"), WHEELIE("Wheelie / GitHub"), GDMOD("GDmod.ru");
+        GDTR("GDTR.net"), WHEELIE("Wheelie / GitHub"), GDMOD("GDmod.ru"), ARCHIVE("All GD Levels");
         public final String label;
         Source(String label){this.label=label;}
     }
@@ -36,6 +37,7 @@ public final class MrgCatalog {
                 case GDTR:return "https://gdtr.net/mrg/"+id+".mrg";
                 case WHEELIE:return "https://raw.githubusercontent.com/MihailPreis/Wheelie/"+MrgDownload.MIRROR_COMMIT+"/mods-src/packs/"+id+".mrg";
                 case GDMOD:return "https://gdmod.ru/?get=levels.mrg&id="+id;
+                case ARCHIVE:throw new IllegalStateException("Local archive pack has no network URL");
                 default:throw new AssertionError();
             }
         }

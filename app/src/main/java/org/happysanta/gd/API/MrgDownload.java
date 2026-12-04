@@ -70,6 +70,7 @@ public final class MrgDownload {
         return fetchInternal(address,mirror,null,opener,progress,cancel);
     }
     public static byte[] fetchVerified(MrgCatalog.FileRef file,Opener opener,Progress progress,Cancel cancel)throws IOException{
+        if(file.source==MrgCatalog.Source.ARCHIVE)throw new IOException("Archive packs are available only in the complete offline bundle");
         return fetchInternal(file.url(),null,file,opener,progress,cancel);
     }
     private static byte[] fetchInternal(String address,Expected mirror,MrgCatalog.FileRef verified,Opener opener,Progress progress,Cancel cancel)throws IOException{

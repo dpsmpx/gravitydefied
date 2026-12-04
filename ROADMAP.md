@@ -1,4 +1,12 @@
-# Development roadmap (closed for active development)
+# Development roadmap (closed for active feature development)
+
+## Archive expansion 1.3.0
+
+- [x] Audit maintainer-supplied All_GD_Levels.zip (3,299 MRG files), recover structurally compatible records, compare canonical geometry to signed v1.2.0 including default levels, prepare 1,811 packs with 69,230 novel tracks. Java validator (exact source blob identities) passed for every generated MRG and track; no duplicate additions.
+- [x] Implement checksum-pinned archive ingestion, offline-only catalog source, base catalog preservation, full APK track-level uniqueness checks and exhaustive production Loader CI test.
+- [ ] Upload the audited archive ZIP to community-import, pass Android CI including all 69,230 Loader selections, verify actual APK size and device smoke test. Publication is a separate maintainer decision; third-party redistribution rights are not independently established.
+
+
 
 **2026-12-04 — final release 1.2.0.** The maintainer has ended active development. Implemented functionality and completed engineering work are recorded below. Unchecked items are retained as deferred ideas, unperformed physical-device checks, or unresolved third-party rights questions; they are not required development tasks and must not be interpreted as verified. Release publication is gated by CI and signature/bundle verification.
 

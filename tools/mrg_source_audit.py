@@ -62,7 +62,7 @@ def fetch(source, url, max_bytes=MAX_BYTES, allow_html=False, verbose=True):
             return data, chain
     raise ValueError(f"redirect limit: {chain}")
 
-def geometry(data):
+def geometry(data, track_hashes=None):
     """Same structural constraints as the app; fingerprint ignores names and record encoding.
     Group and track order and start/finish markers are preserved, as are usable geometry points."""
     p=0
@@ -114,7 +114,9 @@ def geometry(data):
     h=hashlib.sha256(b"GD-MRG-GEOMETRY-v1")
     for group in groups:
         h.update(struct.pack(">i",len(group)))
-        for off in group: h.update(digests[off])
+        for off in group:
+            h.update(digests[off])
+            if track_hashes is not None: track_hashes.append(digests[off].hex())
     return [len(group) for group in groups],h.hexdigest()
 
 def main():

@@ -135,6 +135,8 @@ jobs:
         run: |
           python3 tools/bundle_mrg_packs.py --apk artifacts/GravityDefied-release.apk --report artifacts/mod-bundle-size.json
           cat artifacts/mod-bundle-size.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Load every newly added track with the actual game loader
+        run: python3 tests/track_load_test.py --archive-apk artifacts/GravityDefied-release.apk
       - name: Upload signed APK and checksum
         uses: actions/upload-artifact@v4
         with:
