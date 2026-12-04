@@ -1532,11 +1532,11 @@ public class Menu
 		final GDActivity gd=getGDActivity();
 		final Loader loader=getLevelLoader();
 		final long packId=getLevelsManager().getCurrentId(),revision=loader.getSelectionRevision();
-		final int group=getSelectedLevel(),track=getSelectedTrack();
+		final int group=getSelectedLevel(),track=getSelectedTrack(),multiplier=Settings.simulationMultiplier();
 		menuReads.submit(generation,()->{
 			if(!currentHighScores(gd,loader,packId,revision,generation,group,track))return;
 			HighScores loaded;
-			try{loaded=gd.levelsManager.getHighScoresForPack(packId,group,track,Settings.simulationMultiplier());}
+			try{loaded=gd.levelsManager.getHighScoresForPack(packId,group,track,multiplier);}
 			catch(RuntimeException e){logDebug("High score read failed: "+e);loaded=null;}
 			final HighScores result=loaded;
 			gd.runOnUiThread(()->{
@@ -1552,7 +1552,7 @@ public class Menu
 	}
 	private void renderHighScoreMenu(int league){
 		highScoreMenu.clear();
-		highScoreMenu.setTitle(getString(R.string.highscores) + " ("+Settings.simulationMultiplier()+"×): " + browsingScoreName);
+		highScoreMenu.setTitle(getString(R.string.highscores) + " ("+(browsingScores==null?Settings.simulationMultiplier():browsingScores.getSimulationMultiplier())+"×): " + browsingScoreName);
 
 		HighScoreTextMenuElement subtitle = new HighScoreTextMenuElement(activityOwner,Html.fromHtml(getString(R.string.league) + ": " + leagueSelector.getOptions()[league]));
 		subtitle.setIsSubtitle(true);

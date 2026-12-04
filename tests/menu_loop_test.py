@@ -41,8 +41,10 @@ read=activity.split("public PlayerStatistics.Snapshot getTrackStatistics(",1)[1]
 assert "loader.readReplayTrack(group,track)" in read and "geometryKey(packId,group," in read
 assert "menu." not in read and "levelsManager." not in read
 scores=menu.split("private boolean currentHighScores(",1)[1].split("public synchronized void destroy()",1)[0]
-assert scores.index("menuReads.submit(generation,")<scores.index("getHighScoresForPack(packId,group,track)")<scores.index("gd.runOnUiThread(")<scores.index("browsingScores=result")
+assert scores.index("menuReads.submit(generation,")<scores.index("getHighScoresForPack(packId,group,track,multiplier)")<scores.index("gd.runOnUiThread(")<scores.index("browsingScores=result")
 assert scores.count("currentHighScores(")==2
+assert scores.index("multiplier=Settings.simulationMultiplier()")<scores.index("menuReads.submit(generation,")
+assert "browsingScores.getSimulationMultiplier()" in scores
 for guard in ("currentMenu==highScoreMenu","trackStatsGeneration.get()==generation","getLevelLoader()==loader","getCurrentId()==packId","getSelectionRevision()==revision","getSelectedLevel()==group","getSelectedTrack()==track"):
     assert guard in scores
 render=scores.split("private void renderHighScoreMenu(",1)[1]
