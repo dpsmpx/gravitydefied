@@ -1,7 +1,7 @@
 package org.happysanta.gd.Levels;
 
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
+import java.io.BufferedOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -165,18 +165,23 @@ public final class LevelPackEditor {
                 headerSize += 4 + encodeName(track.name).length + 1;
             }
         }
+        // Preflight exact record lengths before emitting any bytes. The caller owns a
+        // stable pack snapshot for the duration of this operation.
         long total=headerSize;
-        ArrayList<byte[]> records = new ArrayList<>();
+        int[] recordLengths=new int[pack.totalTracks()];
+        int lengthIndex=0;
         for (int group = 0; group < GROUPS; group++) {
             for (Track track : pack.groups[group]) {
-                byte[] record=encodeTrack(track);
-                total+=record.length;
+                int length=encodedTrackLength(track);
+                total+=length;
                 if(total>MrgValidator.MAX_BYTES)throw new IOException("Encoded pack exceeds MRG size limit");
-                records.add(record);
+                recordLengths[lengthIndex++]=length;
             }
         }
 
-        DataOutputStream out = new DataOutputStream(output);
+        // Do not close the caller's stream. Buffer small writes rather than retaining
+        // a byte array for every encoded track.
+        DataOutputStream out = new DataOutputStream(new BufferedOutputStream(output));
         int pointer = headerSize;
         int recordIndex = 0;
 
@@ -187,12 +192,14 @@ public final class LevelPackEditor {
                 byte[] name = encodeName(track.name);
                 out.write(name);
                 out.writeByte(0);
-                pointer += records.get(recordIndex++).length;
+                pointer += recordLengths[recordIndex++];
             }
         }
 
-        for (byte[] record : records) {
-            out.write(record);
+        for (int group = 0; group < GROUPS; group++) {
+            for (Track track : pack.groups[group]) {
+                encodeTrack(track,out);
+            }
         }
         out.flush();
     }
@@ -326,10 +333,20 @@ public final class LevelPackEditor {
         }
     }
 
-    private static byte[] encodeTrack(Track track) throws IOException {
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        DataOutputStream out = new DataOutputStream(bytes);
+    private static boolean compactDelta(int dx,int dy) {
+        return dx >= -128 && dx <= 127 && dx != -1 && dy >= -128 && dy <= 127;
+    }
 
+    private static int encodedTrackLength(Track track) {
+        int length=27; // type, four marker coordinates, point count, first absolute point
+        for(int i=1;i<track.points.size();i++){
+            Point previous=track.points.get(i-1), point=track.points.get(i);
+            length+=compactDelta(point.x-previous.x,point.y-previous.y)?2:9;
+        }
+        return length;
+    }
+
+    private static void encodeTrack(Track track,DataOutputStream out) throws IOException {
         out.writeByte(0x33);
         out.writeInt(rawToFixed(track.startX));
         out.writeInt(rawToFixed(track.startY));
@@ -347,7 +364,7 @@ public final class LevelPackEditor {
             int dx = point.x - previous.x;
             int dy = point.y - previous.y;
 
-            if (dx >= -128 && dx <= 127 && dx != -1 && dy >= -128 && dy <= 127) {
+            if (compactDelta(dx,dy)) {
                 out.writeByte(dx);
                 out.writeByte(dy);
             } else {
@@ -357,8 +374,6 @@ public final class LevelPackEditor {
             }
         }
 
-        out.flush();
-        return bytes.toByteArray();
     }
 
     private static byte[] encodeName(String value) {
