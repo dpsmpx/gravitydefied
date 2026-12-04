@@ -1748,11 +1748,14 @@ public class GDActivity extends Activity implements Runnable {
 			pendingMrgExport=id;launchMrgExportPicker(name);
 		});
 	}
-	/** Caller supplies a detached editor snapshot, never the live editable object. */
-	public void openMrgDraftExportPicker(org.happysanta.gd.Levels.LevelPackEditor.Pack snapshot){
+	/** Copy on the UI owner only after export admission; worker sees a detached model. */
+	public void openMrgDraftExportPicker(org.happysanta.gd.Levels.LevelPackEditor.Pack draft){
 		runOnUiThread(()->{
-			if(!ownsLiveUi()||pendingMrgExport!=0)return;
+			if(!ownsLiveUi()||pendingMrgExport!=0||draft==null)return;
 			pendingMrgExport=-1;
+			final org.happysanta.gd.Levels.LevelPackEditor.Pack snapshot;
+			try{snapshot=draft.copy();}
+			catch(RuntimeException e){pendingMrgExport=0;showMrgExportResult(false);return;}
 			ProgressDialog progress=ProgressDialog.show(this,getString(R.string.editor_export_draft),getString(R.string.editor_export_preparing),true,false);
 			new Thread(()->{
 				java.io.File staged=null;

@@ -101,63 +101,92 @@ public final class LevelPackEditor {
         }
     }
 
-    public static Pack read(InputStream input) throws IOException {
-        if (input == null) {
-            throw new IOException("No level data");
-        }
+    private static void requireCurrent(java.util.function.BooleanSupplier current)throws IOException{
+        if(!current.getAsBoolean())throw new java.io.InterruptedIOException("Editor read cancelled");
+    }
 
-        byte[] data = MrgValidator.readBounded(input);
-        if (data.length < 12) {
-            throw new IOException("Level file is too small");
-        }
+    private static Track decode(byte[] data,LevelHeader header,int group,int index,Level scratch)throws IOException{
+        int pointer=header.getPointers()[group][index];
+        if(pointer<0||pointer>=data.length)throw new IOException("Invalid track pointer");
+        DataInputStream in=new DataInputStream(new ByteArrayInputStream(data,pointer,data.length-pointer));
+        scratch.readTrackData(in,false);
+        if(scratch.pointsCount<2||scratch.points==null)
+            throw new IOException("Invalid track: "+header.getNames()[group][index]);
+        Track track=new Track(header.getNames()[group][index]);
+        track.startX=fixedToRaw(scratch.startX);track.startY=fixedToRaw(scratch.startY);
+        track.finishX=fixedToRaw(scratch.finishX);track.finishY=fixedToRaw(scratch.finishY);
+        track.points.ensureCapacity(scratch.pointsCount);
+        for(int i=0;i<scratch.pointsCount;i++)
+            track.points.add(new Point(scratch.points[i][0]>>13,scratch.points[i][1]>>13));
+        normalizeMarkers(track);
+        return track;
+    }
 
-        LevelHeader header = MrgValidator.readHeader(data);
-        Pack pack = new Pack();
-        for (int group = 0; group < GROUPS; group++) {
-            if (header.getCount(group) > MAX_TRACKS) {
-                throw new IOException("Too many tracks");
-            }
-
-            pack.groups[group].ensureCapacity(header.getCount(group));
-            for (int trackIndex = 0; trackIndex < header.getCount(group); trackIndex++) {
-                int pointer = header.getPointers()[group][trackIndex];
-                if (pointer < 0 || pointer >= data.length) {
-                    throw new IOException("Invalid track pointer");
-                }
-
-                DataInputStream trackInput = new DataInputStream(
-                        new ByteArrayInputStream(data, pointer, data.length - pointer)
-                );
-                Level level = new Level();
-                level.readTrackData(trackInput);
-                if (level.pointsCount < 2 || level.points == null) {
-                    throw new IOException("Invalid track: " + header.getNames()[group][trackIndex]);
-                }
-
-                Track track = new Track(header.getNames()[group][trackIndex]);
-                track.startX = fixedToRaw(level.startX);
-                track.startY = fixedToRaw(level.startY);
-                track.finishX = fixedToRaw(level.finishX);
-                track.finishY = fixedToRaw(level.finishY);
-
-                track.points.ensureCapacity(level.pointsCount);
-                for (int i = 0; i < level.pointsCount; i++) {
-                    track.points.add(new Point(level.points[i][0] >> 13, level.points[i][1] >> 13));
-                }
-
-                normalizeMarkers(track);
-                pack.groups[group].add(track);
-            }
-        }
-
+    public static Pack read(InputStream input)throws IOException{
+        Pack pack=read(input,"","",()->true);
+        pack.name=null;pack.author=null;
         return pack;
     }
 
-    public static Pack read(InputStream input, String name, String author) throws IOException {
-        Pack pack = read(input);
-        pack.name = name == null ? "" : name;
-        pack.author = author == null ? "" : author;
+    public static Pack read(InputStream input,String name,String author)throws IOException{
+        return read(input,name,author,()->true);
+    }
+
+    public static Pack read(InputStream input,String name,String author,
+                            java.util.function.BooleanSupplier current)throws IOException{
+        if(input==null)throw new IOException("No level data");
+        requireCurrent(current);
+        byte[] data=MrgValidator.readBounded(input);
+        requireCurrent(current);
+        LevelHeader header=MrgValidator.readHeader(data);
+        Pack pack=new Pack();
+        pack.name=name==null?"":name;pack.author=author==null?"":author;
+        Level scratch=new Level();
+        for(int group=0;group<GROUPS;group++){
+            if(header.getCount(group)>MAX_TRACKS)throw new IOException("Too many tracks");
+            pack.groups[group].ensureCapacity(header.getCount(group));
+            for(int i=0;i<header.getCount(group);i++){
+                requireCurrent(current);
+                pack.groups[group].add(decode(data,header,group,i,scratch));
+            }
+        }
+        requireCurrent(current);
         return pack;
+    }
+
+    public static final class Match{
+        public final int group,index;
+        public final Track track;
+        Match(int group,int index,Track track){this.group=group;this.index=index;this.track=track;}
+    }
+
+    /** Header-first library search; decode only matching records within the result budget. */
+    public static ArrayList<Match> readMatching(InputStream input,String needle,int limit,
+                                               java.util.function.BooleanSupplier current)throws IOException{
+        ArrayList<Match> result=new ArrayList<>();
+        if(limit<=0)return result;
+        if(input==null)throw new IOException("No level data");
+        requireCurrent(current);
+        byte[] data=MrgValidator.readBounded(input);
+        requireCurrent(current);
+        LevelHeader header=MrgValidator.readHeader(data);
+        String query=needle==null?"":needle.toLowerCase(java.util.Locale.ROOT);
+        Level scratch=new Level();
+        for(int group=0;group<GROUPS;group++){
+            for(int i=0;i<header.getCount(group);i++){
+                requireCurrent(current);
+                String name=header.getNames()[group][i];
+                if(!query.isEmpty()&&!name.toLowerCase(java.util.Locale.ROOT).contains(query))continue;
+                try{
+                    result.add(new Match(group,i,decode(data,header,group,i,scratch)));
+                }catch(IOException ignored){
+                    // An unreadable match must not hide valid tracks in the same pack.
+                }
+                if(result.size()>=limit){requireCurrent(current);return result;}
+            }
+        }
+        requireCurrent(current);
+        return result;
     }
 
     public static void write(Pack pack, OutputStream output) throws IOException {

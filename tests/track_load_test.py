@@ -16,7 +16,7 @@ with tempfile.TemporaryDirectory() as tmp:
     sources=[]
     for name,src in stubs.items():
         p=t/(name+".java");p.parent.mkdir(parents=True,exist_ok=True);p.write_text(src);sources.append(str(p))
-    sources += [str(root/"Levels"/(name+".java")) for name in ("Loader","Level","Reader","LevelHeader","MrgValidator","InvalidTrackException","PerspectiveProjection","LevelPackEditor")]
+    sources += [str(root/"Levels"/(name+".java")) for name in ("Loader","Level","Reader","LevelHeader","MrgValidator","InvalidTrackException","PerspectiveProjection","LevelPackEditor","EditorPackQueries")]
     sources.append(str(root/"Storage/ReplayIdentity.java"))
     sources.append(str(root/"Storage/Replay.java"))
     sources.append(str(root/"Menu/Views/HelmetSelection.java"))

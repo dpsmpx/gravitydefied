@@ -2,6 +2,7 @@ import org.happysanta.gd.Levels.LevelPackEditor;
 import org.happysanta.gd.Levels.LevelPackEditor.*;
 import org.happysanta.gd.Levels.MrgValidator;
 import org.happysanta.gd.Levels.Level;
+import org.happysanta.gd.Levels.EditorPackQueries;
 import java.io.*;
 import java.util.Arrays;
 
@@ -72,7 +73,55 @@ public class EditorMrgWriteTest {
         level.readTrackData(new DataInputStream(new ByteArrayInputStream(small,34,49)));
         yes(level.points==grown&&level.pointsCount==5&&level.points[4][0]==257*8192);
     }
+    static void draftQueries(){
+        Pack pack=new Pack();
+        Track target=fixture("Track"),other=target.copy();
+        pack.groups[0].add(target);pack.groups[1].add(other);
+        yes(EditorPackQueries.hasDuplicate(pack,target));
+        other.points.get(1).y++;
+        yes(!EditorPackQueries.hasDuplicate(pack,target));
+        other.points.get(1).y--;
+        yes(EditorPackQueries.hasDuplicate(pack,target));
+        // Change a point outside the five probes: exact comparison must reject it.
+        Track a=new Track("Long");
+        for(int i=0;i<40;i++)a.points.add(new Point(i,i));
+        a.finishIndex=39;Track b=a.copy();b.points.get(17).y++;
+        yes(!EditorPackQueries.sameGeometry(a,b));
+        b.points.get(17).y--;yes(EditorPackQueries.sameGeometry(a,b));
+        b.finishY++;yes(!EditorPackQueries.sameGeometry(a,b));
+        pack.groups[1].clear();yes(!EditorPackQueries.hasDuplicate(pack,target));
+        for(int i=2;i<=2000;i++)pack.groups[2].add(new Track("tRACK ("+i+")"));
+        yes(EditorPackQueries.uniqueName(pack,"Track").equals("Track (2001)"));
+        pack.groups[2].remove(0);
+        yes(EditorPackQueries.uniqueName(pack,"Track").equals("Track (2)"));
+    }
+    static void selectiveRead()throws Exception{
+        byte[] bytes=expected();
+        // Corrupt a NON-matching record; header-first search must not decode it.
+        bytes[34+17]=0;bytes[34+18]=0;
+        java.util.ArrayList<Match> matches=LevelPackEditor.readMatching(
+                new ByteArrayInputStream(bytes),"b",100,()->true);
+        yes(matches.size()==1&&matches.get(0).group==1&&matches.get(0).index==0
+                &&matches.get(0).track.name.equals("B")&&matches.get(0).track.points.size()==5);
+        matches=LevelPackEditor.readMatching(new ByteArrayInputStream(bytes),"",1,()->true);
+        yes(matches.size()==1&&matches.get(0).group==1);
+        yes(LevelPackEditor.readMatching(new ByteArrayInputStream(bytes),"missing",100,()->true).isEmpty());
+        int[] checks={0};
+        try{
+            LevelPackEditor.readMatching(new ByteArrayInputStream(expected()),"",100,()->++checks[0]<=3);
+            throw new AssertionError("obsolete search completed");
+        }catch(InterruptedIOException expected){}
+        checks[0]=0;
+        try{
+            LevelPackEditor.read(new ByteArrayInputStream(expected()),"name","author",()->++checks[0]<=3);
+            throw new AssertionError("obsolete pack read completed");
+        }catch(InterruptedIOException expected){}
+        Pack pack=LevelPackEditor.read(new ByteArrayInputStream(expected()));
+        pack.groups[0].get(0).points.get(0).x=123;
+        yes(pack.groups[1].get(0).points.get(0).x==0);
+    }
     public static void main(String[] args)throws Exception{
+        draftQueries();selectiveRead();
         denseGeometry();
         Pack pack=new Pack();
         for(int i=0;i<3;i++)pack.groups[i].add(fixture(String.valueOf((char)('A'+i))));

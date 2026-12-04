@@ -176,6 +176,11 @@ public class Level {
 	}
 
 	public synchronized void readTrackData(DataInputStream in) throws java.io.IOException {
+		readTrackData(in,true);
+	}
+
+	/** Editor-only scratch decoding does not need a gameplay identity hash. */
+	synchronized void readTrackData(DataInputStream in,boolean hashGeometry) throws java.io.IOException {
 			clear();
 			if (in.readByte() == 50) {
 				byte bytes[] = new byte[20];
@@ -217,7 +222,7 @@ public class Level {
 			}
 
 			if(!valid||this.pointsCount<2)throw new java.io.IOException("Invalid track coordinates");
-			sourceGeometry=MrgValidator.loadedGeometryHash(startX,startY,finishX,finishY,points,this.pointsCount);
+			if(hashGeometry)sourceGeometry=MrgValidator.loadedGeometryHash(startX,startY,finishX,finishY,points,this.pointsCount);
 
 			/*logDebug("Points: ");
 			for (int[] point: points) {
