@@ -113,12 +113,7 @@ public class LevelsManager {
 	}
 	private String getString(int resource){return owner.getString(resource);}
 	private void showAlert(String title,String message,Runnable listener){
-		owner.runOnUiThread(()->{
-			if(!ownerLive())return;
-			new AlertDialog.Builder(owner).setTitle(title).setMessage(message)
-				.setPositiveButton(R.string.ok,(d,w)->{if(listener!=null&&ownerLive())listener.run();})
-				.setOnCancelListener(d->{if(listener!=null&&ownerLive())listener.run();}).show();
-		});
+		org.happysanta.gd.Helpers.showAlert(owner,this::ownerLive,title,message,listener);
 	}
 
 	public long getCurrentId() {
