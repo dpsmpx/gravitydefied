@@ -607,33 +607,19 @@ public class MapEditorController {
     }
 
     private void savePack(boolean thenLoad, boolean asCopy) {
-        if (workingPack == null) {
-            return;
-        }
+        if (!ownerLive() || workingPack == null) return;
+        getGameMenu().requestEditorSave(this,dialogGuard(),workingPack,asCopy?0:workingLevelId,thenLoad);
+    }
 
-        try {
-            long savedId = levelsManager.saveEditedPack(asCopy ? 0 : workingLevelId, workingPack.copy());
-            workingLevelId = savedId;
+    void onPackSaved(Pack draft,long savedId){
+        if(ownerLive()&&workingPack==draft)workingLevelId=savedId;
+    }
 
-            if (thenLoad) {
-                Level saved = levelsManager.getLeveL(savedId);
-                if (saved == null) {
-                    showAlert(getString(R.string.error), getString(R.string.editor_no_pack), null);
-                } else {
-                    levelsManager.load(saved);
-                }
-            } else if (savedId == levelsManager.getCurrentId()) {
-                GDActivity gd=getGDActivity();
-                levelsManager.switchPackAsync(gd,savedId,null,success->{
-                    if(success)showAlert(getString(R.string.editor_saved),getString(R.string.editor_saved_text),null);
-                    else showAlert(getString(R.string.error),getString(R.string.editor_reload_failed),null);
-                });
-            } else {
-                showAlert(getString(R.string.editor_saved), getString(R.string.editor_saved_text), this::showPack);
-            }
-        } catch (Exception e) {
-            showAlert(getString(R.string.error), message(e), null);
-        }
+    void showSavedPack(Pack draft){
+        if(ownerLive()&&workingPack==draft)
+            showAlert(getString(R.string.editor_saved),getString(R.string.editor_saved_text),()->{
+                if(ownerLive()&&workingPack==draft&&getGameMenu().getCurrentMenu()==packScreen)showPack();
+            });
     }
 
     private void usePack() {
@@ -705,7 +691,7 @@ public class MapEditorController {
         return Math.round(value * getGDActivity().getResources().getDisplayMetrics().density);
     }
 
-    private String message(Throwable throwable) {
+    String message(Throwable throwable) {
         return throwable == null || throwable.getMessage() == null
                 ? getString(R.string.error)
                 : throwable.getMessage();
