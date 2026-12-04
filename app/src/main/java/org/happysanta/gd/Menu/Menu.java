@@ -407,14 +407,14 @@ public class Menu
 				aboutScreen = new MenuScreen(getString(R.string.about) + " v" + getAppVersion(), mainMenu);
 				helpMenu = new MenuScreen(getString(R.string.help), mainMenu);
 
-				continueAction = new ActionMenuElement(getString(R.string._continue), ActionMenuElement.CONTINUE, this);
-				nextAction = new ActionMenuElement(getString(R.string.track) + ": " + getLevelLoader().getLevelName(0, 1), ActionMenuElement.NEXT, this);
-				ingameRestartAction = new ActionMenuElement(getString(R.string.restart) + ": " + getLevelLoader().getLevelName(0, 0), ActionMenuElement.RESTART, this);
-				finishedRestartAction = new ActionMenuElement(getString(R.string.restart) + ": " + getLevelLoader().getLevelName(0, 0), ActionMenuElement.RESTART, this);
+				continueAction = new ActionMenuElement(activityOwner,getString(R.string._continue), ActionMenuElement.CONTINUE, this);
+				nextAction = new ActionMenuElement(activityOwner,getString(R.string.track) + ": " + getLevelLoader().getLevelName(0, 1), ActionMenuElement.NEXT, this);
+				ingameRestartAction = new ActionMenuElement(activityOwner,getString(R.string.restart) + ": " + getLevelLoader().getLevelName(0, 0), ActionMenuElement.RESTART, this);
+				finishedRestartAction = new ActionMenuElement(activityOwner,getString(R.string.restart) + ": " + getLevelLoader().getLevelName(0, 0), ActionMenuElement.RESTART, this);
 
-				/*nextAction = new ActionMenuElement(getString(R.string.track) + ": DEFAULT", ActionMenuElement.NEXT, this);
-				ingameRestartAction = new ActionMenuElement(getString(R.string.restart) + ": DEFAULT", ActionMenuElement.RESTART, this);
-				finishedRestartAction = new ActionMenuElement(getString(R.string.restart) + ": DEFAULT", ActionMenuElement.RESTART, this);*/
+				/*nextAction = new ActionMenuElement(activityOwner,getString(R.string.track) + ": DEFAULT", ActionMenuElement.NEXT, this);
+				ingameRestartAction = new ActionMenuElement(activityOwner,getString(R.string.restart) + ": DEFAULT", ActionMenuElement.RESTART, this);
+				finishedRestartAction = new ActionMenuElement(activityOwner,getString(R.string.restart) + ": DEFAULT", ActionMenuElement.RESTART, this);*/
 
 				highScoreMenu = new MenuScreen(getString(R.string.highscores), playMenu);
 				finishedMenu = new MenuScreen(getString(R.string.finished), playMenu);
@@ -450,9 +450,9 @@ public class Menu
 				}
 				mainMenu.addItem(createAction(ActionMenuElement.EXIT));
 
-				levelSelector = new OptionsMenuElement(getString(R.string.level), presentationGroup, this, difficultyLevels, false, playMenu);
-				trackSelector = new OptionsMenuElement(getString(R.string.track), selectedTrack[presentationGroup], this, trackNames[presentationGroup], false, playMenu);
-				leagueSelector = new OptionsMenuElement(getString(R.string.league), selectedLeague, this, leagues, false, playMenu);
+				levelSelector = new OptionsMenuElement(activityOwner,getString(R.string.level), presentationGroup, this, difficultyLevels, false, playMenu);
+				trackSelector = new OptionsMenuElement(activityOwner,getString(R.string.track), selectedTrack[presentationGroup], this, trackNames[presentationGroup], false, playMenu);
+				leagueSelector = new OptionsMenuElement(activityOwner,getString(R.string.league), selectedLeague, this, leagues, false, playMenu);
 				try {
 					trackSelector.setUnlockedCount(level.getUnlocked(presentationGroup));
 				} catch (ArrayIndexOutOfBoundsException _ex) {
@@ -462,46 +462,46 @@ public class Menu
 				leagueSelector.setUnlockedCount(level.getUnlockedLeagues());
 				highscoreItem = new SimpleMenuElementNew(getString(R.string.highscores), highScoreMenu, this);
 				highScoreMenu.addItem(createAction(ActionMenuElement.BACK));
-				startItem = new ActionMenuElement(getString(R.string.start) + ">", this);
+				startItem = new ActionMenuElement(activityOwner,getString(R.string.start) + ">", this);
 				playMenu.addItem(startItem);
-				trainingStart = new ActionMenuElement(getString(R.string.training_mode) + ">", this);
+				trainingStart = new ActionMenuElement(activityOwner,getString(R.string.training_mode) + ">", this);
 				playMenu.addItem(trainingStart);
-				speedrunStart = new ActionMenuElement(getString(R.string.speedrun_mode) + ">", this);
+				speedrunStart = new ActionMenuElement(activityOwner,getString(R.string.speedrun_mode) + ">", this);
 				playMenu.addItem(speedrunStart);
-				speedrunChooseMenu.addItem(new EditorActionMenuElement(getString(R.string.speedrun_group),()->requestSpeedrun(false,false)));
-				speedrunChooseMenu.addItem(new EditorActionMenuElement(getString(R.string.speedrun_group_no_crash),()->requestSpeedrun(false,true)));
-				speedrunChooseMenu.addItem(new EditorActionMenuElement(getString(R.string.speedrun_pack),()->requestSpeedrun(true,false)));
-				speedrunChooseMenu.addItem(new EditorActionMenuElement(getString(R.string.speedrun_pack_no_crash),()->requestSpeedrun(true,true)));
+				speedrunChooseMenu.addItem(new EditorActionMenuElement(activityOwner,getString(R.string.speedrun_group),()->requestSpeedrun(false,false)));
+				speedrunChooseMenu.addItem(new EditorActionMenuElement(activityOwner,getString(R.string.speedrun_group_no_crash),()->requestSpeedrun(false,true)));
+				speedrunChooseMenu.addItem(new EditorActionMenuElement(activityOwner,getString(R.string.speedrun_pack),()->requestSpeedrun(true,false)));
+				speedrunChooseMenu.addItem(new EditorActionMenuElement(activityOwner,getString(R.string.speedrun_pack_no_crash),()->requestSpeedrun(true,true)));
 				speedrunChooseMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.speedrun_category_notice)));
 				speedrunChooseMenu.addItem(createAction(ActionMenuElement.BACK));
-				arcadeStart=new ActionMenuElement(getString(R.string.arcade_mode)+">",this);
+				arcadeStart=new ActionMenuElement(activityOwner,getString(R.string.arcade_mode)+">",this);
 				playMenu.addItem(arcadeStart);
-				arcadeRandomStart=new ActionMenuElement(getString(R.string.arcade_random)+">",this);
+				arcadeRandomStart=new ActionMenuElement(activityOwner,getString(R.string.arcade_random)+">",this);
 				playMenu.addItem(arcadeRandomStart);
 				playMenu.addItem(new SimpleMenuElementNew(getString(R.string.track_statistics), trackStatisticsMenu, this));
 				playMenu.addItem(levelSelector);
 				playMenu.addItem(trackSelector);
-				trackBrowserAction = new ActionMenuElement(getString(R.string.catalog_title) + ">", this);
+				trackBrowserAction = new ActionMenuElement(activityOwner,getString(R.string.catalog_title) + ">", this);
 				playMenu.addItem(trackBrowserAction);
 				playMenu.addItem(leagueSelector);
-				ghostModeAction = new ActionMenuElement(ghostModeLabel(), this);
+				ghostModeAction = new ActionMenuElement(activityOwner,ghostModeLabel(), this);
 				playMenu.addItem(ghostModeAction);
-				replayLibraryAction = new ActionMenuElement(getString(R.string.replay_library) + ">", this);
+				replayLibraryAction = new ActionMenuElement(activityOwner,getString(R.string.replay_library) + ">", this);
 				playMenu.addItem(replayLibraryAction);
 				playMenu.addItem(highscoreItem);
 				playMenu.addItem(createAction(ActionMenuElement.GO_TO_MAIN));
 				// if (hasPointer)
-				// 	softwareJoystickOptionItem = new ActionMenuElement("Software Joystick", m_aTB, this, onOffStrings, true, activity, optionsMenu, false);
-				perspectiveOptionItem = new OptionsMenuElement(getString(R.string.perspective), Settings.isPerspectiveEnabled() ? 0 : 1, this, onOffStrings, true, optionsMenu);
-				shadowsOptionItem = new OptionsMenuElement(getString(R.string.shadows), Settings.isShadowsEnabled() ? 0 : 1, this, onOffStrings, true, optionsMenu);
-				driverSpriteOptionItem = new OptionsMenuElement(getString(R.string.driver_sprite), Settings.isDriverSpriteEnabled() ? 0 : 1, this, onOffStrings, true, optionsMenu);
-				bikeSpriteOptionItem = new OptionsMenuElement(getString(R.string.bike_sprite), Settings.isBikeSpriteEnabled() ? 0 : 1, this, onOffStrings, true, optionsMenu);
-				inputOptionItem = new OptionsMenuElement(getString(R.string.input), Settings.getInputOption(), this, keysetStrings, false, optionsMenu);
-				lookAheadOptionItem = new OptionsMenuElement(getString(R.string.look_ahead), Settings.isLookAheadEnabled() ? 0 : 1, this, onOffStrings, true, optionsMenu);
-				cameraViewportOptionItem = new OptionsMenuElement(getString(R.string.camera_viewport), Settings.getCameraViewport(), this, getStringArray(R.array.camera_viewports), false, optionsMenu);
-				vibrateOnTouchOptionItem = new OptionsMenuElement(getString(R.string.vibrate_on_touch), Settings.isVibrateOnTouchEnabled() ? 0 : 1, this, onOffStrings, true, optionsMenu);
-				keyboardInMenuOptionItem = new OptionsMenuElement(getString(R.string.keyboard_in_menu), Settings.isKeyboardInMenuEnabled() ? 0 : 1, this, onOffStrings, true, optionsMenu);
-				languageOptionItem = new OptionsMenuElement(getString(R.string.language), LanguageManager.RUSSIAN.equals(Settings.getLanguage()) ? 1 : 0, this, getStringArray(R.array.languages), false, optionsMenu);
+				// 	softwareJoystickOptionItem = new ActionMenuElement(activityOwner,"Software Joystick", m_aTB, this, onOffStrings, true, activity, optionsMenu, false);
+				perspectiveOptionItem = new OptionsMenuElement(activityOwner,getString(R.string.perspective), Settings.isPerspectiveEnabled() ? 0 : 1, this, onOffStrings, true, optionsMenu);
+				shadowsOptionItem = new OptionsMenuElement(activityOwner,getString(R.string.shadows), Settings.isShadowsEnabled() ? 0 : 1, this, onOffStrings, true, optionsMenu);
+				driverSpriteOptionItem = new OptionsMenuElement(activityOwner,getString(R.string.driver_sprite), Settings.isDriverSpriteEnabled() ? 0 : 1, this, onOffStrings, true, optionsMenu);
+				bikeSpriteOptionItem = new OptionsMenuElement(activityOwner,getString(R.string.bike_sprite), Settings.isBikeSpriteEnabled() ? 0 : 1, this, onOffStrings, true, optionsMenu);
+				inputOptionItem = new OptionsMenuElement(activityOwner,getString(R.string.input), Settings.getInputOption(), this, keysetStrings, false, optionsMenu);
+				lookAheadOptionItem = new OptionsMenuElement(activityOwner,getString(R.string.look_ahead), Settings.isLookAheadEnabled() ? 0 : 1, this, onOffStrings, true, optionsMenu);
+				cameraViewportOptionItem = new OptionsMenuElement(activityOwner,getString(R.string.camera_viewport), Settings.getCameraViewport(), this, getStringArray(R.array.camera_viewports), false, optionsMenu);
+				vibrateOnTouchOptionItem = new OptionsMenuElement(activityOwner,getString(R.string.vibrate_on_touch), Settings.isVibrateOnTouchEnabled() ? 0 : 1, this, onOffStrings, true, optionsMenu);
+				keyboardInMenuOptionItem = new OptionsMenuElement(activityOwner,getString(R.string.keyboard_in_menu), Settings.isKeyboardInMenuEnabled() ? 0 : 1, this, onOffStrings, true, optionsMenu);
+				languageOptionItem = new OptionsMenuElement(activityOwner,getString(R.string.language), LanguageManager.RUSSIAN.equals(Settings.getLanguage()) ? 1 : 0, this, getStringArray(R.array.languages), false, optionsMenu);
 				clearHighscoreOptionItem = new SimpleMenuElementNew(getString(R.string.clear_highscore), eraseScreen, this);
 
 				// if (hasPointer)
@@ -511,14 +511,14 @@ public class Menu
 				optionsMenu.addItem(driverSpriteOptionItem);
 				optionsMenu.addItem(bikeSpriteOptionItem);
 				optionsMenu.addItem(inputOptionItem);
-				analogStickOptionItem=new OptionsMenuElement(getString(R.string.analog_stick),Settings.isAnalogStickEnabled()?0:1,this,onOffStrings,true,optionsMenu);
+				analogStickOptionItem=new OptionsMenuElement(activityOwner,getString(R.string.analog_stick),Settings.isAnalogStickEnabled()?0:1,this,onOffStrings,true,optionsMenu);
 				optionsMenu.addItem(analogStickOptionItem);
-				tiltOptionItem=new OptionsMenuElement(getString(R.string.tilt_steering),Settings.isTiltEnabled()?0:1,this,onOffStrings,true,optionsMenu);
+				tiltOptionItem=new OptionsMenuElement(activityOwner,getString(R.string.tilt_steering),Settings.isTiltEnabled()?0:1,this,onOffStrings,true,optionsMenu);
 				optionsMenu.addItem(tiltOptionItem);
-				touchLayoutAction = new ActionMenuElement(getString(R.string.touch_layout) + ">", this);
+				touchLayoutAction = new ActionMenuElement(activityOwner,getString(R.string.touch_layout) + ">", this);
 				optionsMenu.addItem(touchLayoutAction);
 				optionsMenu.addItem(cameraViewportOptionItem);
-				visualPresetAction = new ActionMenuElement(getString(R.string.visual_preset) + ">", this);
+				visualPresetAction = new ActionMenuElement(activityOwner,getString(R.string.visual_preset) + ">", this);
 				optionsMenu.addItem(visualPresetAction);
 				optionsMenu.addItem(lookAheadOptionItem);
 				optionsMenu.addItem(vibrateOnTouchOptionItem);
@@ -527,8 +527,8 @@ public class Menu
 				optionsMenu.addItem(clearHighscoreOptionItem);
 				optionsMenu.addItem(createAction(ActionMenuElement.BACK));
 
-				// noAction = new ActionMenuElement(getString(R.string.no), 0, this, null, false, mainMenu, true);
-				// yesAction = new ActionMenuElement(getString(R.string.yes), 0, this, null, false, mainMenu, true);
+				// noAction = new ActionMenuElement(activityOwner,getString(R.string.no), 0, this, null, false, mainMenu, true);
+				// yesAction = new ActionMenuElement(activityOwner,getString(R.string.yes), 0, this, null, false, mainMenu, true);
 				fullResetItem = new SimpleMenuElementNew(getString(R.string.full_reset), resetScreen, this);
 				eraseScreen.addItem(new TextMenuElement(activityOwner,getString(R.string.erase_text1)));
 				eraseScreen.addItem(new TextMenuElement(activityOwner,getString(R.string.erase_text2)));
@@ -552,7 +552,7 @@ public class Menu
 				keysHelpScreen.setIsTextScreen(true);
 				keysHelpItem = new SimpleMenuElementNew(getString(R.string.keys), keysHelpScreen, this);
 				keysHelpScreen.addItem(new TextMenuElement(activityOwner,Html.fromHtml(getString(R.string.keyset_text))));
-				keysHelpScreen.addItem(new ActionMenuElement(getString(R.string.back), ActionMenuElement.BACK, this));
+				keysHelpScreen.addItem(new ActionMenuElement(activityOwner,getString(R.string.back), ActionMenuElement.BACK, this));
 
 				unlockingHelpScreen = new MenuScreen(getString(R.string.unlocking), helpMenu);
 				unlockingHelpScreen.setIsTextScreen(true);
@@ -588,18 +588,18 @@ public class Menu
 				ingameScreen.addItem(new SimpleMenuElementNew(getString(R.string.options), optionsMenu, this));
 				ingameScreen.addItem(new SimpleMenuElementNew(getString(R.string.help), helpMenu, this));
 				ingameScreen.addItem(createAction(ActionMenuElement.PLAY_MENU));
-				trainingSave = new ActionMenuElement(getString(R.string.checkpoint_save), this);
-				trainingRetry = new ActionMenuElement(getString(R.string.checkpoint_retry), this);
-				trainingRestart = new ActionMenuElement(getString(R.string.training_restart), this);
+				trainingSave = new ActionMenuElement(activityOwner,getString(R.string.checkpoint_save), this);
+				trainingRetry = new ActionMenuElement(activityOwner,getString(R.string.checkpoint_retry), this);
+				trainingRestart = new ActionMenuElement(activityOwner,getString(R.string.training_restart), this);
 				trainingPauseMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.training_notice)));
-				trainingPauseMenu.addItem(new ActionMenuElement(getString(R.string._continue), ActionMenuElement.CONTINUE, this));
+				trainingPauseMenu.addItem(new ActionMenuElement(activityOwner,getString(R.string._continue), ActionMenuElement.CONTINUE, this));
 				trainingPauseMenu.addItem(trainingSave);
 				trainingPauseMenu.addItem(trainingRetry);
 				trainingPauseMenu.addItem(trainingRestart);
 				trainingPauseMenu.addItem(createAction(ActionMenuElement.PLAY_MENU));
 				trainingResultTime = new TextMenuElement(activityOwner,"");
-				trainingResultRetry = new ActionMenuElement(getString(R.string.checkpoint_retry), this);
-				trainingResultRestart = new ActionMenuElement(getString(R.string.training_restart), this);
+				trainingResultRetry = new ActionMenuElement(activityOwner,getString(R.string.checkpoint_retry), this);
+				trainingResultRestart = new ActionMenuElement(activityOwner,getString(R.string.training_restart), this);
 				trainingResultMenu.addItem(trainingResultTime);
 				trainingResultMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.training_notice)));
 				trainingResultMenu.addItem(trainingResultRetry);
@@ -607,37 +607,37 @@ public class Menu
 				trainingResultMenu.addItem(createAction(ActionMenuElement.PLAY_MENU));
 				editorTestTime=new TextMenuElement(activityOwner,"");
 				editorTestPause.addItem(new TextMenuElement(activityOwner,getString(R.string.editor_test_notice)));
-				editorTestPause.addItem(new EditorActionMenuElement(getString(R.string._continue), () -> {if(!editorRestoreFailed)getGDActivity().menuToGame();}));
-				editorTestPause.addItem(new EditorActionMenuElement(getString(R.string.restart), this::restartEditorTest));
-				editorTestPause.addItem(new EditorActionMenuElement(getString(R.string.editor_return), this::requestEditorReturn));
+				editorTestPause.addItem(new EditorActionMenuElement(activityOwner,getString(R.string._continue), () -> {if(!editorRestoreFailed)getGDActivity().menuToGame();}));
+				editorTestPause.addItem(new EditorActionMenuElement(activityOwner,getString(R.string.restart), this::restartEditorTest));
+				editorTestPause.addItem(new EditorActionMenuElement(activityOwner,getString(R.string.editor_return), this::requestEditorReturn));
 				editorTestResult.addItem(editorTestTime);
 				editorTestResult.addItem(new TextMenuElement(activityOwner,getString(R.string.editor_test_notice)));
-				editorTestResult.addItem(new EditorActionMenuElement(getString(R.string.restart), this::restartEditorTest));
-				editorTestResult.addItem(new EditorActionMenuElement(getString(R.string.editor_return), this::requestEditorReturn));
+				editorTestResult.addItem(new EditorActionMenuElement(activityOwner,getString(R.string.restart), this::restartEditorTest));
+				editorTestResult.addItem(new EditorActionMenuElement(activityOwner,getString(R.string.editor_return), this::requestEditorReturn));
 				arcadePauseInfo=new TextMenuElement(activityOwner,"");
 				arcadeResultInfo=new TextMenuElement(activityOwner,"");
 				arcadePause.addItem(arcadePauseInfo);
 				arcadePause.addItem(new TextMenuElement(activityOwner,getString(R.string.arcade_notice)));
-				arcadePause.addItem(new EditorActionMenuElement(getString(R.string._continue),()->{if(!arcadeRestoreFailed)getGDActivity().menuToGame();}));
-				arcadePause.addItem(new EditorActionMenuElement(getString(R.string.restart),this::restartArcade));
-				arcadePause.addItem(new EditorActionMenuElement(getString(R.string.back),()->setCurrentMenu(playMenu,false)));
+				arcadePause.addItem(new EditorActionMenuElement(activityOwner,getString(R.string._continue),()->{if(!arcadeRestoreFailed)getGDActivity().menuToGame();}));
+				arcadePause.addItem(new EditorActionMenuElement(activityOwner,getString(R.string.restart),this::restartArcade));
+				arcadePause.addItem(new EditorActionMenuElement(activityOwner,getString(R.string.back),()->setCurrentMenu(playMenu,false)));
 				arcadeResult.addItem(arcadeResultInfo);
 				arcadeResult.addItem(new TextMenuElement(activityOwner,getString(R.string.arcade_notice)));
-				arcadeResult.addItem(new EditorActionMenuElement(getString(R.string.restart),this::restartArcade));
-				arcadeResult.addItem(new EditorActionMenuElement(getString(R.string.back),()->setCurrentMenu(playMenu,false)));
+				arcadeResult.addItem(new EditorActionMenuElement(activityOwner,getString(R.string.restart),this::restartArcade));
+				arcadeResult.addItem(new EditorActionMenuElement(activityOwner,getString(R.string.back),()->setCurrentMenu(playMenu,false)));
 				speedrunPauseInfo = new TextMenuElement(activityOwner,"");
 				speedrunResultInfo = new TextMenuElement(activityOwner,"");
-				speedrunContinue = new ActionMenuElement(getString(R.string._continue), this);
-				speedrunAbort = new ActionMenuElement(getString(R.string.speedrun_abort), this);
+				speedrunContinue = new ActionMenuElement(activityOwner,getString(R.string._continue), this);
+				speedrunAbort = new ActionMenuElement(activityOwner,getString(R.string.speedrun_abort), this);
 				speedrunPauseMenu.addItem(speedrunPauseInfo);
 				speedrunPauseMenu.addItem(speedrunContinue);
-				speedrunPauseMenu.addItem(new EditorActionMenuElement(getString(R.string.speedrun_restart),this::requestSpeedrunRestart));
+				speedrunPauseMenu.addItem(new EditorActionMenuElement(activityOwner,getString(R.string.speedrun_restart),this::requestSpeedrunRestart));
 				speedrunPauseMenu.addItem(speedrunAbort);
 				speedrunResultMenu.addItem(speedrunResultInfo);
-				speedrunResultMenu.addItem(new EditorActionMenuElement(getString(R.string.speedrun_splits),this::showSpeedrunSplits));
-				speedrunResultMenu.addItem(new EditorActionMenuElement(getString(R.string.speedrun_restart),this::requestSpeedrunRestart));
+				speedrunResultMenu.addItem(new EditorActionMenuElement(activityOwner,getString(R.string.speedrun_splits),this::showSpeedrunSplits));
+				speedrunResultMenu.addItem(new EditorActionMenuElement(activityOwner,getString(R.string.speedrun_restart),this::requestSpeedrunRestart));
 				speedrunResultMenu.addItem(createAction(ActionMenuElement.PLAY_MENU));
-				nameAction = new ActionMenuElement(getString(R.string.name) + " - " + new String(nameChars), 0, this);
+				nameAction = new ActionMenuElement(activityOwner,getString(R.string.name) + " - " + new String(nameChars), 0, this);
 				okCommand = new Command(getString(R.string.ok), 4, 1);
 				backCommand = new Command(getString(R.string.back), 2, 1);
 				if(!rebuildingPresentation&&!installingPackPresentation)setCurrentMenu(mainMenu, false);
@@ -651,12 +651,12 @@ public class Menu
 				managerDownloadScreen.setIsLevelsList(true);*/
 
 				// LevelsManager
-				managerScreen.addItem(new EditorActionMenuElement(getString(R.string.download_mods), this::openModCatalog));
+				managerScreen.addItem(new EditorActionMenuElement(activityOwner,getString(R.string.download_mods), this::openModCatalog));
 				managerScreen.addItem(new SimpleMenuElementNew(getString(R.string.installed_mods), managerInstalledScreen, this));
-				managerScreen.addItem(new EditorActionMenuElement(getString(R.string.pack_archive_list),()->ArchivedPacksDialog.open(getGDActivity())));
+				managerScreen.addItem(new EditorActionMenuElement(activityOwner,getString(R.string.pack_archive_list),()->ArchivedPacksDialog.open(getGDActivity())));
 				managerScreen.addItem(createEmptyLine(true));
-				// managerScreen.addItem(new ActionMenuElement(getString(R.string.install_mrg), this));
-				managerScreen.addItem(new ActionMenuElement(getString(R.string.install_mrg), ActionMenuElement.SELECT_FILE, this));
+				// managerScreen.addItem(new ActionMenuElement(activityOwner,getString(R.string.install_mrg), this));
+				managerScreen.addItem(new ActionMenuElement(activityOwner,getString(R.string.install_mrg), ActionMenuElement.SELECT_FILE, this));
 
 				// LevelsManager installed
 				// managerInstalledScreen.addItem(new TextMenuElement(activityOwner,getString(R.string.installed_levels_text)));
@@ -740,7 +740,7 @@ public class Menu
 				return null;
 		}
 
-		return new ActionMenuElement(getString(r), action, this);
+		return new ActionMenuElement(activityOwner,getString(r), action, this);
 	}
 
 	public EmptyLineMenuElement createEmptyLine(boolean beforeAction) {
