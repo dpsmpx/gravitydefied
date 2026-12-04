@@ -57,6 +57,7 @@ public class LevelMenuElement
 	}
 
 	public LevelMenuElement(Level level, MenuScreen screen) {
+		super(screen.ownerActivity);
 		this.level = level;
 		this.screen = screen;
 
@@ -65,7 +66,7 @@ public class LevelMenuElement
 
 	@Override
 	protected View createMainView() {
-		Context context = getGDActivity();
+		Context context = elementOwner;
 
 		mainLayout = new MenuLinearLayout(context);
 		mainLayout.setOrientation(LinearLayout.VERTICAL);
@@ -78,7 +79,7 @@ public class LevelMenuElement
 		textView = new MenuTextView(context);
 		// textView.setText(level.getName());
 		updateNameLine();
-		textView.setTextColor(org.happysanta.gd.ThemeViews.menuText(getGDActivity().palette()));
+		textView.setTextColor(org.happysanta.gd.ThemeViews.menuText(elementOwner.palette()));
 		textView.setTypeface(Global.robotoCondensedTypeface);
 		textView.setTextSize(NAME_SIZE);
 		textView.setLineSpacing(0f, 1.1f);
@@ -162,7 +163,7 @@ public class LevelMenuElement
 				// params.setMargins(0, getDp(PADDING_TOP * 2 + 2), getDp(7), 0);
 				params.setMargins(0, getDp(PADDING_TOP * 2 + 2), 0, 0);
 
-				installedIcon = new MenuImageView(getGDActivity());
+				installedIcon = new MenuImageView(elementOwner);
 				installedIcon.setLayoutParams(params);
 				installedIcon.setImageResource(R.drawable.ic_downloaded);
 			}
@@ -188,7 +189,7 @@ public class LevelMenuElement
 				// params.setMargins(0, getDp(PADDING_TOP * 2 + 2), getDp(7), 0);
 				params.setMargins(0, getDp(PADDING_TOP * 2 + 2), 0, 0);
 
-				activeIcon = new MenuImageView(getGDActivity());
+				activeIcon = new MenuImageView(elementOwner);
 				activeIcon.setLayoutParams(params);
 				activeIcon.setImageResource(R.drawable.ic_installed);
 			}
@@ -208,17 +209,20 @@ public class LevelMenuElement
 		updateLevelsLine();
 	}
 
+	private String getString(int resource){return elementOwner.getString(resource);}
+
 	@Override
 	public void performAction(int k) {
-		if (k == MenuScreen.KEY_FIRE) {
+		if (actionOwnerLive()&&!disabled&&k == MenuScreen.KEY_FIRE) {
 			buildScreen();
 		}
 	}
 
 	protected void buildScreen() {
-		Menu menu = getGameMenu();
+		if(!actionOwnerLive()||elementOwner.menu==null)return;
+		Menu menu = elementOwner.menu;
 		MenuScreen screen = menu.levelScreen;
-		LevelsManager levelsManager = getLevelsManager();
+		LevelsManager levelsManager = elementOwner.levelsManager;
 
 		screen.clear();
 		// System.gc();
@@ -229,12 +233,12 @@ public class LevelMenuElement
 		screen.setTitle(level.getName());
 
 		if (!level.getAuthor().equals(""))
-			screen.addItem(new BigTextMenuElement(Html.fromHtml(String.format(getString(R.string.author_tpl), Html.escapeHtml(level.getAuthor())))));
+			screen.addItem(new BigTextMenuElement(elementOwner,Html.fromHtml(String.format(getString(R.string.author_tpl), Html.escapeHtml(level.getAuthor())))));
 		if (level.getInstalledTs() > 0)
-			screen.addItem(new BigTextMenuElement(Html.fromHtml(String.format(getString(R.string.installed_tpl), level.getFullInstalledDate()))));
+			screen.addItem(new BigTextMenuElement(elementOwner,Html.fromHtml(String.format(getString(R.string.installed_tpl), level.getFullInstalledDate()))));
 		else if (level.getAddedTs() > 0)
-			screen.addItem(new BigTextMenuElement(Html.fromHtml(String.format(getString(R.string.added_tpl), level.getFullAddedDate()))));
-		screen.addItem(new BigTextMenuElement(Html.fromHtml(String.format(getString(R.string.tracks_tpl), level.getCountEasy() + " / " + level.getCountMedium() + " / " + level.getCountHard() + " / " + level.getCountEndless()))));
+			screen.addItem(new BigTextMenuElement(elementOwner,Html.fromHtml(String.format(getString(R.string.added_tpl), level.getFullAddedDate()))));
+		screen.addItem(new BigTextMenuElement(elementOwner,Html.fromHtml(String.format(getString(R.string.tracks_tpl), level.getCountEasy() + " / " + level.getCountMedium() + " / " + level.getCountHard() + " / " + level.getCountEndless()))));
 		screen.addItem(menu.createEmptyLine(true));
 
 		if (!level.isInstalled()) {
@@ -247,13 +251,13 @@ public class LevelMenuElement
 			screen.addItem(installAction);
 		} else {
 			if (!level.isDefault()) {
-				ActionMenuElement installed = new ActionMenuElement(getString(R.string.installed), null);
+				ActionMenuElement installed = new ActionMenuElement(elementOwner,getString(R.string.installed), null);
 				installed.setDisabled(true);
 				screen.addItem(installed);
 			}
 
 			if (level.getId() == levelsManager.getCurrentId()) {
-				ActionMenuElement active = new ActionMenuElement(getString(R.string.active), null);
+				ActionMenuElement active = new ActionMenuElement(elementOwner,getString(R.string.active), null);
 				active.setDisabled(true);
 				screen.addItem(active);
 			} else {
@@ -262,9 +266,9 @@ public class LevelMenuElement
 				screen.addItem(loadAction);
 			}
 
-			screen.addItem(new EditorActionMenuElement(getString(R.string.mrg_export), () -> getGDActivity().openMrgExportPicker(level.getId(),level.getName())));
-			if(!level.isDefault())screen.addItem(new EditorActionMenuElement(getString(R.string.pack_edit_metadata),this::editMetadata));
-			screen.addItem(new EditorActionMenuElement(getString(R.string.pack_find_duplicates),this::findDuplicates));
+			screen.addItem(new EditorActionMenuElement(elementOwner,getString(R.string.mrg_export), () -> elementOwner.openMrgExportPicker(level.getId(),level.getName())));
+			if(!level.isDefault())screen.addItem(new EditorActionMenuElement(elementOwner,getString(R.string.pack_edit_metadata),this::editMetadata));
+			screen.addItem(new EditorActionMenuElement(elementOwner,getString(R.string.pack_find_duplicates),this::findDuplicates));
 
 			if (!level.isDefault() && levelsManager.getCurrentId() != level.getId()) {
 				ActionMenuElement deleteAction = menu.createAction(ActionMenuElement.DELETE);
@@ -285,12 +289,12 @@ public class LevelMenuElement
 	}
 
 	private void editMetadata(){
-		GDActivity gd=getGDActivity();
+		GDActivity gd=elementOwner;
 		final long id=level.getId();
 		final LevelsManager manager=gd.levelsManager;
-		final Menu menu=getGameMenu();
+		final Menu menu=elementOwner.menu;
 		gd.runOnUiThread(()->{
-			if(!gd.alive||gd.isFinishing()||gd.isDestroyed()||id<=1||gd.levelsManager!=manager)return;
+			if(!gd.ownsLiveUi()||id<=1||gd.levelsManager!=manager)return;
 			LinearLayout layout=new LinearLayout(gd);layout.setOrientation(LinearLayout.VERTICAL);
 			int pad=getDp(16);layout.setPadding(pad,pad/2,pad,0);
 			android.widget.EditText name=new android.widget.EditText(gd);
@@ -308,7 +312,7 @@ public class LevelMenuElement
 				final PackMetadata labels;
 				try{labels=PackMetadata.of(name.getText().toString(),author.getText().toString());}
 				catch(IllegalArgumentException e){name.setError(gd.getString(R.string.pack_metadata_invalid));return;}
-				if(!gd.alive||gd.isFinishing()||gd.isDestroyed()||gd.levelsManager!=manager||level.getId()!=id)return;
+				if(!gd.ownsLiveUi()||gd.levelsManager!=manager||level.getId()!=id)return;
 				// A confirmed write is not cancellable once submitted.
 				dialog.setCancelable(false);
 				dialog.setCanceledOnTouchOutside(false);
@@ -321,11 +325,11 @@ public class LevelMenuElement
 						catch(Exception e){return false;}
 					}
 					@Override protected void onPostExecute(Boolean success){
-						if(!gd.alive||gd.isFinishing()||gd.isDestroyed()||gd.levelsManager!=manager||!dialog.isShowing())return;
+						if(!gd.ownsLiveUi()||gd.levelsManager!=manager||!dialog.isShowing())return;
 						if(success){
 							level.setName(labels.name);level.setAuthor(labels.author);
 							updateNameLine();updateLevelsLine();dialog.dismiss();
-							if(getGameMenu()==menu&&menu.getCurrentMenu()==menu.levelScreen&&level.getId()==id)
+							if(elementOwner.menu==menu&&menu.getCurrentMenu()==menu.levelScreen&&level.getId()==id)
 								buildScreen();
 						}else{
 							dialog.setCancelable(true);
@@ -341,16 +345,16 @@ public class LevelMenuElement
 		});
 	}
 	private void findDuplicates(){
-		GDActivity gd=getGDActivity();final long id=level.getId();
+		GDActivity gd=elementOwner;final long id=level.getId();
 		gd.runOnUiThread(()->{
-			if(gd.isFinishing()||gd.isDestroyed())return;
+			if(!gd.ownsLiveUi())return;
 			android.app.ProgressDialog progress=android.app.ProgressDialog.show(gd,getString(R.string.pack_find_duplicates),getString(R.string.pack_duplicate_scanning),true,false);
 			new Thread(()->{
 				Level[] matches=null;
 				try{matches=gd.levelsManager.findIdenticalPacks(id);}catch(Exception ignored){}
 				final Level[] result=matches;
 				gd.runOnUiThread(()->{
-					if(gd.isFinishing()||gd.isDestroyed())return;
+					if(!gd.ownsLiveUi())return;
 					progress.dismiss();
 					String message;
 					if(result==null)message=getString(R.string.pack_duplicate_failed);
@@ -378,16 +382,16 @@ public class LevelMenuElement
 
 	@Override
 	public void handleAction(MenuElement item) {
-		if (item instanceof ActionMenuElement) {
-			final GDActivity gd = getGDActivity();
-			final Menu menu = getGameMenu();
+		if (actionOwnerLive()&&elementOwner.menu!=null&&item instanceof ActionMenuElement) {
+			final GDActivity gd = elementOwner;
+			final Menu menu = elementOwner.menu;
 
 			switch (((ActionMenuElement) item).getActionValue()) {
 				case ActionMenuElement.DELETE:
 					if (!level.isInstalled())
 						break;
 
-					showConfirm(
+					org.happysanta.gd.Helpers.showConfirm(gd,()->gd.menu==menu&&menu.getCurrentMenu()==menu.levelScreen&&menu.levelScreen.getNavTarget()==screen,
 							getString(R.string.pack_archive),
 							getString(R.string.pack_archive_notice),
 							new Runnable() {
@@ -396,6 +400,7 @@ public class LevelMenuElement
 									gd.levelsManager.archiveAsync(level, new Runnable() {
 										@Override
 										public void run() {
+											if(!gd.ownsLiveUi()||gd.menu!=menu||menu.getCurrentMenu()!=menu.levelScreen||menu.levelScreen.getNavTarget()!=screen)return;
 											long id = level.getId();
 
 											MenuScreen target = menu.getCurrentMenu().getNavTarget();
@@ -427,6 +432,7 @@ public class LevelMenuElement
 					gd.levelsManager.downloadLevel(level, new Callback() {
 						@Override
 						public void onDone(Object... objects) {
+							if(!gd.ownsLiveUi()||gd.menu!=menu||menu.getCurrentMenu()!=menu.levelScreen||menu.levelScreen.getNavTarget()!=screen)return;
 							long id = (long) objects[0];
 							level.setId(id);
 
