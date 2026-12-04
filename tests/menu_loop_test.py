@@ -10,7 +10,9 @@ assert loop.index("pending.run();")<loop.index("if(isPackSwitchInFlight())")<loo
 assert "if(menu!=null&&menu.isPackSwitchInFlight())return;" in activity
 assert "nextTick=now+50_000_000L;" in loop
 assert "menuLoop.clear();" in loop
-assert "editorRequest" not in menu and menu.count("menuLoop.submit(")==10 and menu.count("menuLoop.submitRequired(")==5 and menu.count("menuReads.submit(")==5
+# Procedural arcade start and restoration submissions were removed together.
+# Retain the exact counts for the remaining ordinary, mandatory and read paths.
+assert "editorRequest" not in menu and menu.count("menuLoop.submit(")==8 and menu.count("menuLoop.submitRequired(")==5 and menu.count("menuReads.submit(")==5
 assert "return menuReads.submit(navigation,read);" in menu
 assert "menuLoop.close();" in menu
 valid=menu.split("private boolean validModeStart(",1)[1].split("private boolean validTrackStart(",1)[0]

@@ -1,7 +1,6 @@
 package org.happysanta.gd.Levels;
 
 import java.util.Arrays;
-import java.util.Random;
 
 /** Raw MRG geometry operations. Results are new arrays; failed edits never mutate the source. */
 public final class EditorGeometry {
@@ -91,39 +90,6 @@ public final class EditorGeometry {
             out[2*i]=(int)x;out[2*i+1]=(int)y;
         }
         return valid(out)?out:null;
-    }
-    /** Deterministic gentle rolling terrain with flat approach/finish. Not a solvability proof. */
-    public static int[] generate(long seed) {
-        Random random=new Random(seed);
-        int[] out=new int[160];int y=0, slope=0;
-        for(int i=0;i<80;i++) {
-            if(i>=5&&i<74){slope=Math.max(-5,Math.min(5,slope+random.nextInt(5)-2));y+=slope;}
-            out[2*i]=i*16;out[2*i+1]=y;
-        }
-        return out;
-    }
-    public static final int EASY=0, MEDIUM=1, HARD=2;
-    public static int normalizeDifficulty(int difficulty) {
-        return difficulty>=EASY&&difficulty<=HARD?difficulty:MEDIUM;
-    }
-    /** The medium preset intentionally preserves the v1 seed-to-geometry mapping. */
-    public static int[] generate(long seed,int difficulty) {
-        difficulty=normalizeDifficulty(difficulty);
-        if(difficulty==MEDIUM)return generate(seed);
-        Random random=new Random(seed);
-        int count=difficulty==EASY?64:100;
-        int step=difficulty==EASY?20:14;
-        int limit=difficulty==EASY?3:10;
-        int change=difficulty==EASY?1:3;
-        int[] out=new int[count*2];int y=0,slope=0;
-        for(int i=0;i<count;i++){
-            if(i>=5&&i<count-6){
-                slope=Math.max(-limit,Math.min(limit,slope+random.nextInt(2*change+1)-change));
-                y+=slope;
-            }
-            out[2*i]=i*step;out[2*i+1]=y;
-        }
-        return out;
     }
     /** Steep segments and low spawn clearance are warnings, not a proof of failure. */
     public static boolean warning(int[] xy,int start,int startY) {

@@ -51,8 +51,7 @@ loader=(root/"Levels/Loader.java").read_text()
 prepare=loader.split("private static PreparedTrack prepare(",1)[1].split("private void publish(",1)[0]
 assert "ReplayIdentity.hashGeometry(" in prepare
 assert "l1.setPreparedReplayGeometry(prepared.replayGeometry)" in loader
-for method,end in (("private void chooseArcade(","private void chooseRandomArcade("),
-                   ("private void startRandomArcade(","private void restoreRandomArcade("),
+for method,end in (("private void chooseArcade(","public void requestEditorTest("),
                    ("public void requestEditorTest(","private void restartEditorTest(")):
     block=menu.split(method,1)[1].split(end,1)[0]
     assert "gd.runOnUiThread(" in block
@@ -82,8 +81,25 @@ assert "new Loader(file,assets)" in loader and "GDActivity" not in loader
 assert "getApplicationContext().getAssets()::open" in activity
 manager=(root/"Storage/LevelsManager.java").read_text()
 assert "new Loader(file,storageContext.getAssets()::open)" in manager
-assert "restoreTemporary(arcadeOriginal)" in menu and "restoreTemporary(editorOriginal)" in menu
-assert "load(arcadeOriginal)" not in menu and "load(editorOriginal)" not in menu
+assert "restoreTemporary(editorOriginal)" in menu
+assert "load(editorOriginal)" not in menu
+# Procedural track generation was removed; manual editor tests retain temporary geometry.
+editor=(root/"Menu/MapEditorController.java").read_text()
+editor_view=(root/"Menu/MapEditorView.java").read_text()
+geometry=(root/"Levels/EditorGeometry.java").read_text()
+for token in ("arcadeRandomStart","chooseRandomArcade","startRandomArcade","restoreRandomArcade","arcadeOriginal","arcadeRestoreFailed","arcadeSeed","arcadeDifficulty","arcadeRestoreProbe"):
+    assert token not in menu
+assert "generateTrack(" not in editor and "editor_generate" not in editor
+assert "generate(long seed" not in editor_view+geometry
+assert "normalizeDifficulty(" not in geometry
+assert "new java.util.Random()" not in menu
+assert "if(item==arcadeStart){chooseArcade();return;}" in menu
+assert "public void requestEditorTest(" in menu
+for language in ("values","values-ru"):
+    strings=(Path("app/src/main/res")/language/"strings.xml").read_text()
+    for name in ("editor_generate","editor_seed","editor_generate_confirm","arcade_random","arcade_seed","arcade_seed_input","arcade_shuffle_seed","arcade_difficulty","arcade_seed_invalid","arcade_difficulties"):
+        assert 'name="'+name+'"' not in strings
+    assert 'name="catalog_random"' in strings
 restore=loader.split("public synchronized boolean restoreTemporary(",1)[1].split("private void addImpossibleBoundaryPlatforms(",1)[0]
 assert "point.temporaryRevision!=selectionRevision" in restore and "publish(point.original)" in restore
 assert "prepare(" not in restore and "readTrackAt(" not in restore

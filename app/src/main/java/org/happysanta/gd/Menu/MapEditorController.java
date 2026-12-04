@@ -344,7 +344,6 @@ public class MapEditorController {
         trackEditorScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_marker_heights), () -> askPair(R.string.editor_marker_heights, track.startY+","+track.finishY, (x,y) -> editResult(editorView.setMarkerHeights(x,y)))));
         trackEditorScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_validate), () -> validateTrack(track,false)));
         trackEditorScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_test), () -> validateTrack(track,true)));
-        trackEditorScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_generate), this::generateTrack));
         trackEditorScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_set_start), this::setStartMarker));
         trackEditorScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_set_finish), this::setFinishMarker));
         trackEditorScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_zoom_in), () -> editorView.zoomBy(1.35f)));
@@ -377,14 +376,6 @@ public class MapEditorController {
             new AlertDialog.Builder(gd).setTitle(R.string.editor_grid)
                 .setItems(new String[]{"0","1","5","10","20"},(d,i)->{if(guard.isValid()&&view==editorView)view.setGrid(new int[]{0,1,5,10,20}[i]);})
                 .setNegativeButton(android.R.string.cancel,null).show();
-        });
-    }
-    private void generateTrack(){
-        askText(getString(R.string.editor_seed),"42",value -> {
-            try {
-                long seed=Long.parseLong(value.trim());
-                showConfirm(getString(R.string.editor_generate),getString(R.string.editor_generate_confirm),()->editorView.generate(seed),null);
-            }catch(NumberFormatException e){editResult(false);}
         });
     }
     private boolean duplicateGeometry(Track track){

@@ -50,7 +50,6 @@ assert "activity.inited&&!activity.m_cZ&&hasWindowFocus()" in view
 assert "menu frame gap ms=" in view and "menu draw ms=" in view
 # A different operation must not consume another stage's rate-limit slot.
 for call in (
-    'reportFinishStage(arcadeRestoreProbe,"arcade restore"',
     'reportFinishStage(editorRestoreProbe,"editor restore"',
     'reportFinishStage(reset?resetPrepareProbe:packPrepareProbe,',
     'reportFinishStage(reset?resetPublishProbe:packPublishProbe,',

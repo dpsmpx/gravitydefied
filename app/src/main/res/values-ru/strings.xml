@@ -430,9 +430,6 @@
     <string name="editor_marker_heights">Высота старта и финиша (Y,Y)</string>
     <string name="editor_validate">Проверить трассу</string>
     <string name="editor_test">Тест редактора</string>
-    <string name="editor_generate">Сгенерировать трассу</string>
-    <string name="editor_seed">Seed (целое число)</string>
-    <string name="editor_generate_confirm">Заменить текущую геометрию? Операцию можно отменить.</string>
     <string name="editor_operation_invalid">Выберите точку или диапазон. Операция должна сохранять границы координат и возрастающий X.</string>
     <string name="editor_validation_failed">Некорректная геометрия или маркеры. Проверьте координаты и порядок старта и финиша.</string>
     <string name="editor_validation_ok">Структурные проверки пройдены. Проходимость не гарантируется.</string>
@@ -459,17 +456,6 @@
         <item>1× · восстановление</item>
         <item>1.5× · восстановление</item>
         <item>2× · восстановление</item>
-    </string-array>
-    <string name="arcade_random">Случайная аркадная трасса</string>
-    <string name="arcade_seed">Сид: %1$d</string>
-    <string name="arcade_seed_input">Seed (целое число со знаком)</string>
-    <string name="arcade_shuffle_seed">Новый случайный seed</string>
-    <string name="arcade_difficulty">Сложность рельефа</string>
-    <string name="arcade_seed_invalid">Введите целое 64-битное число со знаком.</string>
-    <string-array name="arcade_difficulties">
-        <item>Лёгкий рельеф</item>
-        <item>Средний рельеф</item>
-        <item>Сложный рельеф</item>
     </string-array>
     <string name="mrg_export">Экспорт MRG-файла</string>
     <string name="mrg_export_success">Экспорт MRG завершён. Данные пакета не изменены.</string>
