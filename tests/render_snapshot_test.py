@@ -260,3 +260,17 @@ assert editor_view.index("if(point.x==newX&&point.y==newY)return;")<editor_view.
 assert "if (movingPoint) dragBefore = snapshot();" not in editor_view
 assert "if(!history.canUndo())return false;" in editor_view and "if(!history.canRedo())return false;" in editor_view
 print("Editor viewport and history allocation contracts PASS")
+
+# Preserve every visible handle but submit bounded batches in original paint order.
+assert "private final float[] pointBatch=new float[512];" in editor_view
+assert "pointPaint.setStrokeCap(Paint.Cap.ROUND);" in editor_view
+assert "selectedPaint.setStrokeCap(Paint.Cap.ROUND);" in editor_view
+assert "batchPaint!=paint||used==pointBatch.length" in editor_view
+assert "canvas.drawPoints(pointBatch,0,used,batchPaint);" in editor_view
+assert "drawPointHandles(canvas,firstVisible,endVisible);" in editor_view
+assert "canvas.drawCircle(x,y,selected?9f:6f" not in editor_view
+history_source=(root.parent/"Levels/EditorHistory.java").read_text()
+assert "value<Short.MIN_VALUE||value>Short.MAX_VALUE" in history_source
+assert "compact=new short[source.length];" in history_source and "wide=source.clone();" in history_source
+assert "return undo.removeLast().unpack();" in history_source
+print("Editor compact history and point batching contracts PASS")

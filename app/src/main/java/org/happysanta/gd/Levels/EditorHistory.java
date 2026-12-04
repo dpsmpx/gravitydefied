@@ -6,7 +6,7 @@ import java.util.Arrays;
 /** Bounded undo/redo of immutable geometry snapshots, one entry per committed edit. */
 public final class EditorHistory {
     private final int limit;
-    private final ArrayDeque<int[]> undo = new ArrayDeque<>(), redo = new ArrayDeque<>();
+    private final ArrayDeque<State> undo = new ArrayDeque<>(), redo = new ArrayDeque<>();
     public EditorHistory(int limit) {
         if (limit < 1) throw new IllegalArgumentException("limit");
         this.limit = limit;
@@ -22,15 +22,48 @@ public final class EditorHistory {
     public int[] undo(int[] current) {
         if (undo.isEmpty()) return null;
         push(redo, current);
-        return undo.removeLast();
+        return undo.removeLast().unpack();
     }
     public int[] redo(int[] current) {
         if (redo.isEmpty()) return null;
         push(undo, current);
-        return redo.removeLast();
+        return redo.removeLast().unpack();
     }
-    private void push(ArrayDeque<int[]> stack, int[] state) {
-        if (stack.size() == limit) stack.removeFirst();
-        stack.addLast(state.clone());
+    /** Retained array payload only, excluding small object/array headers. */
+    public long retainedBytes(){
+        long bytes=0;
+        for(State state:undo)bytes+=state.bytes();
+        for(State state:redo)bytes+=state.bytes();
+        return bytes;
+    }
+    private void push(ArrayDeque<State> stack,int[] state){
+        if(stack.size()==limit)stack.removeFirst();
+        stack.addLast(new State(state));
+    }
+    /** MRG coordinates, marker fields and selection indices normally fit in
+     * signed 16 bits. Keep an exact wide fallback for arbitrary legacy states. */
+    private static final class State{
+        private final short[] compact;
+        private final int[] wide;
+        State(int[] source){
+            boolean fits=true;
+            for(int value:source)if(value<Short.MIN_VALUE||value>Short.MAX_VALUE){fits=false;break;}
+            if(fits){
+                compact=new short[source.length];
+                for(int i=0;i<source.length;i++)compact[i]=(short)source[i];
+                wide=null;
+            }else{
+                compact=null;wide=source.clone();
+            }
+        }
+        long bytes(){return compact!=null?2L*compact.length:4L*wide.length;}
+        int[] unpack(){
+            // This State has already left the stack, so the wide array is
+            // exclusively owned by the caller and cannot alter stored history.
+            if(wide!=null)return wide;
+            int[] out=new int[compact.length];
+            for(int i=0;i<out.length;i++)out[i]=compact[i];
+            return out;
+        }
     }
 }
