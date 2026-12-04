@@ -217,12 +217,6 @@ public class MapEditorView extends View {
         if(Math.abs((long)sy)>COORD_LIMIT||Math.abs((long)fy)>COORD_LIMIT)return false;
         int[] before=snapshot();track.startY=sy;track.finishY=fy;record(before);invalidate();return true;
     }
-    public void generate(long seed){
-        int[] before=snapshot(),xy=EditorGeometry.generate(seed);
-        anchor=selectedIndex=-1;track.startIndex=4;track.finishIndex=xy.length/2-5;
-        track.startY=xy[2*track.startIndex+1]+15;track.finishY=xy[2*track.finishIndex+1];
-        replaceGeometry(xy);record(before);fitTrack();
-    }
     public void setGrid(int value){snapGrid=value;invalidate();}
     private int editCoordinate(float value){return EditorGeometry.snap(value,snapGrid);}
     public void zoomBy(float factor) {

@@ -40,42 +40,6 @@ public class EditorGeometryTest {
         yes(EditorGeometry.paste(new int[]{0,0,32765,0},1,new int[]{0,0})==null);
         yes(EditorGeometry.markers(a,0,3,15,0));yes(!EditorGeometry.markers(a,3,0,15,0));
         yes(EditorGeometry.snap(12,5)==10);yes(EditorGeometry.snap(40000,10)==32767);
-        int[] g=EditorGeometry.generate(77);yes(EditorGeometry.valid(g));
-        eq(g,EditorGeometry.generate(77));yes(!Arrays.equals(g,EditorGeometry.generate(78)));
-        for(long seed=-128;seed<=128;seed++){
-            int[] generated=EditorGeometry.generate(seed);
-            int start=4,finish=generated.length/2-5;
-            yes(EditorGeometry.markers(generated,start,finish,generated[2*start+1]+15,generated[2*finish+1]));
-            yes(generated[2*start+1]==0);
-            for(int i=2;i<generated.length;i+=2){
-                yes(generated[i]-generated[i-2]==16);
-                yes(Math.abs(generated[i+1]-generated[i-1])<=5);
-            }
-            eq(generated,EditorGeometry.generate(seed));
-        }
-        // Each profile is deterministic, bounded, and has a flat launch/finish area.
-        for(int profile=0;profile<3;profile++){
-            int count=new int[]{64,80,100}[profile];
-            int step=new int[]{20,16,14}[profile];
-            int slope=new int[]{3,5,10}[profile];
-            for(long seed=-128;seed<=128;seed++){
-                int[] generated=EditorGeometry.generate(seed,profile);
-                yes(generated.length==count*2);
-                yes(EditorGeometry.markers(generated,4,count-5,15,generated[2*(count-5)+1]));
-                eq(generated,EditorGeometry.generate(seed,profile));
-                if(profile==1)eq(generated,EditorGeometry.generate(seed));
-                for(int i=1;i<count;i++){
-                    yes(generated[2*i]-generated[2*i-2]==step);
-                    int dy=generated[2*i+1]-generated[2*i-1];
-                    yes(Math.abs(dy)<=slope);
-                    if(i<=4||i>=count-5)yes(dy==0);
-                }
-            }
-            for(long seed:new long[]{Long.MIN_VALUE,Long.MAX_VALUE}){
-                yes(EditorGeometry.valid(EditorGeometry.generate(seed,profile)));
-            }
-        }
-        eq(EditorGeometry.generate(42,-1),EditorGeometry.generate(42));
         eq(a,0,0,10,4,30,9,50,0);
         System.out.println("EditorGeometryTest PASS");
     }

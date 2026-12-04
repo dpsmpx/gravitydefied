@@ -64,12 +64,7 @@ public class Menu
 	private MenuScreen trainingPauseMenu, trainingResultMenu;
 	private MenuScreen editorTestPause,editorTestResult,editorReturn;
 	private MenuScreen arcadePause,arcadeResult;
-	private ActionMenuElement arcadeStart,arcadeRandomStart;
-	private volatile Loader.RestorePoint arcadeOriginal;
-	private int arcadeOriginalLeague;
-	private long arcadeSeed;
-	private int arcadeDifficulty;
-	private volatile boolean arcadeRestoreFailed;
+	private ActionMenuElement arcadeStart;
 	private TextMenuElement arcadePauseInfo,arcadeResultInfo;
 	private final MenuLoopSignal menuLoop=new MenuLoopSignal();
 	private final MenuReadWorker menuReads=new MenuReadWorker();
@@ -480,8 +475,6 @@ public class Menu
 				speedrunChooseMenu.addItem(createAction(ActionMenuElement.BACK));
 				arcadeStart=new ActionMenuElement(activityOwner,getString(R.string.arcade_mode)+">",this);
 				playMenu.addItem(arcadeStart);
-				arcadeRandomStart=new ActionMenuElement(activityOwner,getString(R.string.arcade_random)+">",this);
-				playMenu.addItem(arcadeRandomStart);
 				playMenu.addItem(new SimpleMenuElementNew(getString(R.string.track_statistics), trackStatisticsMenu, this));
 				playMenu.addItem(levelSelector);
 				playMenu.addItem(trackSelector);
@@ -622,7 +615,7 @@ public class Menu
 				arcadeResultInfo=new TextMenuElement(activityOwner,"");
 				arcadePause.addItem(arcadePauseInfo);
 				arcadePause.addItem(new TextMenuElement(activityOwner,getString(R.string.arcade_notice)));
-				arcadePause.addItem(new EditorActionMenuElement(activityOwner,getString(R.string._continue),()->{if(!arcadeRestoreFailed)getGDActivity().menuToGame();}));
+				arcadePause.addItem(new EditorActionMenuElement(activityOwner,getString(R.string._continue),() -> getGDActivity().menuToGame()));
 				arcadePause.addItem(new EditorActionMenuElement(activityOwner,getString(R.string.restart),this::restartArcade));
 				arcadePause.addItem(new EditorActionMenuElement(activityOwner,getString(R.string.back),()->setCurrentMenu(playMenu,false)));
 				arcadeResult.addItem(arcadeResultInfo);
@@ -1089,20 +1082,19 @@ public class Menu
 		final MenuScreen screen=currentMenu;
 		final long generation=trackStartGeneration.incrementAndGet();
 		menuLoop.submit(()->gd.runOnUiThread(()->{
-			if(validModeStart(gd,loader,screen,generation)&&gd.isArcadeMode()&&!arcadeRestoreFailed){
+			if(validModeStart(gd,loader,screen,generation)&&gd.isArcadeMode()){
 				m_SZ=true;gd.menuToGame();
 			}
 		}));
 	}
 	private String arcadeSummary(){
 		GDActivity gd=getGDActivity();
-		String summary=gd.getString(R.string.arcade_summary,gd.getArcadeSpeed(),gd.getArcadeRecoveries());
-		return arcadeOriginal==null?summary:summary+"\n"+gd.getString(R.string.arcade_seed,arcadeSeed)+"\n"+gd.getResources().getStringArray(R.array.arcade_difficulties)[arcadeDifficulty];
+		return gd.getString(R.string.arcade_summary,gd.getArcadeSpeed(),gd.getArcadeRecoveries());
 	}
-	private void chooseArcade(boolean randomTrack){
+	private void chooseArcade(){
 		GDActivity gd=getGDActivity();
 		final int group=levelSelector.getSelectedOption(),track=trackSelector.getSelectedOption(),league=leagueSelector.getSelectedOption();
-		if((!randomTrack&&(group>levelSelector.getUnlockedCount()||track>trackSelector.getUnlockedCount()))||league>leagueSelector.getUnlockedCount()){
+		if(group>levelSelector.getUnlockedCount()||track>trackSelector.getUnlockedCount()||league>leagueSelector.getUnlockedCount()){
 			showAlert(getString(R.string.app_name),getString(R.string.complete_to_unlock),null);return;
 		}
 		final Loader loader=getLevelLoader();
@@ -1116,7 +1108,6 @@ public class Menu
 				.setPositiveButton(android.R.string.ok,(dialog,which)->{
 					org.happysanta.gd.Game.ArcadeRules rules=org.happysanta.gd.Game.ArcadeRules.fromChoice(choice[0]);
 					if(!validTrackStart(gd,loader,playMenu,generation,group,track,league))return;
-					if(randomTrack){chooseRandomArcade(rules,league,loader,generation,group,track);return;}
 					menuLoop.submit(()->{
 						if(!validTrackStart(gd,loader,playMenu,generation,group,track,league))return;
 						try{
@@ -1136,106 +1127,6 @@ public class Menu
 					});
 				}).show();
 		});
-	}
-
-	/** All settings are drafts until the user confirms a valid signed 64-bit seed. */
-	private void chooseRandomArcade(org.happysanta.gd.Game.ArcadeRules rules,int league,Loader loader,long generation,int group,int track){
-		GDActivity gd=getGDActivity();
-		if(!validTrackStart(gd,loader,playMenu,generation,group,track,league))return;
-		android.widget.LinearLayout layout=new android.widget.LinearLayout(gd);
-		layout.setOrientation(android.widget.LinearLayout.VERTICAL);
-		int pad=Math.round(20*gd.getResources().getDisplayMetrics().density);
-		layout.setPadding(pad,pad/2,pad,pad/2);
-		android.widget.TextView seedLabel=new android.widget.TextView(gd);
-		seedLabel.setText(R.string.arcade_seed_input);layout.addView(seedLabel);
-		android.widget.EditText seed=new android.widget.EditText(gd);
-		seed.setSingleLine(true);
-		seed.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_SIGNED);
-		seed.setText(Long.toString(new java.util.Random().nextLong()));layout.addView(seed);
-		android.widget.Button shuffle=new android.widget.Button(gd);
-		shuffle.setText(R.string.arcade_shuffle_seed);
-		shuffle.setOnClickListener(v->seed.setText(Long.toString(new java.util.Random().nextLong())));
-		layout.addView(shuffle);
-		android.widget.TextView difficultyLabel=new android.widget.TextView(gd);
-		difficultyLabel.setText(R.string.arcade_difficulty);layout.addView(difficultyLabel);
-		android.widget.Spinner difficulty=new android.widget.Spinner(gd);
-		android.widget.ArrayAdapter<String> adapter=new android.widget.ArrayAdapter<>(gd,android.R.layout.simple_spinner_item,
-				gd.getResources().getStringArray(R.array.arcade_difficulties));
-		adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-		difficulty.setAdapter(adapter);difficulty.setSelection(1);layout.addView(difficulty);
-		android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(gd).setTitle(R.string.arcade_random)
-				.setView(layout).setNegativeButton(android.R.string.cancel,null)
-				.setPositiveButton(android.R.string.ok,null).create();
-		dialog.setOnShowListener(ignored->dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
-			final long value;
-			try{value=Long.parseLong(seed.getText().toString().trim());}
-			catch(NumberFormatException e){seed.setError(gd.getString(R.string.arcade_seed_invalid));return;}
-			final int profile=difficulty.getSelectedItemPosition();
-			if(!validTrackStart(gd,loader,playMenu,generation,group,track,league)){dialog.dismiss();return;}
-			menuLoop.submit(()->{
-				if(validTrackStart(gd,loader,playMenu,generation,group,track,league))
-					startRandomArcade(rules,league,value,profile,loader,generation,group,track);
-			});
-			dialog.dismiss();
-		}));
-		dialog.show();
-	}
-
-	/** Generated geometry lives only inside the isolated arcade session. */
-	private void startRandomArcade(org.happysanta.gd.Game.ArcadeRules rules,int league,long seed,int difficulty,Loader loader,long generation,int group,int track){
-		GDActivity gd=getGDActivity();
-		if(arcadeOriginal!=null||loader.levels==null)return;
-		final int profile=org.happysanta.gd.Levels.EditorGeometry.normalizeDifficulty(difficulty);
-		try{
-			int[] xy=org.happysanta.gd.Levels.EditorGeometry.generate(seed,profile);
-			int count=xy.length/2,start=4,finish=count-5;
-			if(!org.happysanta.gd.Levels.EditorGeometry.markers(xy,start,finish,xy[start*2+1]+15,xy[finish*2+1]))
-				throw new IllegalStateException("Invalid generated track");
-			org.happysanta.gd.Levels.Level temp=new org.happysanta.gd.Levels.Level();
-			temp.levelName=gd.getString(R.string.arcade_random);
-			temp.startX=xy[start*2]*8192;temp.startY=(xy[start*2+1]+15)*8192;
-			temp.finishX=xy[finish*2]*8192;temp.finishY=xy[finish*2+1]*8192;
-			temp.pointsCount=count;temp.points=new int[count][2];
-			for(int i=0;i<count;i++){temp.points[i][0]=xy[i*2]*8192;temp.points[i][1]=xy[i*2+1]*8192;}
-			Loader.Selection prepared=loader.prepareTemporary(temp);
-			gd.runOnUiThread(()->{
-				if(!validTrackStart(gd,loader,playMenu,generation,group,track,league)||arcadeOriginal!=null)return;
-				int originalLeague=gd.physEngine.getLeague();
-				Loader.RestorePoint original=loader.commitTemporary(prepared);
-				if(original==null)return;
-				arcadeOriginalLeague=originalLeague;arcadeSeed=seed;arcadeDifficulty=profile;
-				arcadeRestoreFailed=false;arcadeOriginal=original;
-				gd.startArcade(rules);
-				gd.physEngine._avV();gd.physEngine.setLeague(league);
-				m_SZ=true;gd.menuToGame();
-			});
-		}catch(Exception e){
-			gd.runOnUiThread(()->{
-				if(validTrackStart(gd,loader,playMenu,generation,group,track,league))
-					showAlert(getString(R.string.oops),getString(R.string.e_level_damaged),null);
-			});
-		}
-	}
-	private void restoreRandomArcade(MenuScreen target){
-		GDActivity gd=getGDActivity();
-		if(arcadeOriginal==null)return;
-		long begin=System.nanoTime();
-		try{
-			if(!getLevelLoader().restoreTemporary(arcadeOriginal))throw new IllegalStateException("Stale temporary session");
-			gd.physEngine.setLeague(arcadeOriginalLeague);
-			gd.restart(false);gd.physEngine._casevV();
-			arcadeOriginal=null;arcadeRestoreFailed=false;m_SZ=false;
-			gd.setTrainingMode(false);
-			setCurrentMenu(target,false);
-		}catch(Exception e){
-			// Fail closed: the generated geometry must never become a normal race.
-			arcadeRestoreFailed=true;
-			setCurrentMenu(arcadePause,false);
-			gd.runOnUiThread(()->{
-				if(gd.alive&&!gd.isFinishing()&&!gd.isDestroyed())
-					showAlert(getString(R.string.error),getString(R.string.editor_restore_failed),null);
-			});
-		}finally{reportFinishStage(arcadeRestoreProbe,"arcade restore",begin);}
 	}
 
 	public void requestEditorTest(org.happysanta.gd.Levels.LevelPackEditor.Track track,MenuScreen returnScreen) {
@@ -1310,7 +1201,6 @@ public class Menu
 		}finally{reportFinishStage(editorRestoreProbe,"editor restore",begin);}
 	}
 
-	private final org.happysanta.gd.Game.SlowFrameProbe arcadeRestoreProbe=new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L);
 	private final org.happysanta.gd.Game.SlowFrameProbe editorRestoreProbe=new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L);
 	private final org.happysanta.gd.Game.SlowFrameProbe[] menuProbes={
 		new org.happysanta.gd.Game.SlowFrameProbe(30_000_000L,2_000_000_000L),
@@ -1528,7 +1418,7 @@ public class Menu
 		cancelTrackStart();
 		if(currentMenu==editorTestPause){if(editorRestoreFailed)requestEditorReturn();else getGDActivity().menuToGame();return;}
 		if(currentMenu==editorTestResult){requestEditorReturn();return;}
-		if(currentMenu==arcadePause){if(arcadeRestoreFailed)setCurrentMenu(playMenu,false);else getGDActivity().menuToGame();return;}
+		if(currentMenu==arcadePause){getGDActivity().menuToGame();return;}
 		if(currentMenu==arcadeResult){setCurrentMenu(playMenu,false);return;}
 		if (currentMenu == ingameScreen || currentMenu == trainingPauseMenu || currentMenu == speedrunPauseMenu) {
 			getGDActivity().menuToGame();
@@ -1556,9 +1446,6 @@ public class Menu
 	private void setCurrentMenuInternal(MenuScreen newMenu,boolean flag,boolean finishPublication){
 		if(!activityOwner.ownsLiveUi()||activityOwner.menu!=this)return;
 		if(isPackSwitchInFlight()&&!installingPackPresentation&&!(finishPublication&&(finishReadInFlight||finishProgressInFlight)&&newMenu==finishedMenu))return;
-		if(arcadeOriginal!=null&&(newMenu==playMenu||newMenu==mainMenu)){
-			menuLoop.submit(()->restoreRandomArcade(newMenu));return;
-		}
 		menuDisabled = false;
 		GDActivity gd = getGDActivity();
 		GameView view = getGDView();
@@ -2020,7 +1907,7 @@ public class Menu
 			setCurrentMenu(playMenu, false);
 			return;
 		}
-		if(item==arcadeStart||item==arcadeRandomStart){chooseArcade(item==arcadeRandomStart);return;}
+		if(item==arcadeStart){chooseArcade();return;}
 		if(item==speedrunStart){setCurrentMenu(speedrunChooseMenu,false);return;}
 		if (item == trainingSave || item == trainingRetry || item == trainingResultRetry) {
 			if (!gd.isTrainingMode()) return;
