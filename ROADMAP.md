@@ -1,4 +1,6 @@
-# Development roadmap
+# Development roadmap (closed for active development)
+
+**2026-12-04 — final release 1.2.0.** The maintainer has ended active development. Implemented functionality and completed engineering work are recorded below. Unchecked items are retained as deferred ideas, unperformed physical-device checks, or unresolved third-party rights questions; they are not required development tasks and must not be interpreted as verified. Release publication is gated by CI and signature/bundle verification.
 
 Updated: 2026-12-03
 

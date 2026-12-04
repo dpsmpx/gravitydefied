@@ -36,7 +36,7 @@ This repository is based on the Android port created and maintained by Gregory K
 * The verified catalog contains **850 unique MRG packs / 44,410 tracks**, deduplicated from 2,426 verified source entries. Its raw unique MRG payload is 8,907,480 bytes.
 * Maintainer CI debug APKs and manually triggered signed builds contain the full verified collection; external pull requests and ordinary local builds without the offline flag contain catalog metadata and retain verified on-demand downloads.
 * The full offline build includes all catalog geometries as individually compressed APK assets. The game opens and verifies only a selected pack, installs it locally if needed, reuses existing progress, and switches without restarting the Activity. No startup extraction of the entire collection.
-* See [MOD_PACKS.md](MOD_PACKS.md) for generation, verification, actual APK size measurement, source attribution and distribution conditions. Full offline assets are generated during authorized builds, not committed to source or automatically published as a release.
+* See [MOD_PACKS.md](MOD_PACKS.md) for generation, verification, actual APK size measurement, source attribution and distribution conditions. Full offline assets are generated during authorized builds, not committed to source; the maintainer requested a final signed distribution.
 
 ### Android and user interface
 * **Russian localization:** added a complete Russian translation alongside English, with an in-game language selector and persistent language preference.
@@ -45,6 +45,10 @@ This repository is based on the Android port created and maintained by Gregory K
 * **UI and replay fixes:** fixed various display and state-transition issues, including replay timing on the first track and other rendering inconsistencies.
 
 These changes are maintained as modifications on top of the original Android port rather than as a replacement for the work of its original authors.
+
+## Project status — final edition
+
+Version **1.2.0** is the final planned maintained edition. Active feature development ends by the maintainer's decision on 2026-12-04. The [roadmap](ROADMAP.md) and [device QA checklist](DEVICE_QA.md) are retained as historical engineering records; unchecked device regressions and optional ideas are not assertions of completed verification. The final signed artifact is published only after CI and signature/bundle verification.
 
 ## Development roadmap
 
@@ -69,7 +73,7 @@ Source code for the fork is available in this repository.
 
 ### Signed builds
 
-Ordinary Android CI uploads a debug APK as an Actions artifact, not a public release. The **Signed Android release** workflow runs only on `master`. It builds an unsigned release, aligns and signs it with repository secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`, verifies the signature and alignment, and uploads the signed APK, SHA-256 checksum and verified bundle size report. Signing credentials are confined to the signing step and the temporary keystore is removed on exit. Run the workflow manually on `master` with `publish` enabled to publish a signed prerelease; otherwise it only produces an artifact. Signed builds are manual-only, so changing the signing workflow does not start a second concurrent CI build. Both debug and signed APKs are checked for the exact complete mod bundle; the artifacts include actual compressed payload and APK size reports.
+Ordinary Android CI uploads a debug APK as an Actions artifact, not a public release. The **Signed Android release** workflow runs only on `master`. It builds an unsigned release, aligns and signs it with repository secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`, verifies the signature and alignment, and uploads the signed APK, SHA-256 checksum and verified bundle size report. Signing credentials are confined to the signing step and the temporary keystore is removed on exit. Run the workflow manually on `master` with `publish` enabled to publish a signed prerelease; otherwise it only produces an artifact. The one-time final v1.2.0 stable release is gated on successful Android CI for the exact current master commit and an unused version tag. It starts only after Android CI completes. Subsequent automatic checks skip signing once the tag exists; manual signed builds remain available. Both debug and signed APKs are checked for the exact complete mod bundle; the artifacts include actual compressed payload and APK size reports.
 
 Android updates require the same application ID and signing certificate as the installed APK. Debug or upstream installations signed with a different certificate cannot be upgraded in place. Back up user data before any uninstall; versionCode is maintained separately in `app/build.gradle`.
 
