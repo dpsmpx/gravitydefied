@@ -40,7 +40,7 @@ public class DownloadLevelsMenuScreen extends LevelsMenuScreen {
 		// api = new API();
 		// api.setSort(sort);
 
-		Context context = getGDActivity();
+		Context context = listActivity;
 
 		// Sort icon
 		sortImage = new MenuImageView(context);
@@ -133,12 +133,14 @@ public class DownloadLevelsMenuScreen extends LevelsMenuScreen {
 	}
 
 	protected void showSortDialog() {
+		if(!isLiveList()||listActivity.menu.getCurrentMenu()!=this)return;
 		final CharSequence[] items = getStringArray(R.array.sort_variants);
 
-		AlertDialog dialog = new AlertDialog.Builder(getGDActivity())
+		AlertDialog dialog = new AlertDialog.Builder(listActivity)
 				.setTitle(getString(R.string.sort_by))
 				.setSingleChoiceItems(items, API.getIdBySortType(sort), new DialogInterface.OnClickListener() {
 					public void onClick(DialogInterface dialog, int item) {
+						if(!isLiveList()||listActivity.menu.getCurrentMenu()!=DownloadLevelsMenuScreen.this){dialog.dismiss();return;}
 						API.LevelsSortType newSort = API.getSortTypeById(item);
 
 						if (newSort != sort) {
@@ -157,7 +159,7 @@ public class DownloadLevelsMenuScreen extends LevelsMenuScreen {
 	}
 
 	protected boolean checkNetwork(){
-		if(isOnline())return true;
+		if(isOnline(listActivity))return true;
 		if(elements.isEmpty()||status==Statuses.ERROR){
 			showError(getString(R.string.waiting_for_network));
 			if(networkRetry==null){
@@ -165,7 +167,7 @@ public class DownloadLevelsMenuScreen extends LevelsMenuScreen {
 				networkRetry=new Runnable(){
 					@Override public void run(){
 						if(networkRetry!=this||!current(generation))return;
-						if(isOnline()){networkRetry=null;reloadLevels();}
+						if(isOnline(listActivity)){networkRetry=null;reloadLevels();}
 						else main.postDelayed(this,1000L);
 					}
 				};
@@ -194,7 +196,7 @@ public class DownloadLevelsMenuScreen extends LevelsMenuScreen {
 	public void onShow() {
 		super.onShow();
 
-		GDActivity activity = getGDActivity();
+		GDActivity activity = listActivity;
 
 		activity.titleLayout.addView(sortImage);
 		sortImage.setVisibility(View.VISIBLE);

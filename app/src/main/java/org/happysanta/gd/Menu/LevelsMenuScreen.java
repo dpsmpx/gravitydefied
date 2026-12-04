@@ -24,7 +24,6 @@ import static org.happysanta.gd.Helpers.getGDActivity;
 import static org.happysanta.gd.Helpers.getGDView;
 import static org.happysanta.gd.Helpers.getGameMenu;
 import static org.happysanta.gd.Helpers.getLevelsManager;
-import static org.happysanta.gd.Helpers.getString;
 import static org.happysanta.gd.Helpers.logDebug;
 
 public class LevelsMenuScreen extends MenuScreen {
@@ -48,6 +47,8 @@ public class LevelsMenuScreen extends MenuScreen {
 	protected boolean leftFromScreen = false;
 	protected final GDActivity listActivity;
 	private boolean retired;
+	protected String getString(int resource){return listActivity.getString(resource);}
+	protected String[] getStringArray(int resource){return listActivity.getResources().getStringArray(resource);}
 
 	public LevelsMenuScreen(String title, MenuScreen navTarget) {
 		super(title, navTarget);
@@ -69,7 +70,7 @@ public class LevelsMenuScreen extends MenuScreen {
 		progressBar.setIndeterminate(true);
 
 		// Create error
-		errorText = new TextMenuElement(getString(R.string.download_error));
+		errorText = new TextMenuElement(listActivity,getString(R.string.download_error));
 		TextView errorTextView = (TextView) errorText.getView();
 
 		errorTextView.setTextColor(ERROR_COLOR);
@@ -114,7 +115,7 @@ public class LevelsMenuScreen extends MenuScreen {
 	public void setStatus(Statuses status) {
 		this.status = status;
 
-		getGDView().invalidate();
+		if(listActivity.canPublishUi()&&listActivity.gameView!=null)listActivity.gameView.postInvalidate();
 	}
 
 	protected void clearList() {
@@ -207,7 +208,7 @@ public class LevelsMenuScreen extends MenuScreen {
 	/** A retained detail screen belongs to exactly one live list. */
 	protected boolean isLiveList(){
 		Menu owner=listActivity.menu;
-		if(retired||!listActivity.alive||listActivity.isFinishing()||listActivity.isDestroyed()||owner==null||
+		if(retired||!listActivity.ownsLiveUi()||owner==null||
 				!listActivity.isMenuShown()||(owner.managerInstalledScreen!=this&&owner.managerDownloadScreen!=this))return false;
 		MenuScreen screen=owner.getCurrentMenu();
 		return screen==this||(screen!=null&&screen==owner.levelScreen&&screen.getNavTarget()==this);

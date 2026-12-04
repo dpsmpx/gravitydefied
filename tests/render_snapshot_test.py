@@ -158,3 +158,26 @@ assert "replay.getFrameAt(" not in viewer and "Replay.Frame f" not in viewer
 assert "if (!activity.ownsLiveUi() || saved == null || saved.replay.isEmpty()) return;" in viewer
 assert "if (!activity.ownsLiveUi()) { dialog.dismiss(); return; }" in viewer
 print("Replay viewer scratch pose and lifecycle contracts PASS")
+
+# Main menu text and score rows retain their construction owner; pack-list callbacks use the list owner.
+text_element=(root.parent/"Menu/TextMenuElement.java").read_text()
+score_element=(root.parent/"Menu/HighScoreTextMenuElement.java").read_text()
+assert "protected final GDActivity elementOwner;" in text_element
+assert "elementOwner = java.util.Objects.requireNonNull(owner);" in text_element
+assert "Context activity = elementOwner;" in text_element and "elementOwner.palette()" in text_element
+assert "Context context = elementOwner;" in score_element and "super(owner, text);" in score_element
+assert "static Typeface defaultTypeface" not in score_element
+import re
+for element in ("TextMenuElement","HighScoreTextMenuElement"):
+    assert not re.search(r"new "+element+r"\((?!activityOwner,)",menu)
+lists=(root.parent/"Menu/LevelsMenuScreen.java").read_text()
+installed=(root.parent/"Menu/InstalledLevelsMenuScreen.java").read_text()
+download=(root.parent/"Menu/DownloadLevelsMenuScreen.java").read_text()
+assert "new TextMenuElement(listActivity," in lists and "listActivity.ownsLiveUi()" in lists
+assert "listActivity.gameView.postInvalidate()" in lists
+assert "levelsManager=listActivity.levelsManager;" in installed and "activity=listActivity;" in installed
+assert "getGDActivity()" not in installed and "getGameMenu()" not in installed
+assert "new AlertDialog.Builder(listActivity)" in download and "isOnline(listActivity)" in download
+assert "getGDActivity()" not in download
+assert "listActivity.menu.getCurrentMenu()!=DownloadLevelsMenuScreen.this" in download
+print("Text rows and pack list owner construction contracts PASS")

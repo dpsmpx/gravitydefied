@@ -472,7 +472,7 @@ public class Menu
 				speedrunChooseMenu.addItem(new EditorActionMenuElement(getString(R.string.speedrun_group_no_crash),()->requestSpeedrun(false,true)));
 				speedrunChooseMenu.addItem(new EditorActionMenuElement(getString(R.string.speedrun_pack),()->requestSpeedrun(true,false)));
 				speedrunChooseMenu.addItem(new EditorActionMenuElement(getString(R.string.speedrun_pack_no_crash),()->requestSpeedrun(true,true)));
-				speedrunChooseMenu.addItem(new TextMenuElement(getString(R.string.speedrun_category_notice)));
+				speedrunChooseMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.speedrun_category_notice)));
 				speedrunChooseMenu.addItem(createAction(ActionMenuElement.BACK));
 				arcadeStart=new ActionMenuElement(getString(R.string.arcade_mode)+">",this);
 				playMenu.addItem(arcadeStart);
@@ -530,14 +530,14 @@ public class Menu
 				// noAction = new ActionMenuElement(getString(R.string.no), 0, this, null, false, mainMenu, true);
 				// yesAction = new ActionMenuElement(getString(R.string.yes), 0, this, null, false, mainMenu, true);
 				fullResetItem = new SimpleMenuElementNew(getString(R.string.full_reset), resetScreen, this);
-				eraseScreen.addItem(new TextMenuElement(getString(R.string.erase_text1)));
-				eraseScreen.addItem(new TextMenuElement(getString(R.string.erase_text2)));
+				eraseScreen.addItem(new TextMenuElement(activityOwner,getString(R.string.erase_text1)));
+				eraseScreen.addItem(new TextMenuElement(activityOwner,getString(R.string.erase_text2)));
 				eraseScreen.addItem(createEmptyLine(true));
 				eraseScreen.addItem(createAction(ActionMenuElement.NO));
 				eraseScreen.addItem(createAction(ActionMenuElement.YES));
 				eraseScreen.addItem(fullResetItem);
-				resetScreen.addItem(new TextMenuElement(getString(R.string.reset_text1)));
-				resetScreen.addItem(new TextMenuElement(getString(R.string.reset_text2)));
+				resetScreen.addItem(new TextMenuElement(activityOwner,getString(R.string.reset_text1)));
+				resetScreen.addItem(new TextMenuElement(activityOwner,getString(R.string.reset_text2)));
 				resetScreen.addItem(createEmptyLine(true));
 				resetScreen.addItem(createAction(ActionMenuElement.NO));
 				resetScreen.addItem(createAction(ActionMenuElement.YES));
@@ -545,31 +545,31 @@ public class Menu
 				objectiveHelpScreen = new MenuScreen(getString(R.string.objective), helpMenu);
 				objectiveHelpScreen.setIsTextScreen(true);
 				objectiveHelpItem = new SimpleMenuElementNew(getString(R.string.objective), objectiveHelpScreen, this);
-				objectiveHelpScreen.addItem(new TextMenuElement(Html.fromHtml(getString(R.string.objective_text))));
+				objectiveHelpScreen.addItem(new TextMenuElement(activityOwner,Html.fromHtml(getString(R.string.objective_text))));
 				objectiveHelpScreen.addItem(createAction(ActionMenuElement.BACK));
 
 				keysHelpScreen = new MenuScreen(getString(R.string.keys), helpMenu);
 				keysHelpScreen.setIsTextScreen(true);
 				keysHelpItem = new SimpleMenuElementNew(getString(R.string.keys), keysHelpScreen, this);
-				keysHelpScreen.addItem(new TextMenuElement(Html.fromHtml(getString(R.string.keyset_text))));
+				keysHelpScreen.addItem(new TextMenuElement(activityOwner,Html.fromHtml(getString(R.string.keyset_text))));
 				keysHelpScreen.addItem(new ActionMenuElement(getString(R.string.back), ActionMenuElement.BACK, this));
 
 				unlockingHelpScreen = new MenuScreen(getString(R.string.unlocking), helpMenu);
 				unlockingHelpScreen.setIsTextScreen(true);
 				unlockingHelpItem = new SimpleMenuElementNew(getString(R.string.unlocking), unlockingHelpScreen, this);
-				unlockingHelpScreen.addItem(new TextMenuElement(Html.fromHtml(getString(R.string.unlocking_text))));
+				unlockingHelpScreen.addItem(new TextMenuElement(activityOwner,Html.fromHtml(getString(R.string.unlocking_text))));
 				unlockingHelpScreen.addItem(createAction(ActionMenuElement.BACK));
 
 				highscoreHelpScreen = new MenuScreen(getString(R.string.highscores), helpMenu);
 				highscoreHelpScreen.setIsTextScreen(true);
 				highscoreHelpItem = new SimpleMenuElementNew(getString(R.string.highscores), highscoreHelpScreen, this);
-				highscoreHelpScreen.addItem(new TextMenuElement(Html.fromHtml(getString(R.string.highscore_text))));
+				highscoreHelpScreen.addItem(new TextMenuElement(activityOwner,Html.fromHtml(getString(R.string.highscore_text))));
 				highscoreHelpScreen.addItem(createAction(ActionMenuElement.BACK));
 
 				optionsHelpScreen = new MenuScreen(getString(R.string.options), helpMenu);
 				optionsHelpScreen.setIsTextScreen(true);
 				optionsHelpItem = new SimpleMenuElementNew(getString(R.string.options), optionsHelpScreen, this);
-				optionsHelpScreen.addItem(new TextMenuElement(Html.fromHtml(getString(R.string.options_text))));
+				optionsHelpScreen.addItem(new TextMenuElement(activityOwner,Html.fromHtml(getString(R.string.options_text))));
 				optionsHelpScreen.addItem(createAction(ActionMenuElement.BACK));
 
 				helpMenu.addItem(objectiveHelpItem);
@@ -580,7 +580,7 @@ public class Menu
 				helpMenu.addItem(createAction(ActionMenuElement.BACK));
 
 				aboutScreen.setIsTextScreen(true);
-				aboutScreen.addItem(new TextMenuElement(Html.fromHtml(getString(R.string.about_text))));
+				aboutScreen.addItem(new TextMenuElement(activityOwner,Html.fromHtml(getString(R.string.about_text))));
 				aboutScreen.addItem(createAction(ActionMenuElement.BACK));
 
 				ingameScreen.addItem(continueAction);
@@ -591,42 +591,42 @@ public class Menu
 				trainingSave = new ActionMenuElement(getString(R.string.checkpoint_save), this);
 				trainingRetry = new ActionMenuElement(getString(R.string.checkpoint_retry), this);
 				trainingRestart = new ActionMenuElement(getString(R.string.training_restart), this);
-				trainingPauseMenu.addItem(new TextMenuElement(getString(R.string.training_notice)));
+				trainingPauseMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.training_notice)));
 				trainingPauseMenu.addItem(new ActionMenuElement(getString(R.string._continue), ActionMenuElement.CONTINUE, this));
 				trainingPauseMenu.addItem(trainingSave);
 				trainingPauseMenu.addItem(trainingRetry);
 				trainingPauseMenu.addItem(trainingRestart);
 				trainingPauseMenu.addItem(createAction(ActionMenuElement.PLAY_MENU));
-				trainingResultTime = new TextMenuElement("");
+				trainingResultTime = new TextMenuElement(activityOwner,"");
 				trainingResultRetry = new ActionMenuElement(getString(R.string.checkpoint_retry), this);
 				trainingResultRestart = new ActionMenuElement(getString(R.string.training_restart), this);
 				trainingResultMenu.addItem(trainingResultTime);
-				trainingResultMenu.addItem(new TextMenuElement(getString(R.string.training_notice)));
+				trainingResultMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.training_notice)));
 				trainingResultMenu.addItem(trainingResultRetry);
 				trainingResultMenu.addItem(trainingResultRestart);
 				trainingResultMenu.addItem(createAction(ActionMenuElement.PLAY_MENU));
-				editorTestTime=new TextMenuElement("");
-				editorTestPause.addItem(new TextMenuElement(getString(R.string.editor_test_notice)));
+				editorTestTime=new TextMenuElement(activityOwner,"");
+				editorTestPause.addItem(new TextMenuElement(activityOwner,getString(R.string.editor_test_notice)));
 				editorTestPause.addItem(new EditorActionMenuElement(getString(R.string._continue), () -> {if(!editorRestoreFailed)getGDActivity().menuToGame();}));
 				editorTestPause.addItem(new EditorActionMenuElement(getString(R.string.restart), this::restartEditorTest));
 				editorTestPause.addItem(new EditorActionMenuElement(getString(R.string.editor_return), this::requestEditorReturn));
 				editorTestResult.addItem(editorTestTime);
-				editorTestResult.addItem(new TextMenuElement(getString(R.string.editor_test_notice)));
+				editorTestResult.addItem(new TextMenuElement(activityOwner,getString(R.string.editor_test_notice)));
 				editorTestResult.addItem(new EditorActionMenuElement(getString(R.string.restart), this::restartEditorTest));
 				editorTestResult.addItem(new EditorActionMenuElement(getString(R.string.editor_return), this::requestEditorReturn));
-				arcadePauseInfo=new TextMenuElement("");
-				arcadeResultInfo=new TextMenuElement("");
+				arcadePauseInfo=new TextMenuElement(activityOwner,"");
+				arcadeResultInfo=new TextMenuElement(activityOwner,"");
 				arcadePause.addItem(arcadePauseInfo);
-				arcadePause.addItem(new TextMenuElement(getString(R.string.arcade_notice)));
+				arcadePause.addItem(new TextMenuElement(activityOwner,getString(R.string.arcade_notice)));
 				arcadePause.addItem(new EditorActionMenuElement(getString(R.string._continue),()->{if(!arcadeRestoreFailed)getGDActivity().menuToGame();}));
 				arcadePause.addItem(new EditorActionMenuElement(getString(R.string.restart),this::restartArcade));
 				arcadePause.addItem(new EditorActionMenuElement(getString(R.string.back),()->setCurrentMenu(playMenu,false)));
 				arcadeResult.addItem(arcadeResultInfo);
-				arcadeResult.addItem(new TextMenuElement(getString(R.string.arcade_notice)));
+				arcadeResult.addItem(new TextMenuElement(activityOwner,getString(R.string.arcade_notice)));
 				arcadeResult.addItem(new EditorActionMenuElement(getString(R.string.restart),this::restartArcade));
 				arcadeResult.addItem(new EditorActionMenuElement(getString(R.string.back),()->setCurrentMenu(playMenu,false)));
-				speedrunPauseInfo = new TextMenuElement("");
-				speedrunResultInfo = new TextMenuElement("");
+				speedrunPauseInfo = new TextMenuElement(activityOwner,"");
+				speedrunResultInfo = new TextMenuElement(activityOwner,"");
 				speedrunContinue = new ActionMenuElement(getString(R.string._continue), this);
 				speedrunAbort = new ActionMenuElement(getString(R.string.speedrun_abort), this);
 				speedrunPauseMenu.addItem(speedrunPauseInfo);
@@ -659,7 +659,7 @@ public class Menu
 				managerScreen.addItem(new ActionMenuElement(getString(R.string.install_mrg), ActionMenuElement.SELECT_FILE, this));
 
 				// LevelsManager installed
-				// managerInstalledScreen.addItem(new TextMenuElement(getString(R.string.installed_levels_text)));
+				// managerInstalledScreen.addItem(new TextMenuElement(activityOwner,getString(R.string.installed_levels_text)));
 
 				// Level screen
 				levelScreen = new MenuScreen(activityOwner,"",null);
@@ -775,8 +775,8 @@ public class Menu
 			if(!gd.alive||gd.isFinishing()||gd.isDestroyed()||gd.menu!=this||
 					gd.levelsManager!=manager||!gd.isMenuShown()||!finishReadInFlight)return;
 			finishedMenu.clear();
-			finishedMenu.addItem(new TextMenuElement(finishedTime));
-			finishedMenu.addItem(new TextMenuElement(getString(R.string.please_wait)));
+			finishedMenu.addItem(new TextMenuElement(activityOwner,finishedTime));
+			finishedMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.please_wait)));
 			setCurrentMenuInternal(finishedMenu,false,true);
 			requestClassicFinishScores(gd,manager,expected,packId,group,index,league,time);
 		});
@@ -815,11 +815,11 @@ public class Menu
 				int place=scores.getPlace(league,time);
 				if(place>=0&&place<=2){
 					finishedMenu.clear();
-					HighScoreTextMenuElement placeText=new HighScoreTextMenuElement("");
+					HighScoreTextMenuElement placeText=new HighScoreTextMenuElement(activityOwner,"");
 					placeText.setText(getStringArray(R.array.finished_places)[place]);
 					placeText.setMedal(true,place);
 					finishedMenu.addItem(placeText);
-					finishedMenu.addItem(new TextMenuElement(finishedTime));
+					finishedMenu.addItem(new TextMenuElement(activityOwner,finishedTime));
 					finishConfirmAction=createAction(ActionMenuElement.OK);
 					finishedMenu.addItem(finishConfirmAction);
 					finishedMenu.addItem(nameAction);
@@ -864,8 +864,8 @@ public class Menu
 		final long scoreTime=lastTrackTime;
 		final java.util.ArrayList<MenuElement> resultItems=new java.util.ArrayList<>();
 		finishedMenu.clear();
-		finishedMenu.addItem(new TextMenuElement(finishedTime));
-		finishedMenu.addItem(new TextMenuElement(getString(R.string.please_wait)));
+		finishedMenu.addItem(new TextMenuElement(activityOwner,finishedTime));
+		finishedMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.please_wait)));
 
 		byte byte0 = -1;
 		// logDebug("trackSelector.getUnlockedCount() = " + trackSelector.getUnlockedCount());
@@ -953,7 +953,7 @@ public class Menu
 
 		// int completedCount = _bbII(levelSelector.getSelectedOption());
 		int completedCount = level.getUnlocked(levelSelector.getSelectedOption()); // TODO test
-		resultItems.add(new TextMenuElement(Html.fromHtml(String.format(getString(R.string.tracks_completed_tpl),
+		resultItems.add(new TextMenuElement(activityOwner,Html.fromHtml(String.format(getString(R.string.tracks_completed_tpl),
 				completedCount, trackNames[levelSelector.getSelectedOption()].length, difficultyLevels[levelSelector.getSelectedOption()]))));
 
 		if (!leagueCompleted) {
@@ -969,9 +969,9 @@ public class Menu
 			}
 
 			if (byte0 != -1) {
-				resultItems.add(new TextMenuElement(getString(R.string.congratulations) + leagues[byte0]));
+				resultItems.add(new TextMenuElement(activityOwner,getString(R.string.congratulations) + leagues[byte0]));
 				if (byte0 == 3)
-					resultItems.add(new TextMenuElement(getString(R.string.enjoy)));
+					resultItems.add(new TextMenuElement(activityOwner,getString(R.string.enjoy)));
 			} else {
 				boolean flag = true;
 				for (int i1 = 0; i1 < 3; i1++)
@@ -979,7 +979,7 @@ public class Menu
 						flag = false;
 
 				if (!flag)
-					resultItems.add(new TextMenuElement(getString(R.string.level_completed_text)));
+					resultItems.add(new TextMenuElement(activityOwner,getString(R.string.level_completed_text)));
 			}
 		}
 
@@ -1053,10 +1053,10 @@ public class Menu
 				}
 				currentScores=result;
 				finishedMenu.clear();
-				finishedMenu.addItem(new TextMenuElement(Html.fromHtml("<b>" + getString(R.string.time) + "</b>: " + finishedTime)));
+				finishedMenu.addItem(new TextMenuElement(activityOwner,Html.fromHtml("<b>" + getString(R.string.time) + "</b>: " + finishedTime)));
 				String[] scores=result.getScores(scoreLeague);
 				for(int k=0;k<scores.length;k++)
-					if(scores[k]!=null)finishedMenu.addItem(new TextMenuElement(""+(k+1)+". "+scores[k]));
+					if(scores[k]!=null)finishedMenu.addItem(new TextMenuElement(activityOwner,""+(k+1)+". "+scores[k]));
 				for(MenuElement item:resultItems)finishedMenu.addItem(item);
 				finishedMenu.highlightElement();
 				finishProgressInFlight=false;wakeLoop();
@@ -1657,13 +1657,13 @@ public class Menu
 		highScoreMenu.clear();
 		highScoreMenu.setTitle(getString(R.string.highscores) + ": " + browsingScoreName);
 
-		HighScoreTextMenuElement subtitle = new HighScoreTextMenuElement(Html.fromHtml(getString(R.string.league) + ": " + leagueSelector.getOptions()[league]));
+		HighScoreTextMenuElement subtitle = new HighScoreTextMenuElement(activityOwner,Html.fromHtml(getString(R.string.league) + ": " + leagueSelector.getOptions()[league]));
 		subtitle.setIsSubtitle(true);
 
 		highScoreMenu.addItem(subtitle);
 
 		if(browsingScores==null){
-			highScoreMenu.addItem(new TextMenuElement(getString(browsingScoreFailed?R.string.error:R.string.please_wait)));
+			highScoreMenu.addItem(new TextMenuElement(activityOwner,getString(browsingScoreFailed?R.string.error:R.string.please_wait)));
 			highScoreMenu.addItem(createAction(ActionMenuElement.BACK));
 			highScoreMenu.highlightElement();
 			return;
@@ -1674,7 +1674,7 @@ public class Menu
 			if (scores[place] == null)
 				continue;
 
-			HighScoreTextMenuElement h1 = new HighScoreTextMenuElement("" + (place + 1) + ". " + scores[place]);
+			HighScoreTextMenuElement h1 = new HighScoreTextMenuElement(activityOwner,"" + (place + 1) + ". " + scores[place]);
 			if (place == 0)
 				h1.setMedal(true, 0);
 			else if (place == 1)
@@ -1688,7 +1688,7 @@ public class Menu
 
 		// saveManager.closeRecordStore();
 		if (scores[0] == null)
-			highScoreMenu.addItem(new TextMenuElement(getString(R.string.no_highscores)));
+			highScoreMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.no_highscores)));
 
 		highScoreMenu.addItem(createAction(ActionMenuElement.BACK));
 		highScoreMenu.highlightElement();
@@ -2494,7 +2494,7 @@ public class Menu
 	}
 	private void renderReadStatus(MenuScreen screen,int message){
 		screen.clear();
-		screen.addItem(new TextMenuElement(getString(message)));
+		screen.addItem(new TextMenuElement(activityOwner,getString(message)));
 		// Subscreens stay reachable even if the global statistics store cannot be read.
 		if(screen==statisticsMenu){
 			screen.addItem(new SimpleMenuElementNew(getString(R.string.stats_modes),modeStatisticsMenu,this));
@@ -2527,27 +2527,27 @@ public class Menu
 	}
 	private void renderStatistics(PlayerStatistics.Snapshot stats) {
 		statisticsMenu.clear();
-		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_attempts) + ": " + stats.attempts));
-		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_crashes) + ": " + stats.crashes));
-		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_finishes) + ": " + stats.finishes));
-		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_abandoned) + ": " + stats.abandoned));
-		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_race_time) + ": " + formatStatisticsTime(stats.raceMillis)));
-		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_best_time) + ": " +
+		statisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_attempts) + ": " + stats.attempts));
+		statisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_crashes) + ": " + stats.crashes));
+		statisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_finishes) + ": " + stats.finishes));
+		statisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_abandoned) + ": " + stats.abandoned));
+		statisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_race_time) + ": " + formatStatisticsTime(stats.raceMillis)));
+		statisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_best_time) + ": " +
 				(stats.bestMillis > 0 ? formatStatisticsTime(stats.bestMillis) : "—")));
-		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_unique_lower_bound) + ": " + stats.uniqueTracks));
-		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_legacy_unique) + ": " + stats.legacyUniqueTracks));
-		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_geometry_unique) + ": " + stats.geometryUniqueTracks));
-		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_distance) + ": " + formatUnits(stats.distanceMilli)));
-		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_speed) + ": " + formatUnits(stats.maxSpeedMilli)));
-		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_longest_jump) + ": " + formatUnits(stats.longestJumpMilli)));
-		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_air_time) + ": " + formatStatisticsTime(stats.airMillis)));
-		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_wheelie_time) + ": " + formatStatisticsTime(stats.wheelieMillis)));
-		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_jumps) + ": " + stats.jumps));
-		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_wheelies) + ": " + stats.wheelies));
-		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_flips) + ": " + stats.flips));
-		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_front_landings) + ": " + stats.frontLandings));
-		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_rear_landings) + ": " + stats.rearLandings));
-		statisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_telemetry_note)));
+		statisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_unique_lower_bound) + ": " + stats.uniqueTracks));
+		statisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_legacy_unique) + ": " + stats.legacyUniqueTracks));
+		statisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_geometry_unique) + ": " + stats.geometryUniqueTracks));
+		statisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_distance) + ": " + formatUnits(stats.distanceMilli)));
+		statisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_speed) + ": " + formatUnits(stats.maxSpeedMilli)));
+		statisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_longest_jump) + ": " + formatUnits(stats.longestJumpMilli)));
+		statisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_air_time) + ": " + formatStatisticsTime(stats.airMillis)));
+		statisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_wheelie_time) + ": " + formatStatisticsTime(stats.wheelieMillis)));
+		statisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_jumps) + ": " + stats.jumps));
+		statisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_wheelies) + ": " + stats.wheelies));
+		statisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_flips) + ": " + stats.flips));
+		statisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_front_landings) + ": " + stats.frontLandings));
+		statisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_rear_landings) + ": " + stats.rearLandings));
+		statisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_telemetry_note)));
 		statisticsMenu.addItem(new SimpleMenuElementNew(getString(R.string.stats_modes),modeStatisticsMenu,this));
 		statisticsMenu.addItem(new SimpleMenuElementNew(getString(R.string.achievements), achievementsMenu, this));
 		statisticsMenu.addItem(createAction(ActionMenuElement.BACK));
@@ -2555,22 +2555,22 @@ public class Menu
 
 	private void renderModeStatistics(org.happysanta.gd.Storage.ModeStatistics.Snapshot s){
 		modeStatisticsMenu.clear();
-		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_modes_note)));
-		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.training_mode)));
-		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_attempts)+": "+s.trainingAttempts));
-		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_finishes)+": "+s.trainingFinishes));
-		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_crashes)+": "+s.trainingCrashes));
-		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_abandoned)+": "+s.trainingAbandoned));
-		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_race_time)+": "+formatStatisticsTime(s.trainingMillis)));
-		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_checkpoints)+": "+s.checkpoints));
-		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_checkpoint_restores)+": "+s.restores));
-		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_speedrun_sessions)));
-		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_attempts)+": "+s.speedrunStarted));
-		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_finishes)+": "+s.speedrunFinished));
-		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_abandoned)+": "+s.speedrunAborted));
-		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_speedrun_tracks)+": "+s.speedrunTracks));
-		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_crashes)+": "+s.speedrunCrashes));
-		modeStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_race_time)+": "+formatStatisticsTime(s.speedrunMillis)));
+		modeStatisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_modes_note)));
+		modeStatisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.training_mode)));
+		modeStatisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_attempts)+": "+s.trainingAttempts));
+		modeStatisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_finishes)+": "+s.trainingFinishes));
+		modeStatisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_crashes)+": "+s.trainingCrashes));
+		modeStatisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_abandoned)+": "+s.trainingAbandoned));
+		modeStatisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_race_time)+": "+formatStatisticsTime(s.trainingMillis)));
+		modeStatisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_checkpoints)+": "+s.checkpoints));
+		modeStatisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_checkpoint_restores)+": "+s.restores));
+		modeStatisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_speedrun_sessions)));
+		modeStatisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_attempts)+": "+s.speedrunStarted));
+		modeStatisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_finishes)+": "+s.speedrunFinished));
+		modeStatisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_abandoned)+": "+s.speedrunAborted));
+		modeStatisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_speedrun_tracks)+": "+s.speedrunTracks));
+		modeStatisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_crashes)+": "+s.speedrunCrashes));
+		modeStatisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_race_time)+": "+formatStatisticsTime(s.speedrunMillis)));
 		modeStatisticsMenu.addItem(createAction(ActionMenuElement.BACK));
 	}
 
@@ -2635,45 +2635,45 @@ public class Menu
 	}
 	private void renderTrackStatistics(String name,PlayerStatistics.Snapshot stats,PlayerStatistics.Snapshot legacy) {
 		trackStatisticsMenu.clear();
-		trackStatisticsMenu.addItem(new TextMenuElement(name));
-		if(stats==null)trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.e_level_damaged)));
+		trackStatisticsMenu.addItem(new TextMenuElement(activityOwner,name));
+		if(stats==null)trackStatisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.e_level_damaged)));
 		else{
-		trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_attempts) + ": " + stats.attempts));
-		trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_crashes) + ": " + stats.crashes));
-		trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_finishes) + ": " + stats.finishes));
-		trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_abandoned) + ": " + stats.abandoned));
-		trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_race_time) + ": " + formatStatisticsTime(stats.raceMillis)));
-		trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_best_time) + ": " +
+		trackStatisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_attempts) + ": " + stats.attempts));
+		trackStatisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_crashes) + ": " + stats.crashes));
+		trackStatisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_finishes) + ": " + stats.finishes));
+		trackStatisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_abandoned) + ": " + stats.abandoned));
+		trackStatisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_race_time) + ": " + formatStatisticsTime(stats.raceMillis)));
+		trackStatisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_best_time) + ": " +
 				(stats.bestMillis > 0 ? formatStatisticsTime(stats.bestMillis) : "—")));
 		}
 		if(legacy==null){
-			trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_legacy_warning)));
-			trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.error)));
+			trackStatisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_legacy_warning)));
+			trackStatisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.error)));
 		}else if(legacy.attempts>0||legacy.finishes>0||legacy.crashes>0||legacy.abandoned>0){
-			trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_legacy_warning)));
-			trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_attempts)+": "+legacy.attempts));
-			trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_crashes)+": "+legacy.crashes));
-			trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_finishes)+": "+legacy.finishes));
-			trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_abandoned)+": "+legacy.abandoned));
-			trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_race_time)+": "+formatStatisticsTime(legacy.raceMillis)));
-			trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_best_time)+": "+(legacy.bestMillis>0?formatStatisticsTime(legacy.bestMillis):"—")));
+			trackStatisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_legacy_warning)));
+			trackStatisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_attempts)+": "+legacy.attempts));
+			trackStatisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_crashes)+": "+legacy.crashes));
+			trackStatisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_finishes)+": "+legacy.finishes));
+			trackStatisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_abandoned)+": "+legacy.abandoned));
+			trackStatisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_race_time)+": "+formatStatisticsTime(legacy.raceMillis)));
+			trackStatisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_best_time)+": "+(legacy.bestMillis>0?formatStatisticsTime(legacy.bestMillis):"—")));
 		}
-		trackStatisticsMenu.addItem(new TextMenuElement(getString(R.string.stats_telemetry_note)));
+		trackStatisticsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.stats_telemetry_note)));
 		trackStatisticsMenu.addItem(createAction(ActionMenuElement.BACK));
 	}
 
 	private void renderAchievements(PlayerStatistics.Snapshot s) {
 		achievementsMenu.clear();
-		achievementsMenu.addItem(new TextMenuElement(getString(R.string.achievement_note)));
-		achievementsMenu.addItem(new TextMenuElement(getString(R.string.achievement_current_streak)+": "+s.currentStreak));
-		achievementsMenu.addItem(new TextMenuElement(getString(R.string.achievement_best_streak)+": "+s.bestStreak));
+		achievementsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.achievement_note)));
+		achievementsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.achievement_current_streak)+": "+s.currentStreak));
+		achievementsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.achievement_best_streak)+": "+s.bestStreak));
 		for(AchievementGoal goal:AchievementGoal.values())
 			addAchievement(AchievementLabels.label(goal),goal.displayProgress(s),goal.displayTarget());
 		achievementsMenu.addItem(createAction(ActionMenuElement.BACK));
 	}
 
 	private void addAchievement(int label, long value, long target) {
-		achievementsMenu.addItem(new TextMenuElement((value >= target ? "✓ " : "○ ") +
+		achievementsMenu.addItem(new TextMenuElement(activityOwner,(value >= target ? "✓ " : "○ ") +
 				getString(label) + " — " + Math.min(value, target) + "/" + target));
 	}
 

@@ -5,6 +5,7 @@ package org.happysanta.gd.Menu;
 // Decompiler options: packimports(3) fieldsfirst ansi 
 
 import android.content.Context;
+import org.happysanta.gd.GDActivity;
 import android.text.Html;
 import android.text.Spanned;
 import android.text.SpannedString;
@@ -21,26 +22,35 @@ public class TextMenuElement
 	protected static final int TEXT_SIZE = 15;
 	protected static final int TEXT_COLOR = 0xff000000;
 
+	protected final GDActivity elementOwner;
 	protected Spanned spanned;
 	protected MenuTextView textView;
 
 	public TextMenuElement(String text) {
-		this.spanned = SpannedString.valueOf(text);
-		textView = createTextView();
+		this(getGDActivity(), text);
 	}
 
 	public TextMenuElement(Spanned text) {
+		this(getGDActivity(), text);
+	}
+
+	public TextMenuElement(GDActivity owner, String text) {
+		this(owner, SpannedString.valueOf(text));
+	}
+
+	public TextMenuElement(GDActivity owner, Spanned text) {
+		elementOwner = java.util.Objects.requireNonNull(owner);
 		this.spanned = text;
 		textView = createTextView();
 	}
 
 	protected MenuTextView createTextView() {
-		Context activity = getGDActivity();
+		Context activity = elementOwner;
 
 		MenuTextView textView = new MenuTextView(activity);
 		textView.setText(spanned);
-		textView.setTextColor(getGDActivity().palette().text);
-		if (getGDActivity().palette().dark()) textView.setLinkTextColor(getGDActivity().palette().editorTrack);
+		textView.setTextColor(elementOwner.palette().text);
+		if (elementOwner.palette().dark()) textView.setLinkTextColor(elementOwner.palette().editorTrack);
 		textView.setTextSize(TEXT_SIZE);
 		textView.setLineSpacing(0f, 1.5f);
 		textView.setLayoutParams(new ViewGroup.LayoutParams(
