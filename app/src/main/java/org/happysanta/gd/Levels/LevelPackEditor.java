@@ -59,6 +59,7 @@ public final class LevelPackEditor {
             copy.finishY = finishY;
             copy.startIndex = startIndex;
             copy.finishIndex = finishIndex;
+            copy.points.ensureCapacity(points.size());
             for (Point point : points) {
                 copy.points.add(point.copy());
             }
@@ -83,6 +84,7 @@ public final class LevelPackEditor {
             copy.name = name;
             copy.author = author;
             for (int group = 0; group < GROUPS; group++) {
+                copy.groups[group].ensureCapacity(groups[group].size());
                 for (Track track : groups[group]) {
                     copy.groups[group].add(track.copy());
                 }
@@ -116,6 +118,7 @@ public final class LevelPackEditor {
                 throw new IOException("Too many tracks");
             }
 
+            pack.groups[group].ensureCapacity(header.getCount(group));
             for (int trackIndex = 0; trackIndex < header.getCount(group); trackIndex++) {
                 int pointer = header.getPointers()[group][trackIndex];
                 if (pointer < 0 || pointer >= data.length) {
@@ -137,6 +140,7 @@ public final class LevelPackEditor {
                 track.finishX = fixedToRaw(level.finishX);
                 track.finishY = fixedToRaw(level.finishY);
 
+                track.points.ensureCapacity(level.pointsCount);
                 for (int i = 0; i < level.pointsCount; i++) {
                     track.points.add(new Point(level.points[i][0] >> 13, level.points[i][1] >> 13));
                 }
