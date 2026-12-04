@@ -35,3 +35,9 @@ The first command downloads only one verified file per geometry (tries alternati
 Each MRG is packaged as a separate asset, allowing Android's APK ZIP compression and independent decompression. No nested compressed archive, mass startup extraction, or RAM preload. Only selected packs are copied into the existing writable installed-pack storage (to retain edits and progress); unselected packs stay in the APK. Already installed identical packs are reused. The built-in library uses the same source credits and does not invoke network transfer for a selected offline pack.
 
 The verified catalog's raw payload is about 8.91 MB; actual compression and overhead are measured by the APK verification command, not inferred from raw size. The actual measurements are emitted as `mod-bundle-size.json` in successful full-build CI artifacts. A build fails if any of the 850 expected geometries is absent, invalid or duplicated. Signed public releases remain a separate step, subject to distribution rights.
+
+## First verified full APK
+
+[CI run 47279098634](https://github.com/dpsmpx/gravitydefied/actions/runs/47279098634), 2026-12-04: 850 unique MRGs, 8,907,480 raw bytes, 6,327,027 compressed ZIP payload bytes (29.0% reduction), 8,493,779-byte debug APK. All MRGs compressed; exact asset set, binary checksums and geometry checks passed. Device testing remains outstanding.
+
+The offline selection path performs one fresh, serialized duplicate scan before extracting the selected asset. Different group counts are rejected using current file headers, not database metadata; matching counts require full canonical geometry comparison. Cancellation is checked between files, and a canceled selection does not automatically navigate even if installation has just committed.

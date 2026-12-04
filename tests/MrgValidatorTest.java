@@ -24,6 +24,19 @@ public class MrgValidatorTest {
             LevelHeader h=MrgValidator.validate(data);
             yes(h.getCount(0)==1&&h.getCount(3)==0&&h.getNames()[3].length==0);
             yes("B".equals(h.getNames()[1][0]));
+            String hash=MrgValidator.geometryHash(data);
+            int[] counts={1,1,1,0};
+            yes(MrgValidator.matchesPackGeometry(data,counts,hash));
+            yes(!MrgValidator.matchesPackGeometry(data,new int[]{1,1,1,1},hash));
+            byte[] renamed=data.clone();renamed[8]='Z';
+            yes(MrgValidator.matchesPackGeometry(renamed,counts,hash));
+            byte[] edited=data.clone();edited[edited.length-1]=1;
+            yes(!MrgValidator.matchesPackGeometry(edited,counts,hash));
+            // The same header is not enough: corruption must be rejected.
+            byte[] corrupt=Arrays.copyOf(data,data.length-1);
+            yes(!MrgValidator.matchesPackGeometry(corrupt,new int[]{1,1,1,1},hash));
+            try{MrgValidator.matchesPackGeometry(corrupt,counts,hash);throw new AssertionError();}
+            catch(IOException expected){}
             for(int size=0;size<data.length;size++)reject(Arrays.copyOf(data,size));
             byte[] bad=data.clone();put(bad,0,-1);reject(bad);
             bad=data.clone();put(bad,4,0);reject(bad);

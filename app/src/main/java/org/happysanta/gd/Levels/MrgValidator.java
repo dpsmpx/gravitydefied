@@ -109,7 +109,18 @@ public final class MrgValidator {
     }
     /** Stable geometry identity, excluding names/record encodings; includes group/track order and markers. */
     public static String geometryHash(byte[] data)throws IOException{
+        return geometryHash(data,parse(data));
+    }
+    /** Fresh header counts are a necessary condition, never a proof of equality.
+     * Do not consult stored database metadata: a file may have changed. */
+    public static boolean matchesPackGeometry(byte[] data,int[] counts,String expected)throws IOException{
+        if(counts==null||counts.length!=4||expected==null)return false;
         Header h=parse(data);
+        if(!h.value.isCountsOk())throw invalid("empty required group");
+        for(int g=0;g<4;g++)if(h.value.getCount(g)!=counts[g])return false;
+        return expected.equals(geometryHash(data,h));
+    }
+    private static String geometryHash(byte[] data,Header h)throws IOException{
         if(!h.value.isCountsOk())throw invalid("empty required group");
         HashMap<Integer,byte[]> tracks=new HashMap<>();
         for(int offset:h.offsets){

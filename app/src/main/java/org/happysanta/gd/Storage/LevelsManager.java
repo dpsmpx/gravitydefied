@@ -585,21 +585,43 @@ public class LevelsManager {
 	}
 
 	/** Read-only content comparison, not name or source-ID comparison. */
-	private long installedGeometry(String geometry){
+	private long installedGeometry(MrgCatalog.Pack pack,java.util.function.BooleanSupplier current)throws IOException{
 		for(Level[] set:new Level[][]{getAllInstalledLevels(),getArchivedPacks()}){
 			for(Level level:set){
+				if(!current.getAsBoolean())throw new java.io.InterruptedIOException("Cancelled");
 				try(InputStream in=openPackBytes(level.getId())){
-					if(geometry.equals(MrgValidator.geometryHash(MrgValidator.readBounded(in))))return level.getId();
-				}catch(Exception ignored){}
+					if(MrgValidator.matchesPackGeometry(MrgValidator.readBounded(in),pack.files.get(0).counts,pack.geometry))return level.getId();
+				}catch(IOException ignored){}
 			}
 		}
+		if(!current.getAsBoolean())throw new java.io.InterruptedIOException("Cancelled");
 		return 0;
 	}
 	private synchronized long installCatalogFile(File file,MrgCatalog.Pack pack,MrgCatalog.FileRef source)throws Exception{
 		requireLiveOwner();
-		long found=installedGeometry(pack.geometry);
+		long found=installedGeometry(pack,()->ownerLive());
 		if(found>0)return -found;
 		return install(file,source.name,source.author,pack.originalApiId());
+	}
+	/** Serialized with edits/install/archive. One fresh duplicate scan, then decode
+	 * only the selected asset. A second scan is unnecessary inside this transaction. */
+	private synchronized long installBundledCatalog(MrgCatalog.Pack pack,java.util.function.BooleanSupplier current)throws Exception{
+		requireLiveOwner();
+		long found=installedGeometry(pack,current);
+		if(!current.getAsBoolean())throw new java.io.InterruptedIOException("Cancelled");
+		if(found>0)return -found;
+		byte[] bytes;
+		try(InputStream in=storageContext.getAssets().open(pack.bundledAsset())){
+			bytes=MrgValidator.readBounded(in);
+		}
+		MrgCatalog.FileRef verified=pack.verifyBundled(bytes);
+		if(!current.getAsBoolean())throw new java.io.InterruptedIOException("Cancelled");
+		File temp=File.createTempFile("bundled-mrg-", ".mrg",storageContext.getCacheDir());
+		try{
+			try(FileOutputStream out=new FileOutputStream(temp)){out.write(bytes);}
+			if(!current.getAsBoolean())throw new java.io.InterruptedIOException("Cancelled");
+			return install(temp,verified.name,verified.author,pack.originalApiId());
+		}finally{temp.delete();}
 	}
 	public void downloadVerifiedCatalog(MrgCatalog.Pack pack,MrgCatalog.FileRef source){
 		installVerifiedCatalog(pack,source,false);
@@ -621,26 +643,21 @@ public class LevelsManager {
 				File temp=null;long result=0;Throwable failure=null;
 				try{
 					requireLiveOwner();
-					long found=installedGeometry(pack.geometry);
+					if(bundled)result=installBundledCatalog(pack,()->!cancelled.get()&&ownerLive());
+					else{
+					long found=installedGeometry(pack,()->!cancelled.get()&&ownerLive());
 					if(found>0)result=-found;
 					else{
 						if(cancelled.get()||!ownerLive())throw new java.io.InterruptedIOException("Cancelled");
-						byte[] bytes;
-						MrgCatalog.FileRef verified=source;
-						if(bundled){
-							// Only the selected MRG is decompressed by AssetManager.
-							try(InputStream in=storageContext.getAssets().open(pack.bundledAsset())){
-								bytes=MrgValidator.readBounded(in);
-							}
-							verified=pack.verifyBundled(bytes);
-						}else bytes=MrgDownload.fetchVerified(source,u->(java.net.HttpURLConnection)u.openConnection(),
+						byte[] bytes=MrgDownload.fetchVerified(source,u->(java.net.HttpURLConnection)u.openConnection(),
 							p->gd.runOnUiThread(()->{if(ownerLive()&&!cancelled.get()&&progress.isShowing()){progress.setIndeterminate(false);progress.setProgress(p);}}),()->cancelled.get()||!ownerLive());
 						if(cancelled.get()||!ownerLive())throw new java.io.InterruptedIOException("Cancelled");
 						temp=File.createTempFile("verified-mrg-", ".mrg",gd.getCacheDir());
 						try(FileOutputStream out=new FileOutputStream(temp)){out.write(bytes);}
 						if(cancelled.get()||!ownerLive())throw new java.io.InterruptedIOException("Cancelled");
 						gd.runOnUiThread(()->{if(ownerLive()&&progress.isShowing()){progress.setCancelable(false);progress.setMessage(gd.getString(R.string.installing));}});
-						result=installCatalogFile(temp,pack,verified);
+						result=installCatalogFile(temp,pack,source);
+					}
 					}
 				}catch(Exception e){failure=e;}
 				finally{if(temp!=null)temp.delete();}
@@ -649,6 +666,9 @@ public class LevelsManager {
 					if(!ownerLive())return;
 					progress.dismiss();
 					if(cancelled.get()&&installed==0)return;
+					// Cancellation may race a committed install; retain the data but
+					// do not automatically navigate after the user dismissed the dialog.
+					if(bundled&&cancelled.get())return;
 					if(error!=null)showAlert(getString(R.string.error),gd.getString(R.string.mrg_download_error,String.valueOf(error.getMessage())),null);
 					else if(installed<0&&isArchived(-installed))showAlert(getString(R.string.installed),getString(R.string.pack_duplicate_archived),null);
 					else if(bundled&&installed!=0){
