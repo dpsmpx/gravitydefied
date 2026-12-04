@@ -34,7 +34,18 @@ public final class MrgCatalogDialog {
                 try(InputStream input=gd.getAssets().open(MrgCatalog.ASSET)){
                     byte[] bytes=MrgValidator.readBounded(input);
                     loaded=MrgCatalog.read(new ByteArrayInputStream(bytes));
-                    try(InputStream marker=gd.getAssets().open(MrgCatalog.BUNDLE_MARKER)){
+                    // The generated expansion is never offered as a network catalog.
+                    // Publish it only if its own completion marker matches exactly.
+                    try(InputStream expanded=gd.getAssets().open(MrgCatalog.EXPANDED_ASSET)){
+                        byte[] all=MrgValidator.readBounded(expanded);
+                        try(InputStream marker=gd.getAssets().open(MrgCatalog.BUNDLE_MARKER)){
+                            if(MrgCatalog.completeBundle(all,marker)){
+                                loaded=MrgCatalog.read(new ByteArrayInputStream(all));
+                                complete=true;
+                            }
+                        }
+                    }catch(java.io.IOException ignored){}
+                    if(!complete)try(InputStream marker=gd.getAssets().open(MrgCatalog.BUNDLE_MARKER)){
                         complete=MrgCatalog.completeBundle(bytes,marker);
                     }catch(java.io.IOException ignored){}
                 }catch(Exception ignored){}
@@ -56,7 +67,8 @@ public final class MrgCatalogDialog {
         int pad=Math.round(16*gd.getResources().getDisplayMetrics().density);layout.setPadding(pad,pad/2,pad,0);
         EditText search=new EditText(gd);search.setSingleLine(true);search.setHint(R.string.mrg_catalog_search);layout.addView(search);
         Spinner filter=new Spinner(gd);
-        MrgCatalog.Source[] sources=MrgCatalog.Source.values();
+        MrgCatalog.Source[] sources=bundled?MrgCatalog.Source.values():
+                new MrgCatalog.Source[]{MrgCatalog.Source.GDTR,MrgCatalog.Source.WHEELIE,MrgCatalog.Source.GDMOD};
         String[] labels=new String[sources.length+1];labels[0]=gd.getString(R.string.mrg_catalog_all);
         for(int i=0;i<sources.length;i++)labels[i+1]=sources[i].label;
         ArrayAdapter<String> filters=new ArrayAdapter<>(gd,android.R.layout.simple_spinner_item,labels);

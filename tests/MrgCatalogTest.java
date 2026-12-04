@@ -43,9 +43,14 @@ public class MrgCatalogTest{
             return urls.size()==1?new MrgDownloadTest.Fake(u,302,"/parts/tracks/1/levels.mrg",null,new byte[0]):new MrgDownloadTest.Fake(u,200,null,null,c);
         },x->{},()->false)));
         MrgDownloadTest.reject(()->MrgDownload.fetchVerified(gdmod,u->new MrgDownloadTest.Fake(u,302,"https://gdmod.ru/parts/tracks/2/levels.mrg",null,new byte[0]),x->{},()->false));
+        MrgCatalog local=MrgCatalog.read(new ByteArrayInputStream((MrgCatalog.HEADER+"\n"+row("ARCHIVE",1,a,"Archive")).getBytes(StandardCharsets.UTF_8)));
+        MrgCatalog.Pack archive=local.search("",MrgCatalog.Source.ARCHIVE).get(0);
+        yes(archive.originalApiId()==0&&archive.verifyBundled(a).source==MrgCatalog.Source.ARCHIVE);
+        MrgDownloadTest.reject(()->MrgDownload.fetchVerified(archive.files.get(0),u->{throw new AssertionError("Archive network access");},x->{},()->false));
         if(args.length>0&&new File(args[0]).isFile()){
             MrgCatalog real=MrgCatalog.read(new FileInputStream(args[0]));
-            for(MrgCatalog.Source source:MrgCatalog.Source.values())yes(!real.search("",source).isEmpty());
+            for(MrgCatalog.Source source:MrgCatalog.Source.values())
+                if(source!=MrgCatalog.Source.ARCHIVE)yes(!real.search("",source).isEmpty());
             System.out.println("Verified catalog: "+real.size()+" unique geometries");
         }
         System.out.println("MrgCatalogTest PASS");

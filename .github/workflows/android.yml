@@ -141,6 +141,7 @@ jobs:
           test -s tools/mrg-catalog-report.json
           java -cp /tmp/gd-tests MrgCatalogTest app/src/main/assets/mrg-catalog-v1.tsv
           python3 tests/mrg_bundle_test.py
+          python3 tests/archive_credits_test.py
 
       - name: Test offline pack management
         run: |
@@ -282,6 +283,10 @@ jobs:
           fi
           (cd artifacts && sha256sum GravityDefied-debug.apk > GravityDefied-debug.apk.sha256)
           ls -lh artifacts
+
+      - name: Load every newly added track with the actual game loader
+        if: env.FULL_MOD_BUNDLE == 'true'
+        run: python3 tests/track_load_test.py --archive-apk artifacts/GravityDefied-debug.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

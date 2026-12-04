@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compile the real legacy loader against minimal UI stubs and check failure atomicity."""
 from pathlib import Path
-import tempfile, subprocess
+import tempfile, subprocess, sys
 root=Path("app/src/main/java/org/happysanta/gd")
 with tempfile.TemporaryDirectory() as tmp:
     t=Path(tmp)
@@ -23,7 +23,10 @@ with tempfile.TemporaryDirectory() as tmp:
     sources += [str(root/"Game"/(name+".java")) for name in ("Physics","FPMath","k","RaceTelemetry")]
     sources.append(str(root/"Storage/SpeedrunRecords.java"))
     sources += [str(root/"Game"/(name+".java")) for name in ("SpeedrunSession","SpeedrunPrefetch")]
-    subprocess.run(["javac","-d",str(t),*sources,"tests/TrackLoadTest.java","tests/SpeedrunPrefetchTest.java","tests/SpeedrunRecordsTest.java","tests/HelmetSelectionTest.java","tests/EditorMrgWriteTest.java"],check=True)
+    subprocess.run(["javac","-d",str(t),*sources,"tests/TrackLoadTest.java","tests/SpeedrunPrefetchTest.java","tests/SpeedrunRecordsTest.java","tests/HelmetSelectionTest.java","tests/EditorMrgWriteTest.java","tests/MrgArchiveLoadTest.java"],check=True)
+    if len(sys.argv)==3 and sys.argv[1]=="--archive-apk":
+        subprocess.run(["java","-Xmx768m","-cp",str(t),"MrgArchiveLoadTest",sys.argv[2]],check=True,timeout=600)
+        sys.exit(0)
     subprocess.run(["java","-cp",str(t),"TrackLoadTest"],check=True,timeout=45)
     subprocess.run(["java","-cp",str(t),"EditorMrgWriteTest"],check=True,timeout=30)
     subprocess.run(["java","-cp",str(t),"HelmetSelectionTest"],check=True,timeout=10)

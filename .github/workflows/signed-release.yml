@@ -1,7 +1,7 @@
 name: Signed Android release
 
 on:
-  # One final stable release, only after successful CI on the current master.
+  # One stable archive-expansion release, only after successful CI on the current master.
   workflow_run:
     workflows: [Android build]
     types: [completed]
@@ -48,9 +48,9 @@ jobs:
           if [[ "$EVENT" == workflow_dispatch ]]; then
             echo "build=true" >> "$GITHUB_OUTPUT"
             echo "final=false" >> "$GITHUB_OUTPUT"
-          elif grep -Fq 'versionName = "1.2.0"' app/build.gradle &&
-               grep -Fq 'versionCode = 31' app/build.gradle; then
-            existing="$(git ls-remote --tags origin refs/tags/v1.2.0)"
+          elif grep -Fq 'versionName = "1.3.0"' app/build.gradle &&
+               grep -Fq 'versionCode = 32' app/build.gradle; then
+            existing="$(git ls-remote --tags origin refs/tags/v1.3.0)"
             if [[ -z "$existing" ]]; then
               echo "build=true" >> "$GITHUB_OUTPUT"
               echo "final=true" >> "$GITHUB_OUTPUT"
@@ -135,6 +135,8 @@ jobs:
         run: |
           python3 tools/bundle_mrg_packs.py --apk artifacts/GravityDefied-release.apk --report artifacts/mod-bundle-size.json
           cat artifacts/mod-bundle-size.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Load every newly added track with the actual game loader
+        run: python3 tests/track_load_test.py --archive-apk artifacts/GravityDefied-release.apk
       - name: Upload signed APK and checksum
         uses: actions/upload-artifact@v4
         with:
@@ -173,9 +175,9 @@ jobs:
             # Refuse publication if another master commit landed during signing.
             current="$(gh api "repos/$GH_REPO/git/ref/heads/master" --jq .object.sha)"
             [[ "$current" == "$GITHUB_SHA" ]]
-            gh release create v1.2.0 "${files[@]}" --target "$GITHUB_SHA" \
-              --title "Gravity Defied 1.2.0 — Final offline release" --latest --generate-notes \
-              --notes "Final maintained edition: 850 verified unique offline mod packs (44,410 track entries), editor, live pack switching, best-attempt ghosts, and the complete local gameplay feature set. Signed APK, SHA-256 checksum and verified bundle size report included. Active development concluded by maintainer decision; physical-device regression checks are not claimed complete. See README and MOD_PACKS.md for upstream and community attribution and third-party rights notices."
+            gh release create v1.3.0 "${files[@]}" --target "$GITHUB_SHA" \
+              --title "Gravity Defied 1.3.0 — Extended offline collection" --latest --generate-notes \
+              --notes "Extended offline collection: 2,661 mod packs and 107,398 unique track geometries including the original default pack. Adds 1,811 normalized packs and 69,230 new tracks, with no duplicate additions against the previous library. All new tracks pass the production Loader host test. Original All GD Levels compilation credits: neon5916 (https://4pda.to/forum/index.php?showtopic=579989&view=findpost&p=142393820) and Hollow Shell (https://4pda.to/forum/index.php?showtopic=579989&view=findpost&p=142398139). Android mod by dpsmpx. Signed APK, SHA-256 checksum and verified bundle size report included. Historical base-pack repeats remain unchanged to preserve progress. Device playability and individual third-party redistribution rights are not asserted; see community-import/README.md and MOD_PACKS.md."
           else
             tag="signed-android-$GITHUB_RUN_NUMBER"
             gh release create "$tag" "${files[@]}" --target "$GITHUB_SHA" \

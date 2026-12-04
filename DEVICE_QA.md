@@ -69,3 +69,5 @@ Only allowlisted timing labels and numeric aggregates are printed. Do not send u
 | LIFE-01 | Home/resume, screen off/on, repeated transitions | No crashes, stuck modal, or stale controls |
 
 For each scenario record PASS/FAIL, exact reproduction steps, perceived stall duration, and corresponding timing summary. Save before/after screenshots for SHD-01. Avoid including private player names or pack contents. Device results remain open until actually measured.
+
+| MOD-ARCHIVE-01 | Build expanded offline APK; inspect report and exhaustive Loader CI; airplane mode, filter All GD Levels, install a new original and merged pack, run/retry a selection, verify existing pack scores survive update | 2,661 unique catalog packs; 69,230 new unique tracks; 107,398 unique including default, no duplicate additions, source filter local-only; all new entries loaded by actual Loader in host CI; physical-device checks remain pending |
