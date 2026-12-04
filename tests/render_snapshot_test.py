@@ -292,3 +292,6 @@ assert 'editorView.validateGeometry()' in editor
 assert 'int[] xy=editorView.geometry();' not in editor
 replacement=editor_view.split('private void replaceGeometry(int[] xy)',1)[1].split('public EditorGeometry.Validation validateGeometry()',1)[0]
 assert 'track.points.clear()' not in replacement and 'track.points.ensureCapacity(count)' in replacement
+
+pack_editor=(root.parent/'Levels/LevelPackEditor.java').read_text()
+assert pack_editor.count('MrgValidator.readBounded(input,current)')==2

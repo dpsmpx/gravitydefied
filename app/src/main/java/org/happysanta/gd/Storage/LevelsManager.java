@@ -590,8 +590,9 @@ public class LevelsManager {
 			for(Level level:set){
 				if(!current.getAsBoolean())throw new java.io.InterruptedIOException("Cancelled");
 				try(InputStream in=openPackBytes(level.getId())){
-					if(MrgValidator.matchesPackGeometry(MrgValidator.readBounded(in),pack.files.get(0).counts,pack.geometry))return level.getId();
-				}catch(IOException ignored){}
+					if(MrgValidator.matchesPackGeometry(MrgValidator.readBounded(in,current),pack.files.get(0).counts,pack.geometry,current))return level.getId();
+				}catch(java.io.InterruptedIOException cancelled){throw cancelled;}
+				catch(IOException ignored){}
 			}
 		}
 		if(!current.getAsBoolean())throw new java.io.InterruptedIOException("Cancelled");
@@ -612,7 +613,7 @@ public class LevelsManager {
 		if(found>0)return -found;
 		byte[] bytes;
 		try(InputStream in=storageContext.getAssets().open(pack.bundledAsset())){
-			bytes=MrgValidator.readBounded(in);
+			bytes=MrgValidator.readBounded(in,current);
 		}
 		MrgCatalog.FileRef verified=pack.verifyBundled(bytes);
 		if(!current.getAsBoolean())throw new java.io.InterruptedIOException("Cancelled");
