@@ -17,6 +17,8 @@ public final class EditorHistory {
         redo.clear();
         return true;
     }
+    public boolean canUndo(){return !undo.isEmpty();}
+    public boolean canRedo(){return !redo.isEmpty();}
     public int[] undo(int[] current) {
         if (undo.isEmpty()) return null;
         push(redo, current);

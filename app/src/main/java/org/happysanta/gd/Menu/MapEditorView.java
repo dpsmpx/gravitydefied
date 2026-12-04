@@ -26,7 +26,10 @@ public class MapEditorView extends View {
     private final Paint markerTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
 
-    private Track track;
+    private final Track track;
+    private final org.happysanta.gd.GamePalette palette;
+    private final java.util.function.IntUnaryOperator pointX;
+    private boolean orderedX;
     private int mode = MODE_SELECT;
     private int selectedIndex = -1;
 
@@ -47,20 +50,23 @@ public class MapEditorView extends View {
     private int anchor=-1, snapGrid=0;
     private int[] clipboard;
 
-    public MapEditorView(Context context, Track track) {
+    public MapEditorView(org.happysanta.gd.GDActivity context, Track track) {
         super(context);
         this.track = track;
+        palette=context.palette();
+        pointX=i->this.track.points.get(i).x;
+        checkOrder();
 
-        gridPaint.setColor(org.happysanta.gd.GDActivity.shared.palette().grid);
+        gridPaint.setColor(palette.grid);
         gridPaint.setStrokeWidth(1f);
-        axisPaint.setColor(org.happysanta.gd.GDActivity.shared.palette().axis);
+        axisPaint.setColor(palette.axis);
         axisPaint.setStrokeWidth(2f);
 
-        trackPaint.setColor(org.happysanta.gd.GDActivity.shared.palette().editorTrack);
+        trackPaint.setColor(palette.editorTrack);
         trackPaint.setStrokeWidth(4f);
         trackPaint.setStyle(Paint.Style.STROKE);
 
-        pointPaint.setColor(org.happysanta.gd.GDActivity.shared.palette().dark() ? org.happysanta.gd.GDActivity.shared.palette().text : 0xff555555);
+        pointPaint.setColor(palette.dark() ? palette.text : 0xff555555);
         selectedPaint.setColor(0xffd32f2f);
         markerPaint.setColor(0xff2e7d32);
 
@@ -69,6 +75,16 @@ public class MapEditorView extends View {
         markerTextPaint.setTextAlign(Paint.Align.CENTER);
 
         setFocusable(true);
+    }
+
+    private void checkOrder(){
+        orderedX=track!=null&&EditorGeometry.strictlyIncreasingX(track.points.size(),pointX);
+    }
+    private int firstAt(float x){
+        return orderedX?EditorGeometry.lowerBoundX(track.points.size(),pointX,x):0;
+    }
+    private int afterAt(float x){
+        return orderedX?EditorGeometry.upperBoundX(track.points.size(),pointX,x):track.points.size();
     }
 
     public void setMode(int mode) {
@@ -96,8 +112,14 @@ public class MapEditorView extends View {
         if (s == null) return;
         track.startIndex=s[0]; track.finishIndex=s[1]; track.startX=s[2]; track.startY=s[3];
         track.finishX=s[4]; track.finishY=s[5]; selectedIndex=s[6]; anchor=s[7];
-        track.points.clear();
-        for (int i=8;i<s.length;i+=2) track.points.add(new Point(s[i],s[i+1]));
+        int count=(s.length-8)/2;
+        int common=Math.min(count,track.points.size());
+        for(int i=0;i<common;i++){
+            Point p=track.points.get(i);p.x=s[8+2*i];p.y=s[9+2*i];
+        }
+        while(track.points.size()>count)track.points.remove(track.points.size()-1);
+        for(int i=common;i<count;i++)track.points.add(new Point(s[8+2*i],s[9+2*i]));
+        checkOrder();
         invalidate();
     }
     private void record(int[] before) { history.record(before,snapshot()); }
@@ -110,12 +132,14 @@ public class MapEditorView extends View {
     }
     public boolean undo() {
         finishDrag(false);
+        if(!history.canUndo())return false;
         int[] s=history.undo(snapshot());
         if (s==null) return false;
         restore(s); return true;
     }
     public boolean redo() {
         finishDrag(false);
+        if(!history.canRedo())return false;
         int[] s=history.redo(snapshot());
         if (s==null) return false;
         restore(s); return true;
@@ -148,7 +172,7 @@ public class MapEditorView extends View {
     private void replaceGeometry(int[] xy) {
         track.points.clear();
         for(int i=0;i<xy.length;i+=2) track.points.add(new Point(xy[i],xy[i+1]));
-        updateMarkers();invalidate();
+        checkOrder();updateMarkers();invalidate();
     }
     private int lo(){return anchor<0?selectedIndex:Math.min(anchor,selectedIndex);}
     private int hi(){return anchor<0?selectedIndex:Math.max(anchor,selectedIndex);}
@@ -251,15 +275,15 @@ public class MapEditorView extends View {
 
     private int hitPoint(float x, float y) {
         int best = -1;
-        float bestDistance = 26f;
-
-        for (int i = 0; i < track.points.size(); i++) {
+        float bestDistanceSquared=26f*26f;
+        int first=firstAt(worldX(x-27f)),end=afterAt(worldX(x+27f));
+        for (int i=first;i<end;i++) {
             Point point = track.points.get(i);
             float dx = screenX(point.x) - x;
             float dy = screenY(point.y) - y;
-            float distance = (float) Math.sqrt(dx * dx + dy * dy);
-            if (distance <= bestDistance) {
-                bestDistance = distance;
+            float distanceSquared=dx*dx+dy*dy;
+            if(distanceSquared<=bestDistanceSquared){
+                bestDistanceSquared=distanceSquared;
                 best = i;
             }
         }
@@ -271,10 +295,8 @@ public class MapEditorView extends View {
         int newX = editCoordinate(worldX(x));
         int newY = editCoordinate(worldY(y));
 
-        int position = 0;
-        while (position < track.points.size() && track.points.get(position).x < newX) {
-            position++;
-        }
+        int position=orderedX?EditorGeometry.lowerBoundX(track.points.size(),pointX,newX):0;
+        if(!orderedX)while(position<track.points.size()&&track.points.get(position).x<newX)position++;
 
         long lower = position > 0 ? track.points.get(position - 1).x : -COORD_LIMIT - 1L;
         long upper = position < track.points.size() ? track.points.get(position).x : COORD_LIMIT + 1L;
@@ -295,6 +317,7 @@ public class MapEditorView extends View {
 
         int[] before = snapshot();
         track.points.add(position, new Point(newX, newY));
+        if(!orderedX)checkOrder();
 
         if (track.startIndex >= position) {
             track.startIndex++;
@@ -325,6 +348,7 @@ public class MapEditorView extends View {
         int fy=track.finishY-track.points.get(track.finishIndex).y;
         boolean removedStart=index==track.startIndex, removedFinish=index==track.finishIndex;
         track.points.remove(index);
+        if(!orderedX)checkOrder();
 
         if (track.startIndex == index) {
             track.startIndex = Math.max(0, index - 1);
@@ -367,11 +391,14 @@ public class MapEditorView extends View {
         }
 
         Point point = track.points.get(selectedIndex);
+        if(point.x==newX&&point.y==newY)return;
+        if(dragBefore==null)dragBefore=snapshot();
         int dy=newY-point.y;
         if(selectedIndex==track.startIndex)track.startY=boundedCoordinate(track.startY+dy);
         if(selectedIndex==track.finishIndex)track.finishY=boundedCoordinate(track.finishY+dy);
         point.x = newX;
         point.y = newY;
+        if(!orderedX)checkOrder();
         updateMarkers();
         invalidate();
     }
@@ -400,7 +427,7 @@ public class MapEditorView extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        canvas.drawColor(org.happysanta.gd.GDActivity.shared.palette().surface);
+        canvas.drawColor(palette.surface);
 
         if (track == null || track.points.isEmpty()) {
             return;
@@ -408,25 +435,29 @@ public class MapEditorView extends View {
 
         drawGrid(canvas);
 
-        path.reset();
-        Point first = track.points.get(0);
-        path.moveTo(screenX(first.x), screenY(first.y));
-        for (int i = 1; i < track.points.size(); i++) {
-            Point point = track.points.get(i);
-            path.lineTo(screenX(point.x), screenY(point.y));
+        int firstVisible=firstAt(worldX(-16f)),endVisible=afterAt(worldX(getWidth()+16f));
+        // Include one neighbour on each side so a segment crossing the viewport
+        // is preserved even if neither endpoint is visible.
+        int pathStart=Math.max(0,firstVisible-1),pathEnd=Math.min(track.points.size(),endVisible+1);
+        if(pathEnd-pathStart>=2){
+            path.reset();
+            Point first=track.points.get(pathStart);
+            path.moveTo(screenX(first.x),screenY(first.y));
+            for(int i=pathStart+1;i<pathEnd;i++){
+                Point point=track.points.get(i);
+                path.lineTo(screenX(point.x),screenY(point.y));
+            }
+            canvas.drawPath(path,trackPaint);
         }
-        canvas.drawPath(path, trackPaint);
 
-        for (int i = 0; i < track.points.size(); i++) {
-            Point point = track.points.get(i);
-            boolean selected = range() && i>=lo() && i<=hi();
-            float radius = selected ? 9f : 6f;
-            canvas.drawCircle(
-                    screenX(point.x),
-                    screenY(point.y),
-                    radius,
-                    selected ? selectedPaint : pointPaint
-            );
+        final boolean selectedRange=range();
+        final int low=lo(),high=hi();
+        for(int i=firstVisible;i<endVisible;i++){
+            Point point=track.points.get(i);
+            float x=screenX(point.x),y=screenY(point.y);
+            if(x< -16f||x>getWidth()+16f||y< -16f||y>getHeight()+16f)continue;
+            boolean selected=selectedRange&&i>=low&&i<=high;
+            canvas.drawCircle(x,y,selected?9f:6f,selected?selectedPaint:pointPaint);
         }
 
         drawMarker(canvas, track.startIndex, "S");
@@ -498,7 +529,7 @@ public class MapEditorView extends View {
                 if (mode == MODE_SELECT) {
                     selectedIndex = hitPoint(lastX, lastY);
                     movingPoint = selectedIndex >= 0;
-                    if (movingPoint) dragBefore = snapshot();
+                    // Capture history lazily on the first actual coordinate change.
                 }
                 invalidate();
                 return true;

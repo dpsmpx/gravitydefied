@@ -8,6 +8,27 @@ public final class EditorGeometry {
     // Level.unpackInt shifts raw coordinates by 16 before dividing by 8.
     public static final int LIMIT=32767, MAX_POINTS=32767;
     private EditorGeometry() {}
+    /** Bounds over sorted point X values without materializing another coordinate array. */
+    public static boolean strictlyIncreasingX(int count,java.util.function.IntUnaryOperator x){
+        for(int i=1;i<count;i++)if(x.applyAsInt(i)<=x.applyAsInt(i-1))return false;
+        return true;
+    }
+    public static int lowerBoundX(int count,java.util.function.IntUnaryOperator x,float value){
+        int lo=0,hi=count;
+        while(lo<hi){
+            int mid=lo+(hi-lo)/2;
+            if(x.applyAsInt(mid)<value)lo=mid+1;else hi=mid;
+        }
+        return lo;
+    }
+    public static int upperBoundX(int count,java.util.function.IntUnaryOperator x,float value){
+        int lo=0,hi=count;
+        while(lo<hi){
+            int mid=lo+(hi-lo)/2;
+            if(x.applyAsInt(mid)<=value)lo=mid+1;else hi=mid;
+        }
+        return lo;
+    }
     public static int snap(float value,int grid) {
         long v=grid>0 ? Math.round(value/grid)*(long)grid : Math.round(value);
         return (int)Math.max(-LIMIT,Math.min(LIMIT,v));
