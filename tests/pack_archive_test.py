@@ -7,7 +7,7 @@ import sqlite3
 root=pathlib.Path("app/src/main/java/org/happysanta/gd/Storage")
 schema=(root/"LevelsSQLiteOpenHelper.java").read_text()
 source=(root/"LevelsDataSource.java").read_text()
-assert "DATABASE_VERSION = 3" in schema
+assert "DATABASE_VERSION = 4" in schema
 assert "if (oldVersion < 3)" in schema
 assert 'LEVELS_COLUMN_ARCHIVED = "archived"' in schema
 assert 'ADD COLUMN " + LEVELS_COLUMN_ARCHIVED + " INTEGER NOT NULL DEFAULT 0' in schema

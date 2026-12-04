@@ -69,6 +69,16 @@ public final class ReplayCodecTest {
         points[1][1]++;
         reject(bytes,new ReplayIdentity(1,0,0,0,ReplayIdentity.hashGeometry(0,0,100,5,0,1,points,2)));
         reject(Arrays.copyOf(bytes,bytes.length-5),id);
+        ReplayIdentity classic=new ReplayIdentity(1,0,0,0,hash,ReplayIdentity.CLASSIC_RULES);
+        reject(bytes,classic);
+        ByteArrayOutputStream classicOut=new ByteArrayOutputStream();
+        ReplayCodec.write(classicOut,new ReplayCodec.Saved(classic,ReplayCodec.Outcome.CRASH,new Replay(1,0,0,10,frames)));
+        check(ReplayCodec.read(new ByteArrayInputStream(classicOut.toByteArray()),classic).identity.matches(classic));
+        reject(classicOut.toByteArray(),id);
+        try {
+            ReplayCodec.rebindImported(saved,classic);
+            throw new AssertionError("Wrong simulation rules accepted");
+        } catch (IOException expected) {}
         b.x[0]=Integer.MAX_VALUE;
         try {
             ReplayCodec.write(new ByteArrayOutputStream(),new ReplayCodec.Saved(id,ReplayCodec.Outcome.FINISH,new Replay(1,0,0,10,frames)));

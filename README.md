@@ -14,7 +14,8 @@ The original Android port aimed to preserve the classic J2ME version of Gravity 
 This repository is based on the Android port created and maintained by Gregory Klushnikov and Evgeny Zinoviev. Since the original project, this fork has been substantially extended and modernized by **dpsmpx**.
 
 ### Gameplay and simulation
-* **2× faster simulation:** the physics/game simulation runs at twice the original rate to make controls more responsive while preserving the existing game logic and physics model.
+* **Optional 2× simulation:** enabled by default for existing players. Disable it in Options to play at the original 1× speed from the next attempt; classic records, speedruns and replays are kept separate by speed. Arcade retains its selected speed.
+* **Android gamepad support:** D-pad, left stick, right-stick lean, A/B/X/Y, shoulders, triggers, Start pause, A confirm and B back in menus. Gamepad input is independent of the touch layout and released on disconnection or focus loss.
 * **Best-run replays and ghost:** completed runs can be recorded and saved, and the player's best run can be shown as a transparent ghost during subsequent attempts. Replay data is invalidated when the corresponding level/track data changes.
 * **Impossible track:** added a final **Impossible** track that combines sections from the original track sets and includes start/finish boundary extensions to keep the course playable.
 * **Full track editor:** integrated an in-game editor for creating and editing tracks and level packs.
@@ -33,7 +34,7 @@ This repository is based on the Android port created and maintained by Gregory K
 
 ### Community mod library
 
-**Archive expansion (1.3.0, pending full APK CI):** the maintainer-supplied All_GD_Levels.zip was audited against the actual signed 1.2.0 APK. 1,811 additional normalized packs contain 69,230 new track geometries, yielding 107,398 unique tracks across the full library and default pack. Existing pack assets, identities and progress are preserved. No new geometry duplicates an existing or another added track. See [community import](community-import/README.md) for provenance, conversion and rejection details. The generated expanded catalog is available only in complete offline builds.
+**Archive expansion (1.3.0):** the maintainer-supplied All_GD_Levels.zip was audited against the actual signed 1.2.0 APK. 1,811 additional normalized packs contain 69,230 new track geometries, yielding 107,398 unique tracks across the full library and default pack. Existing pack assets, identities and progress are preserved. No new geometry duplicates an existing or another added track. See [community import](community-import/README.md) for provenance, conversion and rejection details. The generated expanded catalog is available only in complete offline builds.
 
 * The verified catalog contains **850 unique MRG packs / 44,410 tracks**, deduplicated from 2,426 verified source entries. Its raw unique MRG payload is 8,907,480 bytes.
 * Maintainer CI debug APKs and manually triggered signed builds contain the full verified collection; external pull requests and ordinary local builds without the offline flag contain catalog metadata and retain verified on-demand downloads.
@@ -50,7 +51,7 @@ These changes are maintained as modifications on top of the original Android por
 
 ## Project status — final edition
 
-Version **1.2.0** was the final planned maintained edition. Active feature development ended by the maintainer's decision on 2026-12-04; version 1.3.0 is a narrowly scoped community archive expansion, not a resumption of the optional feature roadmap. The [roadmap](ROADMAP.md) and [device QA checklist](DEVICE_QA.md) are retained as historical engineering records; unchecked device regressions and optional ideas are not assertions of completed verification. The final signed artifact is published only after CI and signature/bundle verification.
+Version **1.2.0** was the final planned maintained edition. Active feature development ended by the maintainer's decision on 2026-12-04; version 1.3.0 expanded the community archive; 1.3.1 addresses player requests for classic simulation and gamepad input. The [roadmap](ROADMAP.md) and [device QA checklist](DEVICE_QA.md) are retained as historical engineering records; unchecked device regressions and optional ideas are not assertions of completed verification. The final signed artifact is published only after CI and signature/bundle verification.
 
 ## Development roadmap
 
@@ -75,7 +76,7 @@ Source code for the fork is available in this repository.
 
 ### Signed builds
 
-Ordinary Android CI uploads a debug APK as an Actions artifact, not a public release. The **Signed Android release** workflow runs only on `master`. It builds an unsigned release, aligns and signs it with repository secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`, verifies the signature and alignment, and uploads the signed APK, SHA-256 checksum and verified bundle size report. Signing credentials are confined to the signing step and the temporary keystore is removed on exit. Run the workflow manually on `master` with `publish` enabled to publish a signed prerelease; otherwise it only produces an artifact. The one-time stable v1.3.0 archive expansion is gated on successful Android CI for the exact current master commit and an unused version tag. It starts only after Android CI completes, and independently verifies the signature, complete bundle and all 69,230 new track selections before publication. Subsequent automatic checks skip signing once the tag exists; manual signed builds remain available. Both debug and signed APKs are checked for the exact complete mod bundle; the artifacts include actual compressed payload and APK size reports.
+Ordinary Android CI uploads a debug APK as an Actions artifact, not a public release. The **Signed Android release** workflow runs only on `master`. It builds an unsigned release, aligns and signs it with repository secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`, verifies the signature and alignment, and uploads the signed APK, SHA-256 checksum and verified bundle size report. Signing credentials are confined to the signing step and the temporary keystore is removed on exit. Run the workflow manually on `master` with `publish` enabled to publish a signed prerelease; otherwise it only produces an artifact. The one-time stable v1.3.1 update is gated on successful Android CI for the exact current master commit and an unused version tag. It starts only after Android CI completes, and independently verifies the signature, complete bundle and all 69,230 new track selections before publication. Subsequent automatic checks skip signing once the tag exists; manual signed builds remain available. Both debug and signed APKs are checked for the exact complete mod bundle; the artifacts include actual compressed payload and APK size reports.
 
 Android updates require the same application ID and signing certificate as the installed APK. Debug or upstream installations signed with a different certificate cannot be upgraded in place. Back up user data before any uninstall; versionCode is maintained separately in `app/build.gradle`.
 

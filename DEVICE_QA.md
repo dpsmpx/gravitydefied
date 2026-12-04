@@ -71,3 +71,9 @@ Only allowlisted timing labels and numeric aggregates are printed. Do not send u
 For each scenario record PASS/FAIL, exact reproduction steps, perceived stall duration, and corresponding timing summary. Save before/after screenshots for SHD-01. Avoid including private player names or pack contents. Device results remain open until actually measured.
 
 | MOD-ARCHIVE-01 | Build expanded offline APK; inspect report and exhaustive Loader CI; airplane mode, filter All GD Levels, install a new original and merged pack, run/retry a selection, verify existing pack scores survive update | 2,661 unique catalog packs; 69,230 new unique tracks; 107,398 unique including default, no duplicate additions, source filter local-only; all new entries loaded by actual Loader in host CI; physical-device checks remain pending |
+
+## 1.3.1 physical controller / simulation checks (pending device testing)
+- [ ] Pair Bluetooth and USB controllers, verify all directions, A/B/X/Y, LB/RB, LT/RT and Start, menu confirm/back, D-pad and stick navigation.
+- [ ] Switch touch layouts with gamepad connected; controls stay unchanged. Mix touch and two controllers; unplug while holding and verify release.
+- [ ] Verify neutral re-arm after pause, dialog, background and reconnection; analog dead zones and axis aliases.
+- [ ] Toggle simulation 2× off/on; new attempt runs 1×/2×, old attempt stays fixed, arcade unaffected; legacy scores and ghosts remain in 2×, 1× separate.

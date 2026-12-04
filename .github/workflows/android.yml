@@ -218,6 +218,11 @@ jobs:
           javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Game/HudTimerText.java tests/HudTimerTextTest.java
           java -cp /tmp/gd-tests HudTimerTextTest
 
+      - name: Test gamepad axes and simulation speed isolation
+        run: |
+          javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/{StickDirections,GamepadAxes}.java app/src/main/java/org/happysanta/gd/Game/{ArcadeRules,SpeedrunSession}.java app/src/main/java/org/happysanta/gd/Storage/ReplayIdentity.java tests/{GamepadAxesTest,SimulationSpeedTest}.java
+          java -cp /tmp/gd-tests GamepadAxesTest
+          java -cp /tmp/gd-tests SimulationSpeedTest
       - name: Test analog stick hysteresis and neutral re-arm
         run: |
           mkdir -p /tmp/gd-tests

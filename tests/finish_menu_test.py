@@ -21,7 +21,7 @@ assert show.index("gd.gameToMenu();")<show.index("if(k==2)beginClassicFinish(gd)
 begin=source.split("private void beginClassicFinish(",1)[1].split("private boolean currentFinishRead(",1)[0]
 assert begin.index("gd.runOnUiThread(")<begin.index("finishedMenu.clear()")<begin.index("setCurrentMenuInternal(finishedMenu,false,true)")<begin.index("requestClassicFinishScores(")
 read=source.split("private void requestClassicFinishScores(",1)[1].split("private void requestFinishScore(",1)[0]
-assert read.index("menuLoop.submitRequired(")<read.index("manager.getHighScoresForPack(packId,group,index)")<read.index("gd.runOnUiThread(")
+assert read.index("menuLoop.submitRequired(")<read.index("manager.getHighScoresForPack(packId,group,index,gd.getAttemptSimulationMultiplier())")<read.index("gd.runOnUiThread(")
 assert "expected!=manager.getCurrentLevel()" in read and "scores.getLevelId()!=packId" in read
 assert "scores.getLevel()!=group" in read and "scores.getTrack()!=index" in read
 assert "finish_read_failed" in read and "requestClassicFinishScores(gd,manager,expected,packId,group,index,league,time)" in read

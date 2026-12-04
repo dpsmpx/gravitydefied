@@ -11,13 +11,13 @@ assert "cursor.moveToFirst()" in read
 assert "db.insert" not in read and "db.update" not in read
 assert "createEmptyHighScore" not in source
 write=source.split("public synchronized HighScores recordHighScore(",1)[1].split("public synchronized void clearHighScores(",1)[0]
-assert "HighScores scores=getHighScores(packId,group,track);" in write
+assert "HighScores scores=getHighScores(packId,group,track,multiplier);" in write
 assert "if(!scores.saveHighScore(league,name,time))return scores;" in write
 assert "if(scores.getId()==0)" in write
 assert write.count("db.insertOrThrow(")==1 and write.count("db.update(")==1
 assert "updated!=1" in write
 schema=(root/"LevelsSQLiteOpenHelper.java").read_text()
-assert "DATABASE_VERSION = 3" in schema
+assert "DATABASE_VERSION = 4" in schema
 assert "CREATE INDEX level_id_level_track_index" in schema
 
 # The ranking algorithm is covered by HighScoresTest; this model exercises
@@ -87,4 +87,17 @@ db.execute("DELETE FROM highscores WHERE level_id=?", (key[0],))
 assert count()==1 and read_row(key) is None and read_row(legacy)[0]==legacy_id
 db.execute("DELETE FROM highscores WHERE level_id=?", (key[0],))
 assert count()==1 and read_row(legacy)[16:18]==(123,"OLD")
+# Exercise v3 -> v4 migration on the populated legacy table, preserving old 2x scores.
+assert 'HIGHSCORES_COLUMN_SPEED = "simulation_speed"' in schema
+assert "if(oldVersion<4)" in schema
+assert 'HIGHSCORES_COLUMN_SPEED+" = ?"' in read
+assert "values.put(LevelsSQLiteOpenHelper.HIGHSCORES_COLUMN_SPEED,multiplier)" in write
+assert "displayed.getSimulationMultiplier()" in source
+db.execute("ALTER TABLE highscores ADD COLUMN simulation_speed INTEGER NOT NULL DEFAULT 2")
+db.execute("DROP INDEX level_id_level_track_index")
+db.execute("CREATE INDEX level_id_level_track_index ON highscores(level_id,level,track,simulation_speed)")
+assert db.execute("SELECT simulation_speed FROM highscores WHERE _id=?",(legacy_id,)).fetchone()==(2,)
+db.execute("INSERT INTO highscores(level_id,level,track,simulation_speed,"+",".join(v for pair in columns for v in pair)+") VALUES ("+",".join("?" for _ in range(28))+")",list(legacy)+[1]+[v for _ in columns for v in (0,None)])
+assert db.execute("SELECT l2_p0_time FROM highscores WHERE level_id=? AND level=? AND track=? AND simulation_speed=2",legacy).fetchone()==(123,)
+assert db.execute("SELECT l2_p0_time FROM highscores WHERE level_id=? AND level=? AND track=? AND simulation_speed=1",legacy).fetchone()==(0,)
 print("High score storage contract PASS")
