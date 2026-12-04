@@ -15,16 +15,34 @@ public final class MrgValidator {
     private static final int MAX_TRACKS=16384;
     private static final Charset CP1251=Charset.forName("windows-1251");
     private MrgValidator(){}
+    private static final java.util.function.BooleanSupplier ALWAYS_CURRENT=()->true;
+    private static void requireCurrent(java.util.function.BooleanSupplier current)throws InterruptedIOException{
+        if(!current.getAsBoolean())throw new InterruptedIOException("MRG operation cancelled");
+    }
     public static long copyBounded(InputStream in,OutputStream out)throws IOException{
+        return copyBounded(in,out,ALWAYS_CURRENT);
+    }
+    public static long copyBounded(InputStream in,OutputStream out,java.util.function.BooleanSupplier current)throws IOException{
         byte[] buffer=new byte[8192];long total=0;
-        for(int n;(n=in.read(buffer))!=-1;){
-            if(n==0){int b=in.read();if(b==-1)break;if(++total>MAX_BYTES)throw invalid("file too large");out.write(b);continue;}
+        while(true){
+            requireCurrent(current);
+            int n=in.read(buffer);
+            requireCurrent(current);
+            if(n==-1)break;
+            if(n==0){
+                int b=in.read();requireCurrent(current);
+                if(b==-1)break;
+                if(++total>MAX_BYTES)throw invalid("file too large");out.write(b);continue;
+            }
             total+=n;if(total>MAX_BYTES)throw invalid("file too large");out.write(buffer,0,n);
         }
         return total;
     }
     public static byte[] readBounded(InputStream in)throws IOException{
-        ByteArrayOutputStream out=new ByteArrayOutputStream();copyBounded(in,out);return out.toByteArray();
+        return readBounded(in,ALWAYS_CURRENT);
+    }
+    public static byte[] readBounded(InputStream in,java.util.function.BooleanSupplier current)throws IOException{
+        ByteArrayOutputStream out=new ByteArrayOutputStream();copyBounded(in,out,current);return out.toByteArray();
     }
     private static IOException invalid(String detail){return new IOException("Invalid MRG: "+detail);}
     private static final class Cursor{
@@ -109,24 +127,31 @@ public final class MrgValidator {
     }
     /** Stable geometry identity, excluding names/record encodings; includes group/track order and markers. */
     public static String geometryHash(byte[] data)throws IOException{
-        return geometryHash(data,parse(data));
+        return geometryHash(data,parse(data),ALWAYS_CURRENT);
     }
     /** Fresh header counts are a necessary condition, never a proof of equality.
      * Do not consult stored database metadata: a file may have changed. */
     public static boolean matchesPackGeometry(byte[] data,int[] counts,String expected)throws IOException{
+        return matchesPackGeometry(data,counts,expected,ALWAYS_CURRENT);
+    }
+    public static boolean matchesPackGeometry(byte[] data,int[] counts,String expected,
+            java.util.function.BooleanSupplier current)throws IOException{
+        requireCurrent(current);
         if(counts==null||counts.length!=4||expected==null)return false;
         Header h=parse(data);
         if(!h.value.isCountsOk())throw invalid("empty required group");
         for(int g=0;g<4;g++)if(h.value.getCount(g)!=counts[g])return false;
-        return expected.equals(geometryHash(data,h));
+        return expected.equals(geometryHash(data,h,current));
     }
-    private static String geometryHash(byte[] data,Header h)throws IOException{
+    private static String geometryHash(byte[] data,Header h,java.util.function.BooleanSupplier current)throws IOException{
         if(!h.value.isCountsOk())throw invalid("empty required group");
         HashMap<Integer,byte[]> tracks=new HashMap<>();
         for(int offset:h.offsets){
+            requireCurrent(current);
             Integer next=h.offsets.higher(offset);
             tracks.put(offset,validateTrack(new Cursor(data,offset,next==null?data.length:next),true));
         }
+        requireCurrent(current);
         MessageDigest digest=sha256();
         digest.update("GD-MRG-GEOMETRY-v1".getBytes(StandardCharsets.US_ASCII));
         for(int g=0;g<4;g++){
@@ -186,15 +211,17 @@ public final class MrgValidator {
         int x=c.i32(),y=c.i32();
         coordinate(x);coordinate(y);
         int last=x,usable=1;
-        int[] points=fingerprint?new int[count*2]:null;
-        if(points!=null){points[0]=x;points[1]=y;}
+        // Every point has already passed the signed-16-bit range check.
+        // Sign-extension when hashing preserves the canonical 32-bit digest.
+        short[] points=fingerprint?new short[count*2]:null;
+        if(points!=null){points[0]=(short)x;points[1]=(short)y;}
         for(int i=1;i<count;i++){
             int marker=c.u8();
             if(marker==255){x=c.i32();y=c.i32();}
             else{x+=(byte)marker;y+=(byte)c.u8();}
             coordinate(x);coordinate(y);
             // Match Level.addPoint: legacy non-increasing points are ignored.
-            if(x>last){if(points!=null){points[usable*2]=x;points[usable*2+1]=y;}usable++;last=x;}
+            if(x>last){if(points!=null){points[usable*2]=(short)x;points[usable*2+1]=(short)y;}usable++;last=x;}
         }
         if(usable<2)throw invalid("insufficient increasing points");
         if(!fingerprint)return null;

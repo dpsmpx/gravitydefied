@@ -201,7 +201,7 @@ public final class LevelPackEditor {
                             java.util.function.BooleanSupplier current)throws IOException{
         if(input==null)throw new IOException("No level data");
         requireCurrent(current);
-        byte[] data=MrgValidator.readBounded(input);
+        byte[] data=MrgValidator.readBounded(input,current);
         requireCurrent(current);
         LevelHeader header=MrgValidator.readHeader(data);
         Pack pack=new Pack();
@@ -232,7 +232,7 @@ public final class LevelPackEditor {
         if(limit<=0)return result;
         if(input==null)throw new IOException("No level data");
         requireCurrent(current);
-        byte[] data=MrgValidator.readBounded(input);
+        byte[] data=MrgValidator.readBounded(input,current);
         requireCurrent(current);
         LevelHeader header=MrgValidator.readHeader(data);
         String query=needle==null?"":needle.toLowerCase(java.util.Locale.ROOT);

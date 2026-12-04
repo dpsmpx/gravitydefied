@@ -18,7 +18,46 @@ public class MrgValidatorTest {
         return b.toByteArray();
     }
     static void put(byte[] a,int i,int value){a[i]=(byte)(value>>>24);a[i+1]=(byte)(value>>>16);a[i+2]=(byte)(value>>>8);a[i+3]=(byte)value;}
+    static void cancellableRead()throws Exception{
+        byte[] bytes=new byte[32768];
+        ByteArrayInputStream in=new ByteArrayInputStream(bytes);
+        ByteArrayOutputStream out=new ByteArrayOutputStream();
+        try{MrgValidator.copyBounded(in,out,()->out.size()<8192);throw new AssertionError();}
+        catch(InterruptedIOException expected){yes(out.size()==8192&&in.available()==24576);}
+        int[] reads={0};
+        InputStream zero=new InputStream(){
+            public int read(byte[] b,int off,int n){reads[0]++;return 0;}
+            public int read(){reads[0]++;return 7;}
+        };
+        try{MrgValidator.readBounded(zero,()->reads[0]<2);throw new AssertionError();}
+        catch(InterruptedIOException expected){yes(reads[0]==2);}
+        yes(Arrays.equals(bytes,MrgValidator.readBounded(new ByteArrayInputStream(bytes),()->true)));
+        try{MrgValidator.readBounded(new ByteArrayInputStream(bytes),()->false);throw new AssertionError();}
+        catch(InterruptedIOException expected){}
+    }
+    static void signedFingerprint()throws Exception{
+        // Independent 32-bit canonical reference with both signed-short extrema
+        // and a compact delta. The digest must not change.
+        byte[] data=pack(true,false);
+        put(data,34+19,-32768);put(data,34+23,-32768);
+        put(data,data.length-8,32767);put(data,data.length-4,32767);
+        ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+        DataOutputStream d=new DataOutputStream(bytes);
+        for(int x:new int[]{0,15*8192,20*8192,0,3,-32768,-32768,-32758,-32763,32767,32767})d.writeInt(x);
+        java.security.MessageDigest sha=java.security.MessageDigest.getInstance("SHA-256");
+        byte[] track=sha.digest(bytes.toByteArray());
+        bytes.reset();d.write("GD-MRG-GEOMETRY-v1".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        for(int g=0;g<3;g++){d.writeInt(1);d.write(track);}d.writeInt(0);
+        StringBuilder expected=new StringBuilder();
+        for(byte b:sha.digest(bytes.toByteArray()))expected.append(String.format(java.util.Locale.ROOT,"%02x",b&255));
+        yes(expected.toString().equals(MrgValidator.geometryHash(data)));
+        int[] checks={0};
+        try{MrgValidator.matchesPackGeometry(data,new int[]{1,1,1,0},expected.toString(),()->++checks[0]<2);throw new AssertionError();}
+        catch(InterruptedIOException cancelled){}
+        yes(MrgValidator.matchesPackGeometry(data,new int[]{1,1,1,0},expected.toString(),()->true));
+    }
     public static void main(String[] args)throws Exception{
+        cancellableRead();signedFingerprint();
         for(boolean fourth:new boolean[]{false,true})for(boolean ext:new boolean[]{false,true}){
             byte[] data=pack(fourth,ext);
             LevelHeader h=MrgValidator.validate(data);

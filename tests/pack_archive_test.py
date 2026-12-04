@@ -218,3 +218,7 @@ export=activity.split("private void handleMrgExport(",1)[1].split("protected voi
 assert "final LevelsManager manager=levelsManager;" in export and "manager.openPackBytes(id)" in export
 assert "if(!ownsLiveUi())" in export and "finally{removeDraftSnapshot(token);}" in export
 print("Pack archive, activity ownership and transfer lifecycle contracts PASS")
+
+assert 'MrgValidator.readBounded(in,current)' in lookup
+assert 'catch(java.io.InterruptedIOException cancelled){throw cancelled;}' in lookup
+assert 'MrgValidator.readBounded(in,current)' in bundled

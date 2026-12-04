@@ -1,6 +1,11 @@
 name: Signed Android release
 
 on:
+  # One final stable release, only after successful CI on the current master.
+  workflow_run:
+    workflows: [Android build]
+    types: [completed]
+    branches: [master]
   workflow_dispatch:
     inputs:
       publish:
@@ -16,9 +21,46 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  release-plan:
+    if: >-
+      github.ref == 'refs/heads/master' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_branch == 'master' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_sha == github.sha))
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      final: ${{ steps.plan.outputs.final }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Plan one-time final release
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" == workflow_dispatch ]]; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+            echo "final=false" >> "$GITHUB_OUTPUT"
+          elif grep -Fq 'versionName = "1.2.0"' app/build.gradle &&
+               grep -Fq 'versionCode = 31' app/build.gradle; then
+            existing="$(git ls-remote --tags origin refs/tags/v1.2.0)"
+            if [[ -z "$existing" ]]; then
+              echo "build=true" >> "$GITHUB_OUTPUT"
+              echo "final=true" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+
   signed-apk:
+    needs: release-plan
     # Never expose signing credentials to PR code or non-master branches.
-    if: github.ref == 'refs/heads/master'
+    if: needs.release-plan.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -105,8 +147,11 @@ jobs:
           retention-days: 30
 
   publish:
-    needs: signed-apk
-    if: github.ref == 'refs/heads/master' && github.event_name == 'workflow_dispatch' && inputs.publish == true
+    needs: [release-plan, signed-apk]
+    if: >-
+      github.ref == 'refs/heads/master' &&
+      (needs.release-plan.outputs.final == 'true' ||
+       (github.event_name == 'workflow_dispatch' && inputs.publish == true))
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -115,14 +160,24 @@ jobs:
         with:
           name: GravityDefied-Android-signed
           path: artifacts
-      - name: Publish verified signed prerelease
+      - name: Publish verified signed release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          FINAL: ${{ needs.release-plan.outputs.final }}
         run: |
           set -euo pipefail
           (cd artifacts && sha256sum -c GravityDefied-release.apk.sha256)
-          tag="signed-android-$GITHUB_RUN_NUMBER"
-          gh release create "$tag" artifacts/GravityDefied-release.apk artifacts/GravityDefied-release.apk.sha256 artifacts/mod-bundle-size.json \
-            --target "$GITHUB_SHA" --title "Gravity Defied signed build #$GITHUB_RUN_NUMBER" \
-            --prerelease --generate-notes
+          files=(artifacts/GravityDefied-release.apk artifacts/GravityDefied-release.apk.sha256 artifacts/mod-bundle-size.json)
+          if [[ "$FINAL" == true ]]; then
+            # Refuse publication if another master commit landed during signing.
+            current="$(gh api "repos/$GH_REPO/git/ref/heads/master" --jq .object.sha)"
+            [[ "$current" == "$GITHUB_SHA" ]]
+            gh release create v1.2.0 "${files[@]}" --target "$GITHUB_SHA" \
+              --title "Gravity Defied 1.2.0 — Final offline release" --latest --generate-notes \
+              --notes "Final maintained edition: 850 verified unique offline mod packs (44,410 track entries), editor, live pack switching, best-attempt ghosts, and the complete local gameplay feature set. Signed APK, SHA-256 checksum and verified bundle size report included. Active development concluded by maintainer decision; physical-device regression checks are not claimed complete. See README and MOD_PACKS.md for upstream and community attribution and third-party rights notices."
+          else
+            tag="signed-android-$GITHUB_RUN_NUMBER"
+            gh release create "$tag" "${files[@]}" --target "$GITHUB_SHA" \
+              --title "Gravity Defied signed build #$GITHUB_RUN_NUMBER" --prerelease --generate-notes
+          fi
