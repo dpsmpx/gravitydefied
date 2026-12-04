@@ -1657,14 +1657,14 @@ public class GDActivity extends Activity implements Runnable {
 		if(!touchLayoutReady)return;
 		boolean hidden=Settings.isTouchKeyboardHidden();
 		boolean expanded=Settings.isGameViewExpanded();
-		boolean visible=DisplayLayout.keyboardVisible(hidden,menuShown,Settings.isKeyboardInMenuEnabled(),nameEntryKeyboard);
+		boolean visible=inited&&DisplayLayout.keyboardVisible(hidden,menuShown,Settings.isKeyboardInMenuEnabled(),nameEntryKeyboard);
 		keyboardLayout.setVisibility(visible?View.VISIBLE:View.GONE);
 		cameraOffsetPx=DisplayLayout.cameraOffset(keyboardReservePx,visible,menuShown,expanded);
 		LinearLayout.LayoutParams scroll=(LinearLayout.LayoutParams)scrollView.getLayoutParams();
 		int margin=menuShown&&visible?keyboardReservePx:0;
 		if(scroll.bottomMargin!=margin){scroll.setMargins(0,0,0,margin);scrollView.setLayoutParams(scroll);}
 		int height=Math.max(0,frame.getHeight()-safeTop-safeBottom);
-		int desired=DisplayLayout.gameHeight(height,keyboardReservePx,menuShown,hidden,expanded);
+		int desired=DisplayLayout.gameHeight(height,keyboardReservePx,menuShown||!inited,hidden,expanded);
 		FrameLayout.LayoutParams game=(FrameLayout.LayoutParams)gameView.getLayoutParams();
 		int layoutHeight=desired>0&&desired!=height?desired:ViewGroup.LayoutParams.MATCH_PARENT;
 		if(game.height!=layoutHeight||game.gravity!=Gravity.CENTER){
@@ -2072,6 +2072,7 @@ public class GDActivity extends Activity implements Runnable {
 		// menu.helmetRotationStop();
 		// Menu.HelmetRotation.stop();
 		if (gameView != null) gameView.addMenuCommand();
+		setNameEntryKeyboard(false);
 		showKeyboardLayout();
 		// menu.showKeyboard();
 

@@ -101,7 +101,9 @@ public class Menu
 	private ActionMenuElement speedrunStart, speedrunContinue, speedrunAbort;
 	private TextMenuElement speedrunPauseInfo, speedrunResultInfo;
 	private MenuScreen playMenu;
-	private MenuScreen optionsMenu;
+	private MenuScreen optionsMenu,inputSettingsMenu;
+	private TextMenuElement connectedControllersInfo;
+	private OptionsMenuElement orientationOptionItem,hideTouchKeyboardItem,expandGameViewItem;
 	private MenuScreen aboutScreen;
 	private MenuScreen helpMenu;
 	private MenuScreen eraseScreen;
@@ -403,6 +405,7 @@ public class Menu
 				managerScreen = new MenuScreen(getString(R.string.mods), mainMenu);
 				mapEditorController = new MapEditorController(mainMenu);
 				optionsMenu = new MenuScreen(getString(R.string.options), mainMenu);
+				inputSettingsMenu=new MenuScreen(getString(R.string.input_settings),optionsMenu);
 				aboutScreen = new MenuScreen(getString(R.string.about) + " v" + getAppVersion(), mainMenu);
 				helpMenu = new MenuScreen(getString(R.string.help), mainMenu);
 
@@ -493,11 +496,11 @@ public class Menu
 				shadowsOptionItem = new OptionsMenuElement(activityOwner,getString(R.string.shadows), Settings.isShadowsEnabled() ? 0 : 1, this, onOffStrings, true, optionsMenu);
 				driverSpriteOptionItem = new OptionsMenuElement(activityOwner,getString(R.string.driver_sprite), Settings.isDriverSpriteEnabled() ? 0 : 1, this, onOffStrings, true, optionsMenu);
 				bikeSpriteOptionItem = new OptionsMenuElement(activityOwner,getString(R.string.bike_sprite), Settings.isBikeSpriteEnabled() ? 0 : 1, this, onOffStrings, true, optionsMenu);
-				inputOptionItem = new OptionsMenuElement(activityOwner,getString(R.string.input), Settings.getInputOption(), this, keysetStrings, false, optionsMenu);
+				inputOptionItem = new OptionsMenuElement(activityOwner,getString(R.string.input), Settings.getInputOption(), this, keysetStrings, false, inputSettingsMenu);
 				lookAheadOptionItem = new OptionsMenuElement(activityOwner,getString(R.string.look_ahead), Settings.isLookAheadEnabled() ? 0 : 1, this, onOffStrings, true, optionsMenu);
 				cameraViewportOptionItem = new OptionsMenuElement(activityOwner,getString(R.string.camera_viewport), Settings.getCameraViewport(), this, getStringArray(R.array.camera_viewports), false, optionsMenu);
-				vibrateOnTouchOptionItem = new OptionsMenuElement(activityOwner,getString(R.string.vibrate_on_touch), Settings.isVibrateOnTouchEnabled() ? 0 : 1, this, onOffStrings, true, optionsMenu);
-				keyboardInMenuOptionItem = new OptionsMenuElement(activityOwner,getString(R.string.keyboard_in_menu), Settings.isKeyboardInMenuEnabled() ? 0 : 1, this, onOffStrings, true, optionsMenu);
+				vibrateOnTouchOptionItem = new OptionsMenuElement(activityOwner,getString(R.string.vibrate_on_touch), Settings.isVibrateOnTouchEnabled() ? 0 : 1, this, onOffStrings, true, inputSettingsMenu);
+				keyboardInMenuOptionItem = new OptionsMenuElement(activityOwner,getString(R.string.keyboard_in_menu), Settings.isKeyboardInMenuEnabled() ? 0 : 1, this, onOffStrings, true, inputSettingsMenu);
 				languageOptionItem = new OptionsMenuElement(activityOwner,getString(R.string.language), LanguageManager.RUSSIAN.equals(Settings.getLanguage()) ? 1 : 0, this, getStringArray(R.array.languages), false, optionsMenu);
 				clearHighscoreOptionItem = new SimpleMenuElementNew(getString(R.string.clear_highscore), eraseScreen, this);
 
@@ -507,23 +510,36 @@ public class Menu
 				optionsMenu.addItem(shadowsOptionItem);
 				optionsMenu.addItem(driverSpriteOptionItem);
 				optionsMenu.addItem(bikeSpriteOptionItem);
-				optionsMenu.addItem(inputOptionItem);
+				optionsMenu.addItem(new SimpleMenuElementNew(getString(R.string.input_settings),inputSettingsMenu,this));
+				orientationOptionItem=new OptionsMenuElement(activityOwner,getString(R.string.game_orientation),Settings.getGameOrientation(),this,
+						new String[]{"0°","90°","180°","270°",getString(R.string.orientation_auto)},false,optionsMenu);
+				optionsMenu.addItem(orientationOptionItem);
+				inputSettingsMenu.addItem(inputOptionItem);
 				doubleSimulationOptionItem=new OptionsMenuElement(activityOwner,getString(R.string.double_simulation),Settings.isDoubleSimulationEnabled()?0:1,this,onOffStrings,true,optionsMenu);
 				optionsMenu.addItem(doubleSimulationOptionItem);
 				optionsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.simulation_hint)));
-				analogStickOptionItem=new OptionsMenuElement(activityOwner,getString(R.string.analog_stick),Settings.isAnalogStickEnabled()?0:1,this,onOffStrings,true,optionsMenu);
-				optionsMenu.addItem(analogStickOptionItem);
-				optionsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.gamepad_hint)));
-				tiltOptionItem=new OptionsMenuElement(activityOwner,getString(R.string.tilt_steering),Settings.isTiltEnabled()?0:1,this,onOffStrings,true,optionsMenu);
-				optionsMenu.addItem(tiltOptionItem);
+				analogStickOptionItem=new OptionsMenuElement(activityOwner,getString(R.string.analog_stick),Settings.isAnalogStickEnabled()?0:1,this,onOffStrings,true,inputSettingsMenu);
+				inputSettingsMenu.addItem(analogStickOptionItem);
+				inputSettingsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.gamepad_hint)));
+				tiltOptionItem=new OptionsMenuElement(activityOwner,getString(R.string.tilt_steering),Settings.isTiltEnabled()?0:1,this,onOffStrings,true,inputSettingsMenu);
+				inputSettingsMenu.addItem(tiltOptionItem);
 				touchLayoutAction = new ActionMenuElement(activityOwner,getString(R.string.touch_layout) + ">", this);
-				optionsMenu.addItem(touchLayoutAction);
+				inputSettingsMenu.addItem(touchLayoutAction);
+				inputSettingsMenu.addItem(vibrateOnTouchOptionItem);
+				inputSettingsMenu.addItem(keyboardInMenuOptionItem);
+				hideTouchKeyboardItem=new OptionsMenuElement(activityOwner,getString(R.string.hide_touch_keyboard),Settings.isTouchKeyboardHidden()?0:1,this,onOffStrings,true,inputSettingsMenu);
+				expandGameViewItem=new OptionsMenuElement(activityOwner,getString(R.string.expand_game_view),Settings.isGameViewExpanded()?0:1,this,onOffStrings,true,inputSettingsMenu);
+				inputSettingsMenu.addItem(hideTouchKeyboardItem);
+				inputSettingsMenu.addItem(expandGameViewItem);
+				inputSettingsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.display_input_hint)));
+				inputSettingsMenu.addItem(new TextMenuElement(activityOwner,getString(R.string.controllers_title)));
+				connectedControllersInfo=new TextMenuElement(activityOwner,activityOwner.connectedControllers());
+				inputSettingsMenu.addItem(connectedControllersInfo);
+				inputSettingsMenu.addItem(createAction(ActionMenuElement.BACK));
 				optionsMenu.addItem(cameraViewportOptionItem);
 				visualPresetAction = new ActionMenuElement(activityOwner,getString(R.string.visual_preset) + ">", this);
 				optionsMenu.addItem(visualPresetAction);
 				optionsMenu.addItem(lookAheadOptionItem);
-				optionsMenu.addItem(vibrateOnTouchOptionItem);
-				optionsMenu.addItem(keyboardInMenuOptionItem);
 				optionsMenu.addItem(languageOptionItem);
 				optionsMenu.addItem(clearHighscoreOptionItem);
 				optionsMenu.addItem(createAction(ActionMenuElement.BACK));
@@ -1454,13 +1470,7 @@ public class Menu
 		GDActivity gd = getGDActivity();
 		GameView view = getGDView();
 
-		if (!Settings.isKeyboardInMenuEnabled()) {
-			if (newMenu == nameScreen) {
-				gd.showKeyboardLayout();
-			} else {
-				gd.hideKeyboardLayout();
-			}
-		}
+		gd.setNameEntryKeyboard(newMenu!=null&&newMenu==nameScreen);
 
 		view.removeCommand(backCommand);
 		if (newMenu != mainMenu && newMenu != finishedMenu && newMenu != null)
@@ -1508,6 +1518,7 @@ public class Menu
 		if (currentMenu != null) {
 			gd.setMenu(currentMenu.getLayout());
 			currentMenu.onShow();
+			if(newMenu==inputSettingsMenu)refreshConnectedControllers();
 			if(newMenu==trackStatisticsMenu)requestTrackStatistics(statsGeneration);
 			else if(newMenu==highScoreMenu)requestHighScores(statsGeneration);
 			else if(isSummaryScreen(newMenu))requestSummary(newMenu,statsGeneration);
@@ -1850,6 +1861,13 @@ public class Menu
 		}
 	}
 
+	public void refreshConnectedControllers(){
+		activityOwner.runOnUiThread(()->{
+			if(!activityOwner.ownsLiveUi()||activityOwner.menu!=this||currentMenu!=inputSettingsMenu||connectedControllersInfo==null)return;
+			// Device names are untrusted plain text, never interpreted as HTML.
+			connectedControllersInfo.setText(android.text.TextUtils.htmlEncode(activityOwner.connectedControllers()).replace("\n","<br>"));
+		});
+	}
 	public void handleAction(MenuElement item) {
 		if(isPackSwitchInFlight())return;
 		cancelTrackStart();
@@ -1875,7 +1893,7 @@ public class Menu
 			return;
 		}
 		if (item == touchLayoutAction) {
-			gd.runOnUiThread(() -> { if (currentMenu == optionsMenu && !gd.isFinishing()) new TouchLayoutDialog(gd).show(); });
+			gd.runOnUiThread(() -> { if (currentMenu == inputSettingsMenu && !gd.isFinishing()) new TouchLayoutDialog(gd).show(); });
 			return;
 		}
 		if (item == replayLibraryAction) {
@@ -1960,14 +1978,32 @@ public class Menu
 			return;
 		}
 
+		if(item==orientationOptionItem){
+			if(orientationOptionItem._charvZ()){
+				setCurrentMenu(orientationOptionItem.getCurrentMenu(),false);
+				return;
+			}
+			final int mode=orientationOptionItem.getSelectedOption();
+			gd.runOnUiThread(()->{if(gd.ownsLiveUi()){Settings.setGameOrientation(mode);gd.applyGameOrientation();}});
+			return;
+		}
+		if(item==hideTouchKeyboardItem){
+			Settings.setTouchKeyboardHidden(hideTouchKeyboardItem.getSelectedOption()==0);
+			gd.refreshInputPresentation();
+			return;
+		}
+		if(item==expandGameViewItem){
+			Settings.setGameViewExpanded(expandGameViewItem.getSelectedOption()==0);
+			gd.refreshInputPresentation();
+			return;
+		}
 		if (item == vibrateOnTouchOptionItem) {
 			Settings.setVibrateOnTouchEnabled(((OptionsMenuElement) item).getSelectedOption() == 0);
 		}
 		if (item == keyboardInMenuOptionItem) {
 			boolean enabled = ((OptionsMenuElement) item).getSelectedOption() == 0;
 			Settings.setKeyboardInMenuEnabled(enabled);
-			if (enabled) gd.showKeyboardLayout();
-			else gd.hideKeyboardLayout();
+			gd.refreshInputPresentation();
 		}
 		if (item == perspectiveOptionItem) {
 			getLevelLoader().setPerspectiveEnabled(perspectiveOptionItem.getSelectedOption() == 0);

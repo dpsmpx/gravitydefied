@@ -28,6 +28,7 @@ public class NameInputMenuScreen extends MenuScreen {
 	protected MenuTextView cursorTextViews[];
 	protected MenuLinearLayout nameLayout;
 	protected MenuLinearLayout cursorLayout;
+	private final LinearLayout touchNameActions;
 
 	public NameInputMenuScreen(String title, MenuScreen navTarget, byte nameChars[]) {
  		super(title, navTarget);
@@ -57,10 +58,27 @@ public class NameInputMenuScreen extends MenuScreen {
 		layout.addView(nameLayout, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 		layout.addView(cursorLayout, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
+		// A fully hidden game keypad must not make the legacy three-letter name editor inaccessible.
+		touchNameActions=new LinearLayout(context);
+		touchNameActions.setOrientation(LinearLayout.HORIZONTAL);
+		for(int key:new int[]{KEY_LEFT,KEY_UP,KEY_DOWN,KEY_RIGHT,KEY_FIRE}){
+			android.widget.Button button=new android.widget.Button(context);
+			button.setText(key==KEY_LEFT?"‹":key==KEY_UP?"↑":key==KEY_DOWN?"↓":key==KEY_RIGHT?"›":ownerActivity.getString(android.R.string.ok));
+			button.setMinWidth(0);button.setMinimumWidth(0);
+			button.setOnClickListener(v->{if(ownerActivity.ownsLiveUi()&&ownerActivity.menu.getCurrentMenu()==this)performAction(key);});
+			touchNameActions.addView(button,new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1));
+		}
+		layout.addView(touchNameActions,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+		touchNameActions.setVisibility(android.view.View.GONE);
 		updateText();
 		updateCursorPosition();
 	}
 
+	@Override public void onShow(){
+		super.onShow();
+		org.happysanta.gd.Menu.Views.MenuUi.dispatch(touchNameActions,()->touchNameActions.setVisibility(
+				org.happysanta.gd.Settings.isTouchKeyboardHidden()?android.view.View.VISIBLE:android.view.View.GONE));
+	}
 	protected MenuTextView createTextView() {
 		Context context = ownerActivity;
 		MenuTextView textView = new MenuTextView(context);

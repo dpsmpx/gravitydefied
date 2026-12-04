@@ -572,4 +572,14 @@
     <string name="double_simulation">Симуляция 2×</string>
     <string name="simulation_hint">Применяется со следующего заезда или перезапуска трассы. Аркада сохраняет свою скорость. Рекорды и призраки разделены по скорости.</string>
     <string name="gamepad_hint">Геймпад: A / RT — газ, B / LT — тормоз, X / LB — наклон влево, Y / RB — наклон вправо. Крестовина и стики управляют мотоциклом; Start — пауза, A — выбор, B — назад в меню.</string>
+    <string name="input_settings">Настройки ввода</string>
+    <string name="game_orientation">Ориентация игры</string>
+    <string name="orientation_auto">Автоповорот</string>
+    <string name="hide_touch_keyboard">Полностью скрыть экранную клавиатуру</string>
+    <string name="expand_game_view">Растянуть игру на весь экран</string>
+    <string name="display_input_hint">Скрытая клавиатура: игровая область по центру. Полный экран: используется вся доступная область, видимые кнопки поверх игры. Кнопка меню остаётся доступной.</string>
+    <string name="controllers_title">Подключённые контроллеры</string>
+    <string name="controllers_none">Внешние контроллеры и клавиатуры не обнаружены</string>
+    <string name="controller_gamepad">Геймпад</string>
+    <string name="controller_keyboard">Клавиатура</string>
 </resources>

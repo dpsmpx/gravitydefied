@@ -568,4 +568,14 @@
     <string name="double_simulation">2× simulation</string>
     <string name="simulation_hint">Applies from the next race or restart. Arcade keeps its own speed. Records and ghosts are separated by speed.</string>
     <string name="gamepad_hint">Gamepad: A / RT accelerate, B / LT brake, X / LB lean left, Y / RB lean right. D-pad and sticks steer; Start pauses, A confirms and B returns in menus.</string>
+    <string name="input_settings">Input settings</string>
+    <string name="game_orientation">Game orientation</string>
+    <string name="orientation_auto">Auto rotate</string>
+    <string name="hide_touch_keyboard">Hide on-screen keypad completely</string>
+    <string name="expand_game_view">Expand game to full screen</string>
+    <string name="display_input_hint">Hidden keypad: centered game area. Full screen: use all available space; visible keys overlay the game. The menu button remains available.</string>
+    <string name="controllers_title">Connected controllers</string>
+    <string name="controllers_none">No external controllers or keyboards detected</string>
+    <string name="controller_gamepad">Gamepad</string>
+    <string name="controller_keyboard">Keyboard</string>
 </resources>
