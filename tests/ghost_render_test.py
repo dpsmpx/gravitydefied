@@ -15,4 +15,11 @@ assert "leftWheelParams" not in p
 view=(root/"Game/GameView.java").read_text()
 assert "replay.samplePoseAt(elapsed,ghostPose)" in view
 assert "physEngine.drawReplayGhost(this,frame.x,frame.y,frame.angle);" in view
-print("Ghost render isolation source contract PASS")
+store=(root/"Storage/ReplayStore.java").read_text()
+assert "return saved;" in store
+assert "slot == Slot.BEST && saved.outcome" not in store
+attempt=store.split("private static void saveAttempt(",1)[1].split("public static synchronized void importReplay",1)[0]
+assert attempt.index("write(file(dir,id, Slot.LAST), saved);")<attempt.index("ReplayBest.improves(saved,best)")
+assert "write(file(dir,id, Slot.BEST), saved)" in attempt
+assert "outcome == ReplayCodec.Outcome.FINISH" not in attempt
+print("Ghost render isolation and best-slot source contracts PASS")

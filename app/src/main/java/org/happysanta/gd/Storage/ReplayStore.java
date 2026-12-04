@@ -22,7 +22,7 @@ public final class ReplayStore {
         AtomicFile target = new AtomicFile(file(dir,id, slot));
         try (InputStream input = target.openRead()) {
             ReplayCodec.Saved saved = ReplayCodec.read(input, id);
-            return slot == Slot.BEST && saved.outcome != ReplayCodec.Outcome.FINISH ? null : saved;
+            return saved;
         } catch (IOException | RuntimeException e) { return null; }
     }
 
@@ -84,10 +84,8 @@ public final class ReplayStore {
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Unable to create replay directory");
         ReplayCodec.Saved saved = new ReplayCodec.Saved(id, outcome, replay);
         write(file(dir,id, Slot.LAST), saved);
-        if (outcome == ReplayCodec.Outcome.FINISH) {
-            ReplayCodec.Saved best = load(dir,id, Slot.BEST);
-            if (best == null || replay.timeCs < best.replay.timeCs) write(file(dir,id, Slot.BEST), saved);
-        }
+        ReplayCodec.Saved best = load(dir,id, Slot.BEST);
+        if (ReplayBest.improves(saved,best)) write(file(dir,id, Slot.BEST), saved);
     }
 
     public static synchronized void importReplay(ReplayIdentity target, InputStream input) throws IOException {

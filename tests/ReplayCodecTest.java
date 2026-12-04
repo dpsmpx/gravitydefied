@@ -9,10 +9,45 @@ public final class ReplayCodecTest {
         catch (IOException expected) { return; }
         throw new AssertionError("Invalid replay accepted");
     }
+    private static ReplayCodec.Saved attempt(ReplayIdentity id,ReplayCodec.Outcome outcome,long timeCs,int... samples){
+        ArrayList<Replay.Frame> frames=new ArrayList<>();
+        for(int i=0;i<samples.length;i+=2){
+            Replay.Frame frame=new Replay.Frame(samples[i]);frame.x[0]=samples[i+1];frames.add(frame);
+        }
+        return new ReplayCodec.Saved(id,outcome,new Replay(id.packId,id.group,id.track,timeCs,frames));
+    }
+    private static void bestPolicy(ReplayIdentity id)throws Exception{
+        ReplayCodec.Outcome crash=ReplayCodec.Outcome.CRASH, abandon=ReplayCodec.Outcome.ABANDONED, finish=ReplayCodec.Outcome.FINISH;
+        ReplayCodec.Saved first=attempt(id,crash,100,0,0,500,100,1000,20);
+        ReplayCodec.Saved farther=attempt(id,abandon,200,0,0,1800,120,2000,10);
+        ReplayCodec.Saved faster=attempt(id,crash,250,0,0,300,120,2500,10);
+        ReplayCodec.Saved shorter=attempt(id,crash,10,0,0,100,99);
+        ReplayCodec.Saved repeated=attempt(id,crash,250,0,0,300,120,500,0,600,120,2500,10);
+        ReplayCodec.Saved completed=attempt(id,finish,300,0,0,3000,150);
+        ReplayCodec.Saved quicker=attempt(id,finish,290,0,0,2900,150);
+        check(ReplayBest.improves(first,null));
+        check(ReplayBest.improves(farther,first));
+        check(ReplayBest.improves(faster,farther));
+        check(!ReplayBest.improves(shorter,first));
+        check(!ReplayBest.improves(repeated,faster));
+        check(!ReplayBest.improves(faster,repeated));
+        check(ReplayBest.improves(completed,faster));
+        check(!ReplayBest.improves(farther,completed));
+        check(ReplayBest.improves(quicker,completed));
+        check(!ReplayBest.improves(completed,quicker));
+        check(!ReplayBest.improves(quicker,quicker));
+        ReplayIdentity different=new ReplayIdentity(id.packId,id.group,id.track,1,id.geometry());
+        check(!ReplayBest.improves(attempt(different,finish,1,0,0,10,150),completed));
+        // Existing v2 codec can already persist the outcome of an incomplete best.
+        ByteArrayOutputStream out=new ByteArrayOutputStream();ReplayCodec.write(out,faster);
+        ReplayCodec.Saved restored=ReplayCodec.read(new ByteArrayInputStream(out.toByteArray()),id);
+        check(restored.outcome==crash&&!ReplayBest.improves(restored,faster)&&ReplayBest.improves(restored,farther));
+    }
     public static void main(String[] args) throws Exception {
         int[][] points = {{0, 0}, {100, 5}};
         byte[] hash = ReplayIdentity.hashGeometry(0,0,100,5,0,1,points,2);
         ReplayIdentity id = new ReplayIdentity(1,0,0,0,hash);
+        bestPolicy(id);
         ArrayList<Replay.Frame> frames = new ArrayList<>();
         Replay.Frame a = new Replay.Frame(0), b = new Replay.Frame(100);
         b.x[0] = 100;

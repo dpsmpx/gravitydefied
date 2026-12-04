@@ -26,7 +26,8 @@ Only allowlisted timing labels and numeric aggregates are printed. Do not send u
 | FIN-02 | Pause/back at finish, then background and resume | Results appear once; no elapsed-time jump or stuck finish animation |
 | FIN-03 | Repeat crash and restart, with all ghost modes | Inputs responsive, replay queue bounded, correct records |
 | SPD-01 | Speedrun across group boundary; pause while next track loads | No duplicate split, correct pause-excluded clock and transition |
-| SHD-01 | Ride slopes, jumps, wheelies, crashes, start/finish with perspective/shadows and each viewport | Shadow follows terrain and does not change collision behavior |
+| GHOST-PARTIAL-01 | On an uncompleted track with Best ghost enabled, crash, retry, reach farther, reach the same X sooner, backtrack, abandon, then finish and retry; test another league | Best ghost plays before first finish, farther X wins then earlier first passage; finish always replaces partial; slower finish/crash never replaces best finish; LAST/imported and league identity remain separate |
+| SHD-01 | Ride flat terrain, slopes in both directions, jumps, wheelies, crashes, start/finish with perspective/shadows and each viewport | Shadow lies at the midpoint of the visible front/back terrain edges with no fixed height bias; no collision changes; visually verify on device |
 | SET-01 | Change EN/RU and classic/dark/contrast from main and paused race repeatedly | Same Activity, no splash, preserved paused race and working back/controls |
 | PACK-01 | Switch original/custom pack, choose track cross-pack from catalog, return | Correct track and league, outgoing progress retained, no splash |
 | PACK-02 | Edit active disposable pack, save, return to play | Updated geometry, no old selectors/records restored; existing editor overwrite rules apply |

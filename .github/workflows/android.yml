@@ -63,7 +63,7 @@ jobs:
       - name: Test replay codec
         run: |
           mkdir -p /tmp/gd-tests
-          javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Storage/{Replay,ReplayIdentity,ReplayCodec}.java tests/ReplayCodecTest.java
+          javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Storage/{Replay,ReplayIdentity,ReplayCodec,ReplayBest}.java tests/ReplayCodecTest.java
           java -cp /tmp/gd-tests ReplayCodecTest
 
       - name: Test replay playback

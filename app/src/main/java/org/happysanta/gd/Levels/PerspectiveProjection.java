@@ -47,6 +47,9 @@ public final class PerspectiveProjection {
     public static long surfaceY(int[][] p,int segment,int x){
         return interpolate(p[segment][1],p[segment+1][1],x,p[segment][0],p[segment+1][0]);
     }
+    private static int midPixel(long a,long b,long x,long left,long right){
+        return (int)Math.round((a+(b-a)*((double)(x-left)/(right-left)))*0.5);
+    }
     public interface Line {void draw(int x1,int y1,int x2,int y2);}
     /** Clip to actual terrain and visible range. Interpolate projected vertices to stay on the rendered surface. */
     public static void shadow(int[][] p,int n,int left,int right,int visibleLeft,int visibleRight,int eyeX,int eyeY,Line line){
@@ -61,11 +64,15 @@ public final class PerspectiveProjection {
             if(x1<=x0)continue;
             long a=Math.max(from,x0),b=Math.min(to,x1);
             if(a>=b)continue;
-            // Bike rendering uses the midpoint vertical perspective shift, with no horizontal sprite shift.
-            long py0=(long)y0+offsetY(x0,y0,eyeX,eyeY)/2+0x10000L;
-            long py1=(long)y1+offsetY(x1,y1,eyeX,eyeY)/2+0x10000L;
-            line.draw(screen(a),screen(interpolate(py0,py1,a,x0,x1)),
-                      screen(b),screen(interpolate(py0,py1,b,x0,x1)));
+            // Project the shadow onto the actual middle of the rendered terrain strip.
+            // Use the very same quantized front/back vertices as Level's renderer.
+            // Doubled pixel coordinates preserve half-pixel midpoints until final rounding.
+            long px0=(long)screen(x0)+backX(x0,y0,eyeX,eyeY);
+            long px1=(long)screen(x1)+backX(x1,y1,eyeX,eyeY);
+            long py0=(long)screen(y0)+backY(x0,y0,eyeX,eyeY);
+            long py1=(long)screen(y1)+backY(x1,y1,eyeX,eyeY);
+            line.draw(midPixel(px0,px1,a,x0,x1),midPixel(py0,py1,a,x0,x1),
+                      midPixel(px0,px1,b,x0,x1),midPixel(py0,py1,b,x0,x1));
         }
     }
 }
