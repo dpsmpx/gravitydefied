@@ -1593,17 +1593,35 @@ public class GDActivity extends Activity implements Runnable {
     private ReplayIdentity pendingReplayIdentity;
     private ReplayStore.Slot pendingReplaySlot;
 
+    private boolean replayLibraryLive(org.happysanta.gd.Menu.Menu ownerMenu,
+                                      org.happysanta.gd.Menu.MenuScreen screen, Loader loader,
+                                      LevelsManager manager, long revision, long generation) {
+        return ownsLiveUi() && isMenuShown() && menu == ownerMenu && ownerMenu.getCurrentMenu() == screen
+                && levelLoader == loader && levelsManager == manager
+                && loader.getSelectionRevision() == revision && libraryGeneration.get() == generation;
+    }
+
     public void showReplayLibrary(int group, int track, int league) {
-        if (levelLoader == null || levelsManager == null || isFinishing()) return;
+        if (!ownsLiveUi() || !isMenuShown() || menu == null || levelLoader == null || levelsManager == null) return;
+        final org.happysanta.gd.Menu.Menu ownerMenu = menu;
+        final org.happysanta.gd.Menu.MenuScreen screen = ownerMenu.getCurrentMenu();
+        if (screen == null) return;
+        final Loader loader = levelLoader;
+        final LevelsManager manager = levelsManager;
+        final long revision = loader.getSelectionRevision();
+        final long opening = libraryGeneration.incrementAndGet();
+        ReplayStore.cancelReads(libraryReadOwner);
         try {
-            org.happysanta.gd.Levels.Level geometry = levelLoader.readReplayTrack(group, track);
-            ReplayIdentity identity = new ReplayIdentity(levelsManager.getCurrentId(), group, track, league,
+            org.happysanta.gd.Levels.Level geometry = loader.readReplayTrack(group, track);
+            ReplayIdentity identity = new ReplayIdentity(manager.getCurrentId(), group, track, league,
                     ReplayIdentity.hashGeometry(geometry.startX, geometry.startY, geometry.finishX, geometry.finishY,
                             geometry.m_gotoI, geometry.m_forI, geometry.points, geometry.pointsCount));
+            if (!replayLibraryLive(ownerMenu,screen,loader,manager,revision,opening)) return;
             String[] options = {getString(R.string.ghost_best), getString(R.string.ghost_last),
                     getString(R.string.ghost_imported), getString(R.string.replay_import)};
             new AlertDialog.Builder(this).setTitle(R.string.replay_library)
                     .setItems(options, (d, index) -> {
+                        if (!replayLibraryLive(ownerMenu,screen,loader,manager,revision,opening)) return;
                         if (index == 3) {
                             launchReplayPicker(identity, null);
                             return;
@@ -1611,8 +1629,8 @@ public class GDActivity extends Activity implements Runnable {
                         ReplayStore.Slot slot = ReplayStore.Slot.values()[index];
                         final long generation=libraryGeneration.incrementAndGet();
                         boolean queued=ReplayStore.loadAsync(identity,slot,libraryReadOwner,saved->runOnUiThread(()->{
-                            if(!alive||isFinishing()||isDestroyed()||generation!=libraryGeneration.get()||
-                                    !isMenuShown()||levelsManager.getCurrentId()!=identity.packId)return;
+                            if (!replayLibraryLive(ownerMenu,screen,loader,manager,revision,generation)
+                                    || manager.getCurrentId()!=identity.packId) return;
                             if(saved==null){
                                 new AlertDialog.Builder(this).setMessage(R.string.replay_unavailable)
                                         .setPositiveButton(android.R.string.ok,null).show();
@@ -1620,6 +1638,8 @@ public class GDActivity extends Activity implements Runnable {
                             }
                             String[] actions={getString(R.string.replay_view),getString(R.string.replay_export)};
                             new AlertDialog.Builder(this).setTitle(options[index]).setItems(actions,(dd,action)->{
+                                if (!replayLibraryLive(ownerMenu,screen,loader,manager,revision,generation)
+                                        || manager.getCurrentId()!=identity.packId) return;
                                 if(action==0)ReplayViewerDialog.show(this,geometry,saved);
                                 else launchReplayPicker(identity,slot);
                             }).setNegativeButton(R.string.back,null).show();
@@ -1628,11 +1648,12 @@ public class GDActivity extends Activity implements Runnable {
                     }).setNegativeButton(R.string.back, null).show();
         } catch (Exception e) {
             logDebug("Replay library: " + e);
-            showReplayResult(false);
+            if (replayLibraryLive(ownerMenu,screen,loader,manager,revision,opening)) showReplayResult(false);
         }
     }
 
     private void launchReplayPicker(ReplayIdentity identity, ReplayStore.Slot slot) {
+        if (!ownsLiveUi() || pendingReplayIdentity != null) return;
         pendingReplayIdentity = identity;
         pendingReplaySlot = slot;
         try {
@@ -1649,7 +1670,7 @@ public class GDActivity extends Activity implements Runnable {
     }
 
     private void showReplayResult(boolean success) {
-        if (!isFinishing() && !isDestroyed())
+        if (ownsLiveUi())
             new AlertDialog.Builder(this).setMessage(success ? R.string.replay_success : R.string.replay_failed)
                     .setPositiveButton(android.R.string.ok, null).show();
     }
@@ -1659,7 +1680,7 @@ public class GDActivity extends Activity implements Runnable {
         ReplayStore.Slot slot = pendingReplaySlot;
         pendingReplayIdentity = null;
         pendingReplaySlot = null;
-        if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        if (!ownsLiveUi() || resultCode != RESULT_OK || data == null || data.getData() == null) return;
         if (identity == null || (request == REQUEST_REPLAY_EXPORT && slot == null)) {
             showReplayResult(false); return;
         }
