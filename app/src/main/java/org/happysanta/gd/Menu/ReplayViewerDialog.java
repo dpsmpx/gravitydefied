@@ -28,6 +28,7 @@ public final class ReplayViewerDialog {
     private ReplayViewerDialog() {}
 
     public static void show(GDActivity activity, Level track, ReplayCodec.Saved saved) {
+        if (!activity.ownsLiveUi() || saved == null || saved.replay.isEmpty()) return;
         Replay replay = saved.replay;
         int duration = replay.frames.get(replay.frames.size()-1).timeMs;
         ReplayPlayback clock = new ReplayPlayback(duration);
@@ -71,6 +72,7 @@ public final class ReplayViewerDialog {
             @Override public void run() {
                 preview.removeCallbacks(this);
                 if (!dialog.isShowing()) return;
+                if (!activity.ownsLiveUi()) { dialog.dismiss(); return; }
                 int position = (int)clock.position(SystemClock.elapsedRealtime());
                 preview.position = position;
                 preview.invalidate();
@@ -144,6 +146,7 @@ public final class ReplayViewerDialog {
     private static final class Preview extends View {
         private final Level track;
         private final Replay replay;
+        private final Replay.Pose pose = new Replay.Pose();
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private int position;
         private double cx, cy;
@@ -172,13 +175,13 @@ public final class ReplayViewerDialog {
             image.setBounds(Math.round(-width/2),Math.round(-height/2),Math.round(width/2),Math.round(height/2));
             image.draw(canvas);canvas.restoreToCount(save);
         }
-        private void limb(Canvas canvas,Drawable image,Replay.Frame f,int a,int b,float width){
+        private void limb(Canvas canvas,Drawable image,Replay.Pose f,int a,int b,float width){
             float ax=fx(f,a),ay=fy(f,a),bx=fx(f,b),by=fy(f,b);
             float length=(float)Math.hypot(bx-ax,by-ay);
             sprite(canvas,image,(ax+bx)/2,(ay+by)/2,Math.max(2,length),Math.max(2,width),
                 (float)Math.toDegrees(Math.atan2(by-ay,bx-ax)));
         }
-        private void drawSprites(Canvas canvas,Replay.Frame f){
+        private void drawSprites(Canvas canvas,Replay.Pose f){
             float diameter=Math.max(6,scale*2.6f);
             sprite(canvas,frontWheel,fx(f,1),fy(f,1),diameter,diameter,(float)-Math.toDegrees(f.angle[1]/65536.0));
             sprite(canvas,rearWheel,fx(f,2),fy(f,2),diameter,diameter,(float)-Math.toDegrees(f.angle[2]/65536.0));
@@ -189,17 +192,17 @@ public final class ReplayViewerDialog {
         }
         private float x(double world) { return getWidth()*.5f + (float)((world-cx)*scale); }
         private float y(double world) { return getHeight()*.45f - (float)((world-cy)*scale); }
-        private float fx(Replay.Frame f, int i) { return x(f.x[i]/65536.0); }
-        private float fy(Replay.Frame f, int i) { return y(f.y[i]/65536.0); }
-        private void line(Canvas canvas, Replay.Frame f, int a, int b) {
+        private float fx(Replay.Pose f, int i) { return x(f.x[i]/65536.0); }
+        private float fy(Replay.Pose f, int i) { return y(f.y[i]/65536.0); }
+        private void line(Canvas canvas, Replay.Pose f, int a, int b) {
             canvas.drawLine(fx(f,a),fy(f,a),fx(f,b),fy(f,b),p);
         }
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
             org.happysanta.gd.GamePalette palette = ((GDActivity)getContext()).palette();
             canvas.drawColor(palette.dark() ? palette.surface : Color.rgb(248,248,248));
-            Replay.Frame f = replay.getFrameAt(position);
-            if (f == null) return;
+            if (!replay.samplePoseAt(position, pose)) return;
+            Replay.Pose f = pose;
             cx = f.x[0]/65536.0;
             cy = f.y[0]/65536.0;
             scale = Math.max(1, Math.min(getWidth()/60f, getHeight()/35f));
