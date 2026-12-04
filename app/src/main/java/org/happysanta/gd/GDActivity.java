@@ -111,10 +111,31 @@ public class GDActivity extends Activity implements Runnable {
 	private void syncTilt(){if(canUseTilt()){if(hasTiltSensor())tiltInput.start();}else if(tiltInput!=null)tiltInput.stop();}
 	private android.hardware.input.InputManager hardwareInputManager;
 	private final android.hardware.input.InputManager.InputDeviceListener hardwareDevices = new android.hardware.input.InputManager.InputDeviceListener() {
-		@Override public void onInputDeviceAdded(int id) {}
-		@Override public void onInputDeviceChanged(int id) { if (keyboardController != null) keyboardController.releaseHardwareDevice(id); }
-		@Override public void onInputDeviceRemoved(int id) { if (keyboardController != null) keyboardController.releaseHardwareDevice(id); }
+		@Override public void onInputDeviceAdded(int id) {refreshConnectedControllers();}
+		@Override public void onInputDeviceChanged(int id) { if (keyboardController != null) keyboardController.releaseHardwareDevice(id); refreshConnectedControllers(); }
+		@Override public void onInputDeviceRemoved(int id) { if (keyboardController != null) keyboardController.releaseHardwareDevice(id); refreshConnectedControllers(); }
 	};
+	public String connectedControllers(){
+		StringBuilder list=new StringBuilder();
+		for(int id:android.view.InputDevice.getDeviceIds()){
+			android.view.InputDevice device=android.view.InputDevice.getDevice(id);
+			if(device==null||device.isVirtual())continue;
+			int sources=device.getSources();
+			boolean pad=(sources&android.view.InputDevice.SOURCE_GAMEPAD)==android.view.InputDevice.SOURCE_GAMEPAD||
+					(sources&android.view.InputDevice.SOURCE_JOYSTICK)==android.view.InputDevice.SOURCE_JOYSTICK;
+			boolean keys=(sources&android.view.InputDevice.SOURCE_KEYBOARD)==android.view.InputDevice.SOURCE_KEYBOARD&&
+					device.getKeyboardType()==android.view.InputDevice.KEYBOARD_TYPE_ALPHABETIC;
+			if(!pad&&!keys)continue;
+			if(list.length()>0)list.append('\n');
+			list.append(device.getName()).append(" — ").append(getString(pad?R.string.controller_gamepad:R.string.controller_keyboard));
+			if(device.getVendorId()!=0||device.getProductId()!=0)
+				list.append(String.format(java.util.Locale.ROOT," [%04X:%04X]",device.getVendorId(),device.getProductId()));
+		}
+		return list.length()==0?getString(R.string.controllers_none):list.toString();
+	}
+	private void refreshConnectedControllers(){
+		if(menu!=null&&ownsLiveUi())menu.refreshConnectedControllers();
+	}
 	private boolean isNormalAndroid = true;
 	private boolean buttonCoordsCalculated = false;
 	public TextView menuTitleTextView;
@@ -124,6 +145,35 @@ public class GDActivity extends Activity implements Runnable {
 	private MenuTextView portedTextView;
 	private int buttonHeight = 60;
 	private boolean touchLayoutReady;
+	private int keyboardReservePx, cameraOffsetPx;
+	private boolean nameEntryKeyboard;
+	private int safeLeft,safeTop,safeRight,safeBottom;
+	/** Refresh input/presentation without restarting the race or Activity. */
+	public void refreshInputPresentation(){
+		runOnUiThread(()->{
+			if(!canPublishUi()||!touchLayoutReady)return;
+			applyTouchLayout();
+			updateKeyboardVisibility();
+		});
+	}
+	public void applyGameOrientation(){
+		int requested;
+		switch(Settings.getGameOrientation()){
+			case DisplayLayout.LANDSCAPE: requested=android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE;break;
+			case DisplayLayout.REVERSE_PORTRAIT: requested=android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT;break;
+			case DisplayLayout.REVERSE_LANDSCAPE: requested=android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE;break;
+			case DisplayLayout.AUTO: requested=android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR;break;
+			default: requested=android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
+		}
+		if(getRequestedOrientation()!=requested)setRequestedOrientation(requested);
+	}
+	@Override public void onConfigurationChanged(android.content.res.Configuration config){
+		super.onConfigurationChanged(config);
+		if(keyboardController!=null)keyboardController.releaseAll();
+		if(tiltInput!=null)tiltInput.stop();
+		if(frame!=null){frame.requestApplyInsets();refreshInputPresentation();}
+		syncTilt();
+	}
 	public LevelsManager levelsManager;
 	private final ReplayRecorder replayRecorder = new ReplayRecorder();
 	private final FinishTransition finishTransition=new FinishTransition();
@@ -384,6 +434,7 @@ public class GDActivity extends Activity implements Runnable {
 		}
 
 		shared = this;
+		applyGameOrientation();
 		playerStatistics = new PlayerStatistics(this);
 		trackCatalogStore = new TrackCatalogStore(this);
 		modeStatistics=new org.happysanta.gd.Storage.ModeStatistics(this);
@@ -605,7 +656,7 @@ public class GDActivity extends Activity implements Runnable {
 			frame.addView(menuLayout);
 			frame.addView(keyboardLayout);
 			frame.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-				if (touchLayoutReady && (r - l != or - ol || b - t != ob - ot)) applyTouchLayout();
+				if (touchLayoutReady && (r - l != or - ol || b - t != ob - ot)) refreshInputPresentation();
 			});
 			touchLayoutReady = true;
 			frame.addView(menuBtn);
@@ -617,20 +668,22 @@ public class GDActivity extends Activity implements Runnable {
 			frame.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
 				@Override
 				public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
-					int bottomInset = insets.getSystemWindowInsetBottom();
-					int topInset = insets.getSystemWindowInsetTop();
-					titleLayout.setPadding(
-							Helpers.getDp(MENU_TITLE_LAYOUT_X_PADDING),
-							Helpers.getDp(MENU_TITLE_LAYOUT_TOP_PADDING) + topInset,
-							Helpers.getDp(MENU_TITLE_LAYOUT_X_PADDING),
-							Helpers.getDp(MENU_TITLE_LAYOUT_BOTTOM_PADDING)
-					);
-					keyboardLayout.setPadding(
-							0,
-							0,
-							0,
-							Helpers.getDp(KeyboardController.PADDING) + bottomInset
-					);
+					int left=insets.getSystemWindowInsetLeft(),top=insets.getSystemWindowInsetTop(),
+							right=insets.getSystemWindowInsetRight(),bottom=insets.getSystemWindowInsetBottom();
+					if(android.os.Build.VERSION.SDK_INT>=28&&insets.getDisplayCutout()!=null){
+						android.view.DisplayCutout cutout=insets.getDisplayCutout();
+						left=Math.max(left,cutout.getSafeInsetLeft());top=Math.max(top,cutout.getSafeInsetTop());
+						right=Math.max(right,cutout.getSafeInsetRight());bottom=Math.max(bottom,cutout.getSafeInsetBottom());
+					}
+					if(left!=safeLeft||top!=safeTop||right!=safeRight||bottom!=safeBottom){
+						safeLeft=left;safeTop=top;safeRight=right;safeBottom=bottom;
+						frame.setPadding(left,top,right,bottom);
+					}
+					titleLayout.setPadding(Helpers.getDp(MENU_TITLE_LAYOUT_X_PADDING),
+							Helpers.getDp(MENU_TITLE_LAYOUT_TOP_PADDING),Helpers.getDp(MENU_TITLE_LAYOUT_X_PADDING),
+							Helpers.getDp(MENU_TITLE_LAYOUT_BOTTOM_PADDING));
+					keyboardLayout.setPadding(0,0,0,Helpers.getDp(KeyboardController.PADDING));
+					refreshInputPresentation();
 					return insets;
 				}
 			});
@@ -1133,6 +1186,7 @@ public class GDActivity extends Activity implements Runnable {
 		tiltForeground=true;
 		hardwareInputManager = (android.hardware.input.InputManager) getSystemService(Context.INPUT_SERVICE);
 		if (hardwareInputManager != null) hardwareInputManager.registerInputDeviceListener(hardwareDevices, new android.os.Handler(getMainLooper()));
+		refreshConnectedControllers();
 		Helpers.logDebug("[GDActivity \"+hashCode()+\"] onResume(), inited = " + inited);
 		if (wasPaused && wasStarted) {
 			// logDebug("onResume(): wasPaused && wasResumed");
@@ -1553,18 +1607,26 @@ public class GDActivity extends Activity implements Runnable {
 				else btn.setBackgroundResource(getResources().getIdentifier(BUTTON_RESOURCES[i*3+j],"drawable",getPackageName()));
 			}
 		}
-		applyTouchLayout();
+		applyGameOrientation();
+		refreshInputPresentation();
 		gameView.refreshPresentationPalette();
 	}
 
 	/** Apply customization only during gameplay; preserve menu keyboard geometry. */
 	private void applyTouchLayout() {
+		if(!touchLayoutReady)return;
 		TouchLayoutProfile p = menuShown ? TouchLayoutProfile.CLASSIC : Settings.getTouchLayout();
+		int availableWidth=Math.max(0,frame.getWidth()-safeLeft-safeRight);
+		int availableHeight=Math.max(0,frame.getHeight()-safeTop-safeBottom);
+		int padding=Helpers.getDp(KeyboardController.PADDING);
+		int rowHeight=DisplayLayout.rowHeight(Helpers.getDp(p.rowHeight(buttonHeight)),availableHeight,padding);
+		int lift=Math.min(Helpers.getDp(p.lift),Math.max(0,Math.round(availableHeight*.45f)-rowHeight*3-padding));
+		keyboardReservePx=DisplayLayout.keyboardReserve(availableHeight,rowHeight,padding,lift);
 		keyboardController.releaseAll();
 		keyboardLayout.setAlpha(p.alpha());
 		FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) keyboardLayout.getLayoutParams();
-		lp.width = p.width == 100 || frame.getWidth() == 0 ? ViewGroup.LayoutParams.MATCH_PARENT : p.layoutWidth(frame.getWidth());
-		lp.bottomMargin = Math.min(Helpers.getDp(p.lift), Math.max(0, frame.getHeight() / 5));
+		lp.width = p.width == 100 || availableWidth == 0 ? ViewGroup.LayoutParams.MATCH_PARENT : p.layoutWidth(availableWidth);
+		lp.bottomMargin = lift;
 		lp.gravity = Gravity.BOTTOM | (p.alignment == TouchLayoutProfile.LEFT ? Gravity.LEFT : p.alignment == TouchLayoutProfile.RIGHT ? Gravity.RIGHT : Gravity.CENTER_HORIZONTAL);
 		keyboardLayout.setLayoutParams(lp);
 		for (int i = 0; i < keyboardLayout.getChildCount(); i++) {
@@ -1575,7 +1637,7 @@ public class GDActivity extends Activity implements Runnable {
 				LinearLayout.LayoutParams bp = (LinearLayout.LayoutParams) button.getLayoutParams();
 				int spacingPx = Helpers.getDp(p.spacing);
 				int before = spacingPx / 2, after = spacingPx - before;
-				bp.height = Math.max(1, Helpers.getDp(p.rowHeight(buttonHeight)) - spacingPx);
+				bp.height = Math.max(1, rowHeight - spacingPx);
 				bp.setMargins(before, before, after, after);
 				button.setVisibility(p.visible(i * 3 + j) ? View.VISIBLE : View.INVISIBLE);
 				button.setLayoutParams(bp);
@@ -1583,39 +1645,42 @@ public class GDActivity extends Activity implements Runnable {
 		}
 	}
 
-	public int getButtonsLayoutHeight() {
-		return buttonHeight * 3 + KeyboardController.PADDING * 2;
+	/** Camera offset is zero for hidden controls, menus or an expanded scene. */
+	public int getButtonsLayoutHeight(){
+		float density=Global.DISABLE_SCALING?1:Global.density;
+		return Math.round(cameraOffsetPx*2f/Math.max(0.01f,density));
 	}
-
-	// @UiThread
-	public void hideKeyboardLayout() {
-		runOnUiThread(new Runnable() {
-			@Override
-			public void run() {
-				keyboardLayout.setVisibility(android.view.View.GONE);
-				if (keyboardController != null) keyboardLayout.post(keyboardController::releaseAll);
-
-				LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) scrollView.getLayoutParams();
-				params.setMargins(0, 0, 0, 0);
-				scrollView.setLayoutParams(params);
-			}
+	public void setNameEntryKeyboard(boolean active){
+		runOnUiThread(()->{nameEntryKeyboard=active;refreshInputPresentation();});
+	}
+	private void updateKeyboardVisibility(){
+		if(!touchLayoutReady)return;
+		boolean hidden=Settings.isTouchKeyboardHidden();
+		boolean expanded=Settings.isGameViewExpanded();
+		boolean visible=DisplayLayout.keyboardVisible(hidden,menuShown,Settings.isKeyboardInMenuEnabled(),nameEntryKeyboard);
+		keyboardLayout.setVisibility(visible?View.VISIBLE:View.GONE);
+		cameraOffsetPx=DisplayLayout.cameraOffset(keyboardReservePx,visible,menuShown,expanded);
+		LinearLayout.LayoutParams scroll=(LinearLayout.LayoutParams)scrollView.getLayoutParams();
+		int margin=menuShown&&visible?keyboardReservePx:0;
+		if(scroll.bottomMargin!=margin){scroll.setMargins(0,0,0,margin);scrollView.setLayoutParams(scroll);}
+		int height=Math.max(0,frame.getHeight()-safeTop-safeBottom);
+		int desired=DisplayLayout.gameHeight(height,keyboardReservePx,menuShown,hidden,expanded);
+		FrameLayout.LayoutParams game=(FrameLayout.LayoutParams)gameView.getLayoutParams();
+		int layoutHeight=desired>0&&desired!=height?desired:ViewGroup.LayoutParams.MATCH_PARENT;
+		if(game.height!=layoutHeight||game.gravity!=Gravity.CENTER){
+			game.height=layoutHeight;game.gravity=Gravity.CENTER;gameView.setLayoutParams(game);
+		}
+		gameView.postInvalidateOnAnimation();
+	}
+	// Initial construction intentionally hides the keypad before gameplay starts.
+	public void hideKeyboardLayout(){
+		runOnUiThread(()->{
+			if(keyboardLayout==null)return;
+			if(!touchLayoutReady){keyboardLayout.setVisibility(View.GONE);return;}
+			refreshInputPresentation();
 		});
 	}
-
-	// @UiThread
-	public void showKeyboardLayout() {
-		runOnUiThread(new Runnable() {
-			@Override
-			public void run() {
-				applyTouchLayout();
-				keyboardLayout.setVisibility(android.view.View.VISIBLE);
-
-				LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) scrollView.getLayoutParams();
-				params.setMargins(0, 0, 0, Helpers.getDp(getButtonsLayoutHeight()));
-				scrollView.setLayoutParams(params);
-			}
-		});
-	}
+	public void showKeyboardLayout(){refreshInputPresentation();}
 
 	public void openMrgFilePicker() {
 		Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);

@@ -80,6 +80,9 @@ public class Settings {
 			.putInt(INPUT_OPTION,INPUT_OPTION_DEFAULT)
 			.putBoolean("analog_stick",true)
 			.putBoolean("double_simulation",true)
+			.putInt("game_orientation",DisplayLayout.PORTRAIT)
+			.putBoolean("hide_touch_keyboard",false)
+			.putBoolean("expand_game_view",false)
 			.putBoolean("tilt_steering",false)
 			.putString("touch_layout_v1",TouchLayoutProfile.CLASSIC.encode())
 			.putInt("ghost_mode",1)
@@ -162,6 +165,12 @@ public class Settings {
 		setBoolean(LOOK_AHEAD_ENABLED, enabled);
 	}
 
+	public static int getGameOrientation(){return DisplayLayout.orientation(preferences.getInt("game_orientation",DisplayLayout.PORTRAIT));}
+	public static void setGameOrientation(int value){setInt("game_orientation",DisplayLayout.orientation(value));}
+	public static boolean isTouchKeyboardHidden(){return preferences.getBoolean("hide_touch_keyboard",false);}
+	public static void setTouchKeyboardHidden(boolean hidden){setBoolean("hide_touch_keyboard",hidden);}
+	public static boolean isGameViewExpanded(){return preferences.getBoolean("expand_game_view",false);}
+	public static void setGameViewExpanded(boolean expanded){setBoolean("expand_game_view",expanded);}
 	public static boolean isKeyboardInMenuEnabled() {
 		return preferences.getBoolean(KEYBOARD_IN_MENU_ENABLED, KEYBOARD_IN_MENU_ENABLED_DEFAULT);
 	}

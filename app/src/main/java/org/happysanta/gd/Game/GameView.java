@@ -309,6 +309,7 @@ public class GameView extends View {
 		m_lI = m_dI = getScaledHeight();
 		if (m_KZ && m_AZ)
 			m_dI -= 80;
+		if(physEngine!=null)physEngine._caseIV(Math.max(1,Math.min(m_abI,m_dI)));
 		//postInvalidate();
 	}
 
