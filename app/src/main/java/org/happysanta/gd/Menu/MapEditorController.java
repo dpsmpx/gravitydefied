@@ -44,6 +44,8 @@ public class MapEditorController {
     private MapEditorView editorView;
     private int[] rangeClipboard;
     private String lastSearch = "";
+    private static final int LIBRARY_LIMIT=100;
+    private final java.util.concurrent.atomic.AtomicLong readGeneration=new java.util.concurrent.atomic.AtomicLong();
 
     public MapEditorController(MenuScreen mainMenu) {
         this.mainMenu = mainMenu;
@@ -108,27 +110,65 @@ public class MapEditorController {
         home.addItem(new ActionMenuElement(ownerActivity,getString(R.string.back), ActionMenuElement.BACK, getGameMenu()));
     }
 
+    private interface EditorRead<T>{
+        T load(java.util.function.BooleanSupplier current)throws Exception;
+    }
+
+    /** Latest read wins. Only immutable request data crosses to the bounded worker;
+     * the draft and views remain owned by the UI. */
+    private <T> void requestRead(EditorRead<T> read,java.util.function.Consumer<T> result,Runnable failure){
+        if(!ownerLive())return;
+        final Menu menu=getGameMenu();
+        if(menu.isPackSwitchInFlight())return;
+        final long navigation=menu.replayNavigationGeneration(),generation=readGeneration.incrementAndGet();
+        final org.happysanta.gd.Helpers.UiGuard guard=dialogGuard();
+        final java.util.function.BooleanSupplier current=()->ownerActivity.ownsLiveUi()
+                &&ownerActivity.menu==menu&&ownerActivity.levelsManager==levelsManager
+                &&menu.replayNavigationGeneration()==navigation&&readGeneration.get()==generation
+                &&!menu.isPackSwitchInFlight();
+        if(!guard.isValid())return;
+        boolean accepted=menu.submitEditorRead(navigation,()->{
+            if(!current.getAsBoolean())return;
+            T loaded;
+            try{loaded=read.load(current);}
+            catch(Exception ex){
+                ownerActivity.runOnUiThread(()->{
+                    if(current.getAsBoolean()&&guard.isValid())failure.run();
+                });
+                return;
+            }
+            final T value=loaded;
+            ownerActivity.runOnUiThread(()->{
+                if(current.getAsBoolean()&&guard.isValid())result.accept(value);
+            });
+        });
+        if(!accepted&&current.getAsBoolean()&&guard.isValid())failure.run();
+    }
+
     private void showPackList() {
+        renderPackList(null,R.string.please_wait);
+        show(packListScreen);
+        if(getGameMenu().getCurrentMenu()!=packListScreen)return;
+        requestRead(current->levelsManager.getAllInstalledLevels(),
+                installed->renderPackList(installed,0),()->renderPackList(null,R.string.error));
+    }
+
+    private void renderPackList(Level[] installed,int status) {
         packListScreen.clear();
         packListScreen.setTitle(getString(R.string.editor_packs));
-
-        Level[] installed = levelsManager.getAllInstalledLevels();
-        for (final Level level : installed) {
+        if(status!=0)packListScreen.addItem(new TextMenuElement(ownerActivity,getString(status)));
+        if(installed!=null)for (final Level level : installed) {
             String text = level.getName() + "  [" + counts(level) + "]";
             packListScreen.addItem(new EditorActionMenuElement(ownerActivity,text, () -> editPack(level)));
         }
-
+        if(status==R.string.error)packListScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_packs),this::showPackList));
         packListScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_new_pack), this::newPack));
         packListScreen.addItem(new ActionMenuElement(ownerActivity,getString(R.string.back), ActionMenuElement.BACK, getGameMenu()));
-        show(packListScreen);
+        if(getGameMenu().getCurrentMenu()==packListScreen)packListScreen.highlightElement();
     }
 
     private void editCurrentPack() {
-        try {
-            openPack(levelsManager.getCurrentLevel());
-        } catch (Exception e) {
-            showAlert(getString(R.string.error), message(e), null);
-        }
+        openPack(levelsManager.getCurrentLevel());
     }
 
     private void editPack(Level level) {
@@ -140,20 +180,20 @@ public class MapEditorController {
             showAlert(getString(R.string.error), getString(R.string.editor_no_pack), null);
             return;
         }
-
-        try {
-            workingPack = levelsManager.readPack(level);
-            workingLevelId = level.getId();
-            if (workingPack.name == null || workingPack.name.isEmpty()) {
-                workingPack.name = level.getName();
-            }
-            if (workingPack.author == null || workingPack.author.isEmpty()) {
-                workingPack.author = level.getAuthor();
-            }
+        final long id=level.getId();
+        android.widget.Toast.makeText(ownerActivity,R.string.please_wait,android.widget.Toast.LENGTH_SHORT).show();
+        requestRead(current->{
+            Level stored=levelsManager.getLeveL(id);
+            if(stored==null)throw new java.io.IOException("Pack unavailable");
+            Pack loaded=levelsManager.readPack(stored);
+            if(loaded.name==null||loaded.name.isEmpty())loaded.name=stored.getName();
+            if(loaded.author==null||loaded.author.isEmpty())loaded.author=stored.getAuthor();
+            return loaded;
+        },loaded->{
+            workingPack=loaded;
+            workingLevelId=id;
             showPack();
-        } catch (Exception e) {
-            showAlert(getString(R.string.error), message(e), null);
-        }
+        },()->showAlert(getString(R.string.error),getString(R.string.editor_no_pack),null));
     }
 
     private void newPack() {
@@ -465,11 +505,14 @@ public class MapEditorController {
     }
 
     private void openLibrary() {
+        renderLibraryRows(null,0);
         show(libraryScreen);
         searchTracks();
     }
 
     private void searchTracks() {
+        // Do not allow an older search result to rebuild the screen beneath a new dialog.
+        readGeneration.incrementAndGet();
         askText(getString(R.string.editor_search_title), lastSearch, value -> {
             lastSearch = value.trim();
             renderLibrary();
@@ -477,76 +520,67 @@ public class MapEditorController {
     }
 
     private void renderLibrary() {
+        final String query=lastSearch,needle=query.toLowerCase(Locale.ROOT);
+        final long draftId=workingLevelId;
+        final String[] difficulty=getStringArray(R.array.difficulty);
+        // Inspect only the UI-owned draft here. The worker never traverses its mutable lists.
+        final ArrayList<TrackRef> local=new ArrayList<>();
+        if(workingPack!=null)collectTracks(local,workingPack.name,workingPack,needle,difficulty);
+        renderLibraryRows(null,R.string.please_wait);
+        requestRead(current->findTracks(needle,draftId,difficulty,local,current),
+                rows->renderLibraryRows(rows,0),()->renderLibraryRows(null,R.string.error));
+    }
+
+    private void renderLibraryRows(ArrayList<TrackRef> results,int status) {
         libraryScreen.clear();
         libraryScreen.setTitle(getString(R.string.editor_track_library));
-        libraryScreen.addItem(new BigTextMenuElement(
+        libraryScreen.addItem(new BigTextMenuElement(ownerActivity,
                 getString(R.string.editor_library_hint) + "\n" +
                 getString(R.string.editor_search_for) + ": " + safe(lastSearch)
         ));
-
-        ArrayList<TrackRef> results = findTracks(lastSearch);
-        if (results.isEmpty()) {
-            libraryScreen.addItem(new TextMenuElement(ownerActivity,getString(R.string.editor_no_tracks_found)));
-        } else {
-            for (final TrackRef result : results) {
+        if(status!=0)libraryScreen.addItem(new TextMenuElement(ownerActivity,getString(status)));
+        if(results!=null){
+            if(results.isEmpty())libraryScreen.addItem(new TextMenuElement(ownerActivity,getString(R.string.editor_no_tracks_found)));
+            else for(final TrackRef result:results){
                 libraryScreen.addItem(new EditorActionMenuElement(ownerActivity,
-                        result.packName + " / " + result.difficulty + " / " + result.track.name,
-                        () -> addLibraryTrack(result)
-                ));
+                        result.packName+" / "+result.difficulty+" / "+result.track.name,
+                        ()->addLibraryTrack(result)));
             }
         }
-
         libraryScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_new_search), this::searchTracks));
         libraryScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_download_mods), this::openModsFromLibrary));
         libraryScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.install_mrg), this::importMrg));
         libraryScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.back), () -> show(packScreen)));
+        if(getGameMenu().getCurrentMenu()==libraryScreen)libraryScreen.highlightElement();
     }
 
-    private ArrayList<TrackRef> findTracks(String query) {
-        String needle = query == null ? "" : query.toLowerCase(Locale.ROOT);
-        ArrayList<TrackRef> result = new ArrayList<>();
-        String[] difficulty = getStringArray(R.array.difficulty);
-
-        if (workingPack != null) {
-            for (int group = 0; group < LevelPackEditor.GROUPS; group++) {
-                for (int i = 0; i < workingPack.groups[group].size(); i++) {
-                    Track track = workingPack.groups[group].get(i);
-                    if (needle.isEmpty() || track.name.toLowerCase(Locale.ROOT).contains(needle)) {
-                        result.add(new TrackRef(
-                                workingPack.name,
-                                difficulty[group],
-                                track,
-                                group,
-                                i
-                        ));
-                    }
-                }
+    private static void collectTracks(ArrayList<TrackRef> result,String packName,Pack source,String needle,String[] difficulty){
+        for(int group=0;group<LevelPackEditor.GROUPS;group++){
+            for(int i=0;i<source.groups[group].size();i++){
+                if(result.size()>=LIBRARY_LIMIT)return;
+                Track track=source.groups[group].get(i);
+                if(needle.isEmpty()||track.name.toLowerCase(Locale.ROOT).contains(needle))
+                    result.add(new TrackRef(packName,difficulty[group],track,group,i));
             }
         }
+    }
 
-        Level[] packs = levelsManager.getAllInstalledLevels();
-        for (Level pack : packs) {
-            if (pack.getId() == workingLevelId) {
-                continue;
-            }
-
-            try {
-                Pack source = levelsManager.readPack(pack);
-                for (int group = 0; group < LevelPackEditor.GROUPS; group++) {
-                    for (int i = 0; i < source.groups[group].size(); i++) {
-                        Track track = source.groups[group].get(i);
-                        if (needle.isEmpty() || track.name.toLowerCase(Locale.ROOT).contains(needle)) {
-                            result.add(new TrackRef(pack.getName(), difficulty[group], track, group, i));
-                            if (result.size() >= 100) {
-                                return result;
-                            }
-                        }
-                    }
-                }
-            } catch (Exception ignored) {
+    private ArrayList<TrackRef> findTracks(String needle,long draftId,String[] difficulty,
+                                          ArrayList<TrackRef> local,java.util.function.BooleanSupplier current){
+        ArrayList<TrackRef> result=new ArrayList<>(local);
+        if(result.size()>=LIBRARY_LIMIT||!current.getAsBoolean())return result;
+        Level[] packs=levelsManager.getAllInstalledLevels();
+        for(Level pack:packs){
+            if(!current.getAsBoolean()||result.size()>=LIBRARY_LIMIT)break;
+            if(pack.getId()==draftId)continue;
+            try{
+                Pack source=levelsManager.readPack(pack);
+                if(!current.getAsBoolean())break;
+                collectTracks(result,pack.getName(),source,needle,difficulty);
+            }catch(Exception ignored){
+                // One unavailable pack must not hide matches from the remaining packs.
             }
         }
-
         return result;
     }
 

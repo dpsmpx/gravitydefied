@@ -91,6 +91,9 @@ public class Menu
 	public boolean submitReplayLibraryRead(long navigation,Runnable read){
 		return menuReads.submit(navigation,read);
 	}
+	boolean submitEditorRead(long navigation,Runnable read){
+		return menuReads.submit(navigation,read);
+	}
 	public void cancelTrackStart(){trackStartGeneration.incrementAndGet();}
 	public void wakeLoop(){menuLoop.signal();}
 	private volatile Loader.RestorePoint editorOriginal;
