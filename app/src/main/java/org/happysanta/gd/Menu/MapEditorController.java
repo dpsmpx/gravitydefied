@@ -28,6 +28,7 @@ public class MapEditorController {
 
     public final MenuScreen home;
 
+    private final GDActivity ownerActivity;
     private final MenuScreen mainMenu;
     private final MenuScreen packListScreen;
     private final MenuScreen packScreen;
@@ -46,7 +47,8 @@ public class MapEditorController {
 
     public MapEditorController(MenuScreen mainMenu) {
         this.mainMenu = mainMenu;
-        this.levelsManager = getGDActivity().levelsManager;
+        this.ownerActivity = mainMenu.ownerActivity;
+        this.levelsManager = ownerActivity.levelsManager;
 
         home = new MenuScreen(getString(R.string.map_editor), mainMenu);
         packListScreen = new MenuScreen(getString(R.string.editor_packs), home);
@@ -56,6 +58,21 @@ public class MapEditorController {
         trackEditorScreen = new MenuScreen(getString(R.string.editor_track_editor), trackScreen);
 
         buildHome();
+    }
+
+    private GDActivity getGDActivity(){return ownerActivity;}
+    private Menu getGameMenu(){return ownerActivity.menu;}
+    private String getString(int resource){return ownerActivity.getString(resource);}
+    private String[] getStringArray(int resource){return ownerActivity.getResources().getStringArray(resource);}
+    private boolean ownerLive(){
+        return ownerActivity.ownsLiveUi()&&ownerActivity.menu!=null
+                &&ownerActivity.menu.mapEditorController==this&&ownerActivity.levelsManager==levelsManager;
+    }
+    private void showAlert(String title,String message,Runnable listener){
+        org.happysanta.gd.Helpers.showAlert(ownerActivity,this::ownerLive,title,message,listener);
+    }
+    private void showConfirm(String title,String message,Runnable ok,Runnable cancel){
+        org.happysanta.gd.Helpers.showConfirm(ownerActivity,this::ownerLive,title,message,ok,cancel);
     }
 
     /** Preserve any in-memory draft model across a presentation-only rebuild. */
@@ -72,12 +89,12 @@ public class MapEditorController {
     private void buildHome() {
         home.clear();
         home.setTitle(getString(R.string.map_editor));
-        home.addItem(new EditorActionMenuElement(getString(R.string.editor_edit_pack), this::showPackList));
-        home.addItem(new EditorActionMenuElement(getString(R.string.editor_edit_current), this::editCurrentPack));
-        home.addItem(new EditorActionMenuElement(getString(R.string.editor_new_pack), this::newPack));
-        home.addItem(new EditorActionMenuElement(getString(R.string.editor_download_mods), this::openMods));
-        home.addItem(new EditorActionMenuElement(getString(R.string.install_mrg), this::importMrg));
-        home.addItem(new ActionMenuElement(getString(R.string.back), ActionMenuElement.BACK, getGameMenu()));
+        home.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_edit_pack), this::showPackList));
+        home.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_edit_current), this::editCurrentPack));
+        home.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_new_pack), this::newPack));
+        home.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_download_mods), this::openMods));
+        home.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.install_mrg), this::importMrg));
+        home.addItem(new ActionMenuElement(ownerActivity,getString(R.string.back), ActionMenuElement.BACK, getGameMenu()));
     }
 
     private void showPackList() {
@@ -87,11 +104,11 @@ public class MapEditorController {
         Level[] installed = levelsManager.getAllInstalledLevels();
         for (final Level level : installed) {
             String text = level.getName() + "  [" + counts(level) + "]";
-            packListScreen.addItem(new EditorActionMenuElement(text, () -> editPack(level)));
+            packListScreen.addItem(new EditorActionMenuElement(ownerActivity,text, () -> editPack(level)));
         }
 
-        packListScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_new_pack), this::newPack));
-        packListScreen.addItem(new ActionMenuElement(getString(R.string.back), ActionMenuElement.BACK, getGameMenu()));
+        packListScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_new_pack), this::newPack));
+        packListScreen.addItem(new ActionMenuElement(ownerActivity,getString(R.string.back), ActionMenuElement.BACK, getGameMenu()));
         show(packListScreen);
     }
 
@@ -147,30 +164,30 @@ public class MapEditorController {
                 getString(R.string.editor_author) + ": " + safe(workingPack.author) + "\n" +
                 getString(R.string.editor_tracks) + ": " + counts(workingPack)
         ));
-        packScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_rename_pack), this::renamePack));
-        packScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_edit_author), this::renameAuthor));
-        packScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_add_track), this::addTrack));
+        packScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_rename_pack), this::renamePack));
+        packScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_edit_author), this::renameAuthor));
+        packScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_add_track), this::addTrack));
 
         String[] groups = getStringArray(R.array.difficulty);
         for (int group = 0; group < LevelPackEditor.GROUPS; group++) {
-            packScreen.addItem(new TextMenuElement(groups[group]));
+            packScreen.addItem(new TextMenuElement(ownerActivity,groups[group]));
             final int groupIndex = group;
             for (int i = 0; i < workingPack.groups[group].size(); i++) {
                 final int trackIndex = i;
                 Track track = workingPack.groups[group].get(i);
-                packScreen.addItem(new EditorActionMenuElement(
+                packScreen.addItem(new EditorActionMenuElement(ownerActivity,
                         (trackIndex + 1) + ". " + safe(track.name),
                         () -> showTrack(groupIndex, trackIndex)
                 ));
             }
         }
 
-        packScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_track_library), this::openLibrary));
-        packScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_export_draft), () -> getGDActivity().openMrgDraftExportPicker(workingPack.copy())));
-        packScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_save_copy), () -> savePack(false, true)));
-        if(workingLevelId>0)packScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_overwrite), this::confirmOverwrite));
-        packScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_use_pack), this::usePack));
-        packScreen.addItem(new EditorActionMenuElement(getString(R.string.back), () -> show(home)));
+        packScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_track_library), this::openLibrary));
+        packScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_export_draft), () -> getGDActivity().openMrgDraftExportPicker(workingPack.copy())));
+        packScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_save_copy), () -> savePack(false, true)));
+        if(workingLevelId>0)packScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_overwrite), this::confirmOverwrite));
+        packScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_use_pack), this::usePack));
+        packScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.back), () -> show(home)));
         show(packScreen);
     }
 
@@ -193,14 +210,14 @@ public class MapEditorController {
                 getString(R.string.editor_start_finish) + ": " +
                 (track.startIndex + 1) + " / " + (track.finishIndex + 1)
         ));
-        trackScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_edit_track), this::openTrackEditor));
-        trackScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_rename_track), this::renameTrack));
-        trackScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_move_track), this::moveTrack));
-        trackScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_move_up), () -> moveTrackOrder(-1)));
-        trackScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_move_down), () -> moveTrackOrder(1)));
-        trackScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_duplicate_track), this::duplicateTrack));
-        trackScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_delete_track), this::deleteTrack));
-        trackScreen.addItem(new EditorActionMenuElement(getString(R.string.back), () -> show(packScreen)));
+        trackScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_edit_track), this::openTrackEditor));
+        trackScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_rename_track), this::renameTrack));
+        trackScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_move_track), this::moveTrack));
+        trackScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_move_up), () -> moveTrackOrder(-1)));
+        trackScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_move_down), () -> moveTrackOrder(1)));
+        trackScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_duplicate_track), this::duplicateTrack));
+        trackScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_delete_track), this::deleteTrack));
+        trackScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.back), () -> show(packScreen)));
         show(trackScreen);
     }
 
@@ -212,36 +229,36 @@ public class MapEditorController {
 
         trackEditorScreen.clear();
         trackEditorScreen.setTitle(safe(track.name));
-        trackEditorScreen.addItem(new TextMenuElement(getString(R.string.editor_canvas_hint)));
+        trackEditorScreen.addItem(new TextMenuElement(ownerActivity,getString(R.string.editor_canvas_hint)));
         trackEditorScreen.addItem(new EditorViewMenuElement(editorView));
-        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_undo), () -> {
+        trackEditorScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_undo), () -> {
             if (!editorView.undo()) showAlert(getString(R.string.editor_undo), getString(R.string.editor_history_empty), null);
         }));
-        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_redo), () -> {
+        trackEditorScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_redo), () -> {
             if (!editorView.redo()) showAlert(getString(R.string.editor_redo), getString(R.string.editor_history_empty), null);
         }));
-        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_select_mode), () -> setEditorMode(MapEditorView.MODE_SELECT)));
-        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_add_mode), () -> setEditorMode(MapEditorView.MODE_ADD)));
-        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_delete_mode), () -> setEditorMode(MapEditorView.MODE_DELETE)));
-        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_range_start), () -> editResult(editorView.markRange())));
-        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_range_clear), editorView::clearRange));
-        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_copy_range), () -> {if(editorView.copyRange())rangeClipboard=editorView.getClipboard();else editResult(false);}));
-        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_paste_range), () -> editResult(editorView.pasteRange())));
-        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_mirror_x), () -> editResult(editorView.transformRange(true,true,0,0))));
-        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_mirror_y), () -> editResult(editorView.transformRange(true,false,0,0))));
-        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_translate), () -> askPair(R.string.editor_translate, "0,0", (x,y) -> editResult(editorView.transformRange(false,false,x,y)))));
-        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_grid), this::chooseGrid));
-        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_marker_heights), () -> askPair(R.string.editor_marker_heights, track.startY+","+track.finishY, (x,y) -> editResult(editorView.setMarkerHeights(x,y)))));
-        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_validate), () -> validateTrack(track,false)));
-        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_test), () -> validateTrack(track,true)));
-        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_generate), this::generateTrack));
-        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_set_start), this::setStartMarker));
-        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_set_finish), this::setFinishMarker));
-        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_zoom_in), () -> editorView.zoomBy(1.35f)));
-        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_zoom_out), () -> editorView.zoomBy(0.74f)));
-        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_fit), editorView::fitTrack));
-        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_save_track), () -> showTrack(workingGroup, workingTrack)));
-        trackEditorScreen.addItem(new EditorActionMenuElement(getString(R.string.back), () -> show(trackScreen)));
+        trackEditorScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_select_mode), () -> setEditorMode(MapEditorView.MODE_SELECT)));
+        trackEditorScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_add_mode), () -> setEditorMode(MapEditorView.MODE_ADD)));
+        trackEditorScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_delete_mode), () -> setEditorMode(MapEditorView.MODE_DELETE)));
+        trackEditorScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_range_start), () -> editResult(editorView.markRange())));
+        trackEditorScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_range_clear), editorView::clearRange));
+        trackEditorScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_copy_range), () -> {if(editorView.copyRange())rangeClipboard=editorView.getClipboard();else editResult(false);}));
+        trackEditorScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_paste_range), () -> editResult(editorView.pasteRange())));
+        trackEditorScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_mirror_x), () -> editResult(editorView.transformRange(true,true,0,0))));
+        trackEditorScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_mirror_y), () -> editResult(editorView.transformRange(true,false,0,0))));
+        trackEditorScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_translate), () -> askPair(R.string.editor_translate, "0,0", (x,y) -> editResult(editorView.transformRange(false,false,x,y)))));
+        trackEditorScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_grid), this::chooseGrid));
+        trackEditorScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_marker_heights), () -> askPair(R.string.editor_marker_heights, track.startY+","+track.finishY, (x,y) -> editResult(editorView.setMarkerHeights(x,y)))));
+        trackEditorScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_validate), () -> validateTrack(track,false)));
+        trackEditorScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_test), () -> validateTrack(track,true)));
+        trackEditorScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_generate), this::generateTrack));
+        trackEditorScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_set_start), this::setStartMarker));
+        trackEditorScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_set_finish), this::setFinishMarker));
+        trackEditorScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_zoom_in), () -> editorView.zoomBy(1.35f)));
+        trackEditorScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_zoom_out), () -> editorView.zoomBy(0.74f)));
+        trackEditorScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_fit), editorView::fitTrack));
+        trackEditorScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_save_track), () -> showTrack(workingGroup, workingTrack)));
+        trackEditorScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.back), () -> show(trackScreen)));
         show(trackEditorScreen);
     }
 
@@ -260,9 +277,13 @@ public class MapEditorController {
     }
     private void chooseGrid(){
         GDActivity gd=getGDActivity();
-        gd.runOnUiThread(() -> new AlertDialog.Builder(gd).setTitle(R.string.editor_grid)
-                .setItems(new String[]{"0","1","5","10","20"},(d,i)->editorView.setGrid(new int[]{0,1,5,10,20}[i]))
-                .setNegativeButton(android.R.string.cancel,null).show());
+        final MapEditorView view=editorView;
+        gd.runOnUiThread(() -> {
+            if(!ownerLive()||view!=editorView)return;
+            new AlertDialog.Builder(gd).setTitle(R.string.editor_grid)
+                .setItems(new String[]{"0","1","5","10","20"},(d,i)->{if(ownerLive()&&view==editorView)view.setGrid(new int[]{0,1,5,10,20}[i]);})
+                .setNegativeButton(android.R.string.cancel,null).show();
+        });
     }
     private void generateTrack(){
         askText(getString(R.string.editor_seed),"42",value -> {
@@ -453,20 +474,20 @@ public class MapEditorController {
 
         ArrayList<TrackRef> results = findTracks(lastSearch);
         if (results.isEmpty()) {
-            libraryScreen.addItem(new TextMenuElement(getString(R.string.editor_no_tracks_found)));
+            libraryScreen.addItem(new TextMenuElement(ownerActivity,getString(R.string.editor_no_tracks_found)));
         } else {
             for (final TrackRef result : results) {
-                libraryScreen.addItem(new EditorActionMenuElement(
+                libraryScreen.addItem(new EditorActionMenuElement(ownerActivity,
                         result.packName + " / " + result.difficulty + " / " + result.track.name,
                         () -> addLibraryTrack(result)
                 ));
             }
         }
 
-        libraryScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_new_search), this::searchTracks));
-        libraryScreen.addItem(new EditorActionMenuElement(getString(R.string.editor_download_mods), this::openModsFromLibrary));
-        libraryScreen.addItem(new EditorActionMenuElement(getString(R.string.install_mrg), this::importMrg));
-        libraryScreen.addItem(new EditorActionMenuElement(getString(R.string.back), () -> show(packScreen)));
+        libraryScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_new_search), this::searchTracks));
+        libraryScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_download_mods), this::openModsFromLibrary));
+        libraryScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.install_mrg), this::importMrg));
+        libraryScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.back), () -> show(packScreen)));
     }
 
     private ArrayList<TrackRef> findTracks(String query) {
@@ -610,6 +631,7 @@ public class MapEditorController {
     private void askText(String title, String value, final TextCallback callback) {
         GDActivity activity = getGDActivity();
         activity.runOnUiThread(() -> {
+            if(!ownerLive())return;
             final EditText input = new EditText(activity);
             input.setSingleLine(true);
             input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
@@ -620,6 +642,7 @@ public class MapEditorController {
                     .setTitle(title)
                     .setView(input)
                     .setPositiveButton(getString(R.string.ok), (dialog, which) -> {
+                        if(!ownerLive())return;
                         String text = input.getText().toString().trim();
                         if (text.isEmpty()) {
                             text = getString(R.string.editor_new_track);
@@ -634,19 +657,20 @@ public class MapEditorController {
     }
 
     private void chooseGroup(final GroupCallback callback) {
+        if(!ownerLive())return;
         final String[] groups = getStringArray(R.array.difficulty);
         new AlertDialog.Builder(getGDActivity())
                 .setTitle(getString(R.string.editor_choose_difficulty))
                 .setSingleChoiceItems(groups, -1, (dialog, which) -> {
                     dialog.dismiss();
-                    callback.onGroup(which);
+                    if(ownerLive())callback.onGroup(which);
                 })
                 .setNegativeButton(getString(R.string.cancel), null)
                 .show();
     }
 
     private void show(MenuScreen screen) {
-        getGameMenu().setCurrentMenu(screen, false);
+        if(ownerLive())getGameMenu().setCurrentMenu(screen, false);
     }
 
     private String counts(Level level) {
