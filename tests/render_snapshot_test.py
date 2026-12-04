@@ -219,3 +219,20 @@ assert "screen.contentRevision()==revision" in editor and "menu.replayNavigation
 assert "workingPack==pack&&workingGroup==group&&workingTrack==track" in editor
 assert "if(guard.isValid())callback.onGroup(which);" in editor
 print("Pack detail instance and editor dialog context contracts PASS")
+
+# Editor reads must be coalesced, guarded, and never decode installed packs on the UI.
+editor_read=editor.split("private <T> void requestRead(",1)[1].split("private void showPackList()",1)[0]
+assert "menu.submitEditorRead(navigation," in editor_read
+assert "readGeneration.get()==generation" in editor_read and "menu.replayNavigationGeneration()==navigation" in editor_read
+assert editor_read.count("current.getAsBoolean()&&guard.isValid()")>=2
+assert "if(!current.getAsBoolean())return;" in editor_read
+assert editor_read.index("menu.submitEditorRead(navigation,")<editor_read.index("read.load(current)")<editor_read.index("ownerActivity.runOnUiThread(")
+open_pack=editor.split("private void openPack(Level level)",1)[1].split("private void newPack()",1)[0]
+assert open_pack.index("requestRead(current->")<open_pack.index("levelsManager.readPack(stored)")<open_pack.index("},loaded->")<open_pack.index("workingPack=loaded;")
+library_read=editor.split("private ArrayList<TrackRef> findTracks(",1)[1].split("private void addLibraryTrack(",1)[0]
+assert "workingPack" not in library_read and "workingLevelId" not in library_read
+assert "if(!current.getAsBoolean()||result.size()>=LIBRARY_LIMIT)break;" in library_read
+assert "private static final int LIBRARY_LIMIT=100;" in editor and "if(result.size()>=LIBRARY_LIMIT)return;" in editor
+assert "requestRead(current->levelsManager.getAllInstalledLevels()" in editor
+assert "boolean submitEditorRead(long navigation,Runnable read)" in menu
+print("Bounded editor read and library search contracts PASS")
