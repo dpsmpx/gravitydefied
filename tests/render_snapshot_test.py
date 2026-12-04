@@ -107,3 +107,37 @@ assert "menu.getCurrentMenu().getLayout()!=layout" in activity
 assert "if(parent!=scrollView)return;" in activity
 assert "if(!ownsLiveUi()||menuShown)return;" in activity
 print("Render snapshot, owner isolation and live settings presentation contracts PASS")
+
+# Dialog publication and callbacks must retain their originating Activity/manager/menu.
+dialog_helpers=helpers.split("public interface UiGuard",1)[1].split("public static boolean isSDK11OrHigher()",1)[0]
+assert "owner.ownsLiveUi()" in dialog_helpers and "guard.isValid()" in dialog_helpers
+assert dialog_helpers.count("owner.runOnUiThread(() -> {")==2
+assert dialog_helpers.count("if (!dialogOwnerLive(owner, guard)) return;")==2
+assert dialog_helpers.count("new AlertDialog.Builder(owner)")==2
+assert dialog_helpers.count("deliverDialogAction(owner, guard,")==5
+assert "if (action != null && dialogOwnerLive(owner, guard)) action.run();" in dialog_helpers
+assert "Helpers.showAlert(activityOwner,()->activityOwner.menu==this" in menu
+assert "Helpers.showConfirm(activityOwner,()->activityOwner.menu==this" in menu
+manager=(root.parent/"Storage/LevelsManager.java").read_text()
+assert "Helpers.showAlert(owner,this::ownerLive" in manager
+logs=activity.split("public void sendKeyboardLogs()",1)[1].split("private class ButtonCoords",1)[0]
+assert logs.count("runOnUiThread(() -> {")==2
+assert logs.index("if (!ownsLiveUi()) return;")<logs.index("progressDialog.dismiss()")<logs.index("keyboardController.clearLogBuffer()")
+assert "Helpers.showAlert(this, null," in logs
+print("Dialog owner publication and callback contracts PASS")
+
+# Direct replay-library and recovery dialog actions must revalidate their captured context.
+assert "import org.happysanta.gd.Helpers;" in menu
+library=activity.split("private boolean replayLibraryLive(",1)[1].split("private void launchReplayPicker(",1)[0]
+for guard in ("ownsLiveUi()", "menu == ownerMenu", "ownerMenu.getCurrentMenu() == screen", "levelLoader == loader", "levelsManager == manager", "loader.getSelectionRevision() == revision", "libraryGeneration.get() == generation"):
+    assert guard in library
+assert library.index("libraryGeneration.incrementAndGet()")<library.index("loader.readReplayTrack(")
+assert library.count("replayLibraryLive(ownerMenu,screen,loader,manager,revision,opening)")>=3
+assert library.count("replayLibraryLive(ownerMenu,screen,loader,manager,revision,generation)")>=2
+picker=activity.split("private void launchReplayPicker(",1)[1].split("private void showReplayResult(",1)[0]
+assert "if (!ownsLiveUi() || pendingReplayIdentity != null) return;" in picker
+assert "if(gd.ownsLiveUi()&&currentFinishRead(gd,manager))requestClassicFinishScores" in menu
+assert "gd.levelsManager==manager&&packRecoveryRequired&&!packSwitchInFlight" in menu
+assert "if(ownerLive())gd.openMrgFilePicker();" in manager
+assert "if(ownerLive())downloadLevelFrom(level,callback,fallback);" in manager
+print("Direct dialog and replay library owner contracts PASS")

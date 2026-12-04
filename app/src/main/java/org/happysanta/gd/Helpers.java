@@ -2,7 +2,6 @@ package org.happysanta.gd;
 
 import android.app.AlertDialog;
 import android.content.Context;
-import android.content.DialogInterface;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
@@ -218,51 +217,53 @@ public class Helpers {
 		return System.currentTimeMillis() / 1000L;
 	}
 
-	public static void showAlert(String title, String message, final Runnable listener) {
-		Context context = getGDActivity();
-		AlertDialog alertDialog = new AlertDialog.Builder(context)
-				.setTitle(title)
-				.setMessage(message)
-				.setPositiveButton(getString(R.string.ok), new DialogInterface.OnClickListener() {
-					@Override
-					public void onClick(DialogInterface dialog, int which) {
-						if (listener != null) listener.run();
-					}
-				})
-				.setOnCancelListener(new DialogInterface.OnCancelListener() {
-					@Override
-					public void onCancel(DialogInterface dialog) {
-						if (listener != null) listener.run();
-					}
-				})
-				.create();
-		alertDialog.show();
+	/** Additional owner identity check, evaluated only on the main thread. */
+	public interface UiGuard {
+		boolean isValid();
 	}
 
-	public static void showConfirm(String title, String message, final Runnable onOk, final Runnable onCancel) {
-		Context context = getGDActivity();
-		AlertDialog.Builder alert = new AlertDialog.Builder(context)
-				.setTitle(title)
-				.setMessage(message)
-				.setPositiveButton(getString(R.string.ok), new DialogInterface.OnClickListener() {
-					@Override
-					public void onClick(DialogInterface dialog, int which) {
-						if (onOk != null) onOk.run();
-					}
-				})
-				.setNegativeButton(getString(R.string.cancel), new DialogInterface.OnClickListener() {
-					@Override
-					public void onClick(DialogInterface dialog, int which) {
-						if (onCancel != null) onCancel.run();
-					}
-				})
-				.setOnCancelListener(new DialogInterface.OnCancelListener() {
-					@Override
-					public void onCancel(DialogInterface dialog) {
-						if (onCancel != null) onCancel.run();
-					}
-				});
-		alert.show();
+	private static boolean dialogOwnerLive(GDActivity owner, UiGuard guard) {
+		return owner != null && owner.ownsLiveUi() && (guard == null || guard.isValid());
+	}
+
+	private static void deliverDialogAction(GDActivity owner, UiGuard guard, Runnable action) {
+		if (action != null && dialogOwnerLive(owner, guard)) action.run();
+	}
+
+	public static void showAlert(String title, String message, Runnable listener) {
+		showAlert(getGDActivity(), null, title, message, listener);
+	}
+
+	public static void showAlert(GDActivity owner, UiGuard guard, String title, String message, Runnable listener) {
+		if (owner == null) return;
+		owner.runOnUiThread(() -> {
+			if (!dialogOwnerLive(owner, guard)) return;
+			new AlertDialog.Builder(owner)
+					.setTitle(title)
+					.setMessage(message)
+					.setPositiveButton(R.string.ok, (dialog, which) -> deliverDialogAction(owner, guard, listener))
+					.setOnCancelListener(dialog -> deliverDialogAction(owner, guard, listener))
+					.show();
+		});
+	}
+
+	public static void showConfirm(String title, String message, Runnable onOk, Runnable onCancel) {
+		showConfirm(getGDActivity(), null, title, message, onOk, onCancel);
+	}
+
+	public static void showConfirm(GDActivity owner, UiGuard guard, String title, String message,
+	                               Runnable onOk, Runnable onCancel) {
+		if (owner == null) return;
+		owner.runOnUiThread(() -> {
+			if (!dialogOwnerLive(owner, guard)) return;
+			new AlertDialog.Builder(owner)
+					.setTitle(title)
+					.setMessage(message)
+					.setPositiveButton(R.string.ok, (dialog, which) -> deliverDialogAction(owner, guard, onOk))
+					.setNegativeButton(R.string.cancel, (dialog, which) -> deliverDialogAction(owner, guard, onCancel))
+					.setOnCancelListener(dialog -> deliverDialogAction(owner, guard, onCancel))
+					.show();
+		});
 	}
 
 	public static boolean isSDK11OrHigher() {

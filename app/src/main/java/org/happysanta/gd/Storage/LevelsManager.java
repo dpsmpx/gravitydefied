@@ -113,12 +113,7 @@ public class LevelsManager {
 	}
 	private String getString(int resource){return owner.getString(resource);}
 	private void showAlert(String title,String message,Runnable listener){
-		owner.runOnUiThread(()->{
-			if(!ownerLive())return;
-			new AlertDialog.Builder(owner).setTitle(title).setMessage(message)
-				.setPositiveButton(R.string.ok,(d,w)->{if(listener!=null&&ownerLive())listener.run();})
-				.setOnCancelListener(d->{if(listener!=null&&ownerLive())listener.run();}).show();
-		});
+		org.happysanta.gd.Helpers.showAlert(owner,this::ownerLive,title,message,listener);
 	}
 
 	public long getCurrentId() {
@@ -764,12 +759,13 @@ public class LevelsManager {
 						(fallback==null?"":"\n\n"+gd.getString(R.string.mrg_mirror_notice)))
 				.setNegativeButton(android.R.string.cancel,null)
 				.setNeutralButton(R.string.mrg_manual_source,(d,w)->{
+					if(!ownerLive())return;
 					try{gd.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
 							Uri.parse("https://gdmod.ru/tracks/")));}
 					catch(Exception e){showAlert(getString(R.string.error),getString(R.string.mrg_manual_hint),null);}
 				});
-		if(fallback!=null)dialog.setPositiveButton(R.string.mrg_mirror_retry,(d,w)->downloadLevelFrom(level,callback,fallback));
-		else dialog.setPositiveButton(R.string.install_mrg,(d,w)->gd.openMrgFilePicker());
+		if(fallback!=null)dialog.setPositiveButton(R.string.mrg_mirror_retry,(d,w)->{if(ownerLive())downloadLevelFrom(level,callback,fallback);});
+		else dialog.setPositiveButton(R.string.install_mrg,(d,w)->{if(ownerLive())gd.openMrgFilePicker();});
 		dialog.show();
 	}
 
