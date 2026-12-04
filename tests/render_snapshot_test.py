@@ -236,3 +236,13 @@ assert "private static final int LIBRARY_LIMIT=100;" in editor and "if(result.si
 assert "requestRead(current->levelsManager.getAllInstalledLevels()" in editor
 assert "boolean submitEditorRead(long navigation,Runnable read)" in menu
 print("Bounded editor read and library search contracts PASS")
+
+# Editor lists have bounded live rows, not just deferred unbounded creation.
+assert "EditorPage page=new EditorPage(installed.length,requestedPage);" in editor
+assert "EditorPage page=new EditorPage(workingPack.totalTracks(),packPage);" in editor
+assert "EditorPage page=new EditorPage(results.size(),requestedPage);" in editor
+assert "for(int i=page.start;i<page.end;i++)" in editor
+assert "int first=Math.max(0,page.start-offset),last=Math.min(size,page.end-offset);" in editor
+assert "packPage=EditorPage.forItem(ordinal);" in editor
+assert "screen.contentRevision()==revision" in editor and "select.accept(page.index+1)" in editor
+print("Bounded editor page view construction contracts PASS")
