@@ -42,6 +42,39 @@ public final class EditorGeometry {
         return valid(xy)&&start>=0&&finish>start&&finish<xy.length/2
                 &&Math.abs((long)startY)<=LIMIT&&Math.abs((long)finishY)<=LIMIT;
     }
+    public enum Validation { INVALID, OK, WARNING }
+    /** Scan the live UI-owned geometry directly. No temporary full coordinate array. */
+    public static Validation inspect(int count,java.util.function.IntUnaryOperator x,
+            java.util.function.IntUnaryOperator y,int start,int finish,int startY,int finishY){
+        if(count<2||count>MAX_POINTS||start<0||finish<=start||finish>=count
+                ||Math.abs((long)startY)>LIMIT||Math.abs((long)finishY)>LIMIT)return Validation.INVALID;
+        boolean warn=start==0||start>=count-2;
+        int previousX=0,previousY=0;
+        for(int i=0;i<count;i++){
+            int px=x.applyAsInt(i),py=y.applyAsInt(i);
+            if(Math.abs((long)px)>LIMIT||Math.abs((long)py)>LIMIT
+                    ||i>0&&px<=previousX)return Validation.INVALID;
+            if(i==start&&startY-py<8)warn=true;
+            if(i>0&&Math.abs(py-previousY)>2L*(px-previousX))warn=true;
+            previousX=px;previousY=py;
+        }
+        return warn?Validation.WARNING:Validation.OK;
+    }
+    /** Validate all points as before, but allocate only the selected range. */
+    public static int[] copy(int count,java.util.function.IntUnaryOperator x,
+            java.util.function.IntUnaryOperator y,int lo,int hi){
+        if(count<2||count>MAX_POINTS||lo<0||hi<lo||hi>=count)return null;
+        int[] clip=new int[2*(hi-lo+1)];
+        int previousX=0;
+        for(int i=0;i<count;i++){
+            int px=x.applyAsInt(i),py=y.applyAsInt(i);
+            if(Math.abs((long)px)>LIMIT||Math.abs((long)py)>LIMIT
+                    ||i>0&&px<=previousX)return null;
+            if(i>=lo&&i<=hi){clip[2*(i-lo)]=px;clip[2*(i-lo)+1]=py;}
+            previousX=px;
+        }
+        return clip;
+    }
     private static boolean range(int[] xy,int lo,int hi) {return valid(xy)&&lo>=0&&hi>=lo&&hi<xy.length/2;}
     public static int[] copy(int[] xy,int lo,int hi) {
         if(!range(xy,lo,hi)) return null;

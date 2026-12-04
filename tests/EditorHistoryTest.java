@@ -35,7 +35,25 @@ public class EditorHistoryTest {
         yes(!many.canUndo());
         yes(many.retainedBytes()==32L*2*before.length);
     }
+    private static void directRecord(){
+        EditorHistory h=new EditorHistory(3);
+        int[] before={0,1,2,3},after={0,1,2,4};
+        int[] calls={0};
+        yes(h.record(before,after.length,i->{calls[0]++;return after[i];}));
+        yes(calls[0]==4);
+        before[0]=99;
+        eq(h.undo(after),0,1,2,3);
+        int[] current={0,1,2,3};
+        yes(!h.record(current,current.length,i->current[i]));
+        yes(h.canRedo());
+        eq(h.redo(current),after);
+        yes(h.record(after,after.length+2,i->{throw new AssertionError("length mismatch should not read state");}));
+        eq(h.undo(new int[6]),after);
+        yes(h.record(after,after.length,i->i==0?-1:after[i]));
+        yes(!h.canRedo());
+    }
     public static void main(String[] args) {
+        directRecord();
         compactHistory();
         EditorHistory h = new EditorHistory(2);
         int[] a={0,4,0,10,20}, b={1,4,0,12,20}, c={1,3,0,15,20}, d={1,3,0,17,20};

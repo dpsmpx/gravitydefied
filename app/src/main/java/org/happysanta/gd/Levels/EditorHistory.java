@@ -13,7 +13,17 @@ public final class EditorHistory {
     }
     public boolean record(int[] before, int[] after) {
         if (Arrays.equals(before, after)) return false;
-        push(undo, before);
+        return recordChanged(before);
+    }
+    /** Compare against a live owner-thread state without allocating an after array.
+     * The accessor is synchronous and never retained by history. */
+    public boolean record(int[] before,int currentLength,java.util.function.IntUnaryOperator current){
+        if(before.length!=currentLength)return recordChanged(before);
+        for(int i=0;i<currentLength;i++)if(before[i]!=current.applyAsInt(i))return recordChanged(before);
+        return false;
+    }
+    private boolean recordChanged(int[] before){
+        push(undo,before);
         redo.clear();
         return true;
     }
