@@ -120,7 +120,44 @@ public class EditorMrgWriteTest {
         pack.groups[0].get(0).points.get(0).x=123;
         yes(pack.groups[1].get(0).points.get(0).x==0);
     }
+    static void immutableSnapshot()throws Exception{
+        Pack draft=new Pack();draft.name="Original";draft.author="Author";
+        for(int g=0;g<3;g++)draft.groups[g].add(fixture(String.valueOf((char)('A'+g))));
+        Snapshot frozen=LevelPackEditor.snapshot(draft);
+        yes(frozen.geometryBytes()==3L*5*4&&frozen.totalTracks()==3&&frozen.count(3)==0);
+        // Every mutable source field can change after capture without affecting writer input.
+        draft.name="Changed";draft.author=null;
+        Track changed=draft.groups[0].get(0);
+        changed.name="Different";changed.startY=-99;changed.finishIndex=1;
+        changed.points.get(0).x=123;changed.points.get(1).y=555;
+        draft.groups[1].clear();
+        Sink sink=new Sink();LevelPackEditor.write(frozen,sink);
+        yes(Arrays.equals(expected(),sink.toByteArray())&&!sink.closed);
+        yes(frozen.name.equals("Original")&&frozen.author.equals("Author"));
+        // Marker indices retain the legacy normalized write semantics.
+        Pack normalized=new Pack();
+        for(int g=0;g<3;g++){
+            Track x=fixture(String.valueOf((char)('A'+g)));
+            x.startIndex=-1;x.finishIndex=99;normalized.groups[g].add(x);
+        }
+        Sink markers=new Sink();LevelPackEditor.write(LevelPackEditor.snapshot(normalized),markers);
+        yes(Arrays.equals(expected(),markers.toByteArray()));
+        // Wide invalid input must be rejected, never wrap into a valid signed short.
+        normalized.groups[0].get(0).points.get(2).y=65536;
+        Snapshot invalid=LevelPackEditor.snapshot(normalized);
+        yes(invalid.geometryBytes()==(5L*8+2L*5*4));
+        Sink rejected=new Sink();
+        try{LevelPackEditor.write(invalid,rejected);throw new AssertionError();}
+        catch(IOException expected){yes(expected.getMessage().contains("coordinate range"));}
+        yes(rejected.size()==0&&!rejected.closed);
+        normalized.groups[0].get(0).points.get(2).y=-1;
+        normalized.groups[0].get(0).points.get(2).x=127;
+        try{LevelPackEditor.write(LevelPackEditor.snapshot(normalized),rejected);throw new AssertionError();}
+        catch(IOException expected){yes(expected.getMessage().contains("increasing X"));}
+        yes(rejected.size()==0);
+    }
     public static void main(String[] args)throws Exception{
+        immutableSnapshot();
         draftQueries();selectiveRead();
         denseGeometry();
         Pack pack=new Pack();
@@ -145,6 +182,10 @@ public class EditorMrgWriteTest {
         try {LevelPackEditor.write(tooLarge,rejected);throw new AssertionError("oversized pack accepted");}
         catch(IOException expected){yes(expected.getMessage().contains("size limit"));}
         yes(rejected.size()==0&&!rejected.closed);
+        Sink frozenRejected=new Sink();
+        try{LevelPackEditor.write(LevelPackEditor.snapshot(tooLarge),frozenRejected);throw new AssertionError();}
+        catch(IOException expected){yes(expected.getMessage().contains("size limit"));}
+        yes(frozenRejected.size()==0&&!frozenRejected.closed);
         System.out.println("EditorMrgWriteTest PASS");
     }
 }

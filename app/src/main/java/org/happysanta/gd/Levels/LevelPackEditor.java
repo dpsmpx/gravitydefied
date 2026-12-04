@@ -101,6 +101,71 @@ public final class LevelPackEditor {
         }
     }
 
+    /** Immutable detached writer input. Capture on the UI owner; encode on a worker.
+     * Raw MRG points fit in signed shorts. Preserve out-of-range draft values in
+     * an int array so validation can reject them rather than truncate them. */
+    private static final class FrozenTrack {
+        final String name;
+        final int startX,startY,finishX,finishY,startIndex,finishIndex,count;
+        private final short[] compact;
+        private final int[] wide;
+        FrozenTrack(Track t){
+            name=t.name==null||t.name.trim().isEmpty()?"Untitled":t.name;
+            startX=t.startX;startY=t.startY;finishX=t.finishX;finishY=t.finishY;
+            count=t.points.size();
+            startIndex=t.startIndex<0||t.startIndex>=count?0:t.startIndex;
+            finishIndex=t.finishIndex<0||t.finishIndex>=count?count-1:t.finishIndex;
+            short[] small=new short[count*2];int[] large=null;
+            for(int i=0;i<count;i++){
+                Point p=t.points.get(i);
+                if(large==null&&(p.x<Short.MIN_VALUE||p.x>Short.MAX_VALUE||p.y<Short.MIN_VALUE||p.y>Short.MAX_VALUE)){
+                    large=new int[small.length];
+                    for(int j=0;j<i*2;j++)large[j]=small[j];
+                }
+                if(large==null){small[i*2]=(short)p.x;small[i*2+1]=(short)p.y;}
+                else{large[i*2]=p.x;large[i*2+1]=p.y;}
+            }
+            compact=large==null?small:null;wide=large;
+        }
+        int x(int i){return compact!=null?compact[2*i]:wide[2*i];}
+        int y(int i){return compact!=null?compact[2*i+1]:wide[2*i+1];}
+    }
+
+    public static final class Snapshot {
+        public final String name,author;
+        private final FrozenTrack[][] groups;
+        private Snapshot(Pack pack){
+            name=pack.name==null?"":pack.name;author=pack.author==null?"":pack.author;
+            groups=new FrozenTrack[GROUPS][];
+            long minimumBytes=GROUPS*4L;
+            for(int g=0;g<GROUPS;g++){
+                int count=pack.groups[g].size();
+                if(count>MAX_TRACKS)throw new IllegalArgumentException("Too many tracks");
+                groups[g]=new FrozenTrack[count];
+                for(int i=0;i<count;i++){
+                    Track t=pack.groups[g].get(i);
+                    int n=t.points.size();
+                    if(n<2||n>MAX_POINTS)throw new IllegalArgumentException("Invalid track point count");
+                    // Lower bound on encoded size limits UI snapshot allocation even
+                    // for a synthetic draft with millions of shared/repeated points.
+                    minimumBytes+=5L+27L+2L*(n-1);
+                    if(minimumBytes>MrgValidator.MAX_BYTES)throw new IllegalArgumentException("Encoded pack exceeds MRG size limit");
+                    groups[g][i]=new FrozenTrack(t);
+                }
+            }
+        }
+        public int count(int group){return groups[group].length;}
+        public int totalTracks(){int n=0;for(FrozenTrack[] group:groups)n+=group.length;return n;}
+        public long geometryBytes(){
+            long bytes=0;
+            for(FrozenTrack[] group:groups)for(FrozenTrack t:group)
+                bytes+=(long)t.count*(t.compact!=null?4:8);
+            return bytes;
+        }
+    }
+
+    public static Snapshot snapshot(Pack pack){return new Snapshot(pack);}
+
     private static void requireCurrent(java.util.function.BooleanSupplier current)throws IOException{
         if(!current.getAsBoolean())throw new java.io.InterruptedIOException("Editor read cancelled");
     }
@@ -189,52 +254,59 @@ public final class LevelPackEditor {
         return result;
     }
 
-    public static void write(Pack pack, OutputStream output) throws IOException {
+    /** Compatibility entry point for callers owning a mutable Pack. */
+    public static void write(Pack pack, OutputStream output)throws IOException{
         validate(pack);
+        final Snapshot captured;
+        try{captured=snapshot(pack);}
+        catch(IllegalArgumentException ex){throw new IOException(ex.getMessage(),ex);}
+        write(captured,output);
+    }
 
-        int headerSize = GROUPS * 4;
-        for (int group = 0; group < GROUPS; group++) {
-            for (Track track : pack.groups[group]) {
-                headerSize += 4 + encodeName(track.name).length + 1;
+    public static void write(Snapshot pack,OutputStream output)throws IOException{
+        if(pack==null)throw new IOException("Invalid level pack");
+        int headerSize=GROUPS*4;
+        for(int group=0;group<GROUPS;group++){
+            if(group<3&&pack.count(group)==0)throw new IOException("Easy, Medium and Hard must each contain at least one track");
+            for(FrozenTrack track:pack.groups[group]){
+                validateFrozen(track);
+                headerSize+=4+encodeName(track.name).length+1;
             }
         }
-        // Preflight exact record lengths before emitting any bytes. The caller owns a
-        // stable pack snapshot for the duration of this operation.
+        // Preflight exact record lengths before emitting any bytes.
         long total=headerSize;
         int[] recordLengths=new int[pack.totalTracks()];
         int lengthIndex=0;
-        for (int group = 0; group < GROUPS; group++) {
-            for (Track track : pack.groups[group]) {
-                int length=encodedTrackLength(track);
-                total+=length;
-                if(total>MrgValidator.MAX_BYTES)throw new IOException("Encoded pack exceeds MRG size limit");
-                recordLengths[lengthIndex++]=length;
-            }
+        for(FrozenTrack[] group:pack.groups)for(FrozenTrack track:group){
+            int length=encodedTrackLength(track);
+            total+=length;
+            if(total>MrgValidator.MAX_BYTES)throw new IOException("Encoded pack exceeds MRG size limit");
+            recordLengths[lengthIndex++]=length;
         }
 
-        // Do not close the caller's stream. Buffer small writes rather than retaining
-        // a byte array for every encoded track.
-        DataOutputStream out = new DataOutputStream(new BufferedOutputStream(output));
-        int pointer = headerSize;
-        int recordIndex = 0;
-
-        for (int group = 0; group < GROUPS; group++) {
-            out.writeInt(pack.groups[group].size());
-            for (Track track : pack.groups[group]) {
+        // Do not close the caller's stream. Encode directly from immutable arrays.
+        DataOutputStream out=new DataOutputStream(new BufferedOutputStream(output));
+        int pointer=headerSize,recordIndex=0;
+        for(FrozenTrack[] group:pack.groups){
+            out.writeInt(group.length);
+            for(FrozenTrack track:group){
                 out.writeInt(pointer);
-                byte[] name = encodeName(track.name);
-                out.write(name);
+                out.write(encodeName(track.name));
                 out.writeByte(0);
-                pointer += recordLengths[recordIndex++];
+                pointer+=recordLengths[recordIndex++];
             }
         }
-
-        for (int group = 0; group < GROUPS; group++) {
-            for (Track track : pack.groups[group]) {
-                encodeTrack(track,out);
-            }
-        }
+        for(FrozenTrack[] group:pack.groups)for(FrozenTrack track:group)encodeTrack(track,out);
         out.flush();
+    }
+
+    private static void validateFrozen(FrozenTrack track)throws IOException{
+        validateCoordinate(track.startX);validateCoordinate(track.startY);
+        validateCoordinate(track.finishX);validateCoordinate(track.finishY);
+        if(track.wide!=null)throw new IOException("Track point exceeds raw MRG coordinate range");
+        for(int i=1;i<track.count;i++)if(track.x(i)<=track.x(i-1))
+            throw new IOException("Track points must have strictly increasing X coordinates");
+        if(track.finishIndex<=track.startIndex)throw new IOException("Finish must be after Start");
     }
 
     public static Pack createDefaultEditablePack() {
@@ -370,43 +442,26 @@ public final class LevelPackEditor {
         return dx >= -128 && dx <= 127 && dx != -1 && dy >= -128 && dy <= 127;
     }
 
-    private static int encodedTrackLength(Track track) {
-        int length=27; // type, four marker coordinates, point count, first absolute point
-        for(int i=1;i<track.points.size();i++){
-            Point previous=track.points.get(i-1), point=track.points.get(i);
-            length+=compactDelta(point.x-previous.x,point.y-previous.y)?2:9;
-        }
+    private static int encodedTrackLength(FrozenTrack track){
+        int length=27;
+        for(int i=1;i<track.count;i++)
+            length+=compactDelta(track.x(i)-track.x(i-1),track.y(i)-track.y(i-1))?2:9;
         return length;
     }
 
-    private static void encodeTrack(Track track,DataOutputStream out) throws IOException {
+    private static void encodeTrack(FrozenTrack track,DataOutputStream out)throws IOException{
         out.writeByte(0x33);
-        out.writeInt(rawToFixed(track.startX));
+        out.writeInt(rawToFixed(track.x(track.startIndex)));
         out.writeInt(rawToFixed(track.startY));
-        out.writeInt(rawToFixed(track.finishX));
+        out.writeInt(rawToFixed(track.x(track.finishIndex)));
         out.writeInt(rawToFixed(track.finishY));
-        out.writeShort(track.points.size());
-
-        Point first = track.points.get(0);
-        out.writeInt(first.x);
-        out.writeInt(first.y);
-
-        for (int i = 1; i < track.points.size(); i++) {
-            Point previous = track.points.get(i - 1);
-            Point point = track.points.get(i);
-            int dx = point.x - previous.x;
-            int dy = point.y - previous.y;
-
-            if (compactDelta(dx,dy)) {
-                out.writeByte(dx);
-                out.writeByte(dy);
-            } else {
-                out.writeByte(0xFF);
-                out.writeInt(point.x);
-                out.writeInt(point.y);
-            }
+        out.writeShort(track.count);
+        out.writeInt(track.x(0));out.writeInt(track.y(0));
+        for(int i=1;i<track.count;i++){
+            int dx=track.x(i)-track.x(i-1),dy=track.y(i)-track.y(i-1);
+            if(compactDelta(dx,dy)){out.writeByte(dx);out.writeByte(dy);}
+            else{out.writeByte(0xFF);out.writeInt(track.x(i));out.writeInt(track.y(i));}
         }
-
     }
 
     private static byte[] encodeName(String value) {

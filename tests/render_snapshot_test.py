@@ -238,10 +238,11 @@ assert "EditorPackQueries.hasDuplicate(workingPack,track)" in editor
 assert "EditorPackQueries.uniqueName(workingPack,base)" in editor
 assert "openMrgDraftExportPicker(workingPack)" in editor
 export=activity.split("public void openMrgDraftExportPicker(",1)[1].split("private void launchMrgExportPicker(",1)[0]
-assert export.index("pendingMrgExport!=0")<export.index("snapshot=draft.copy()")<export.index("new Thread(")
+assert export.index("pendingMrgExport!=0")<export.index("LevelPackEditor.snapshot(draft)")<export.index("new Thread(")
 assert "private static final int LIBRARY_LIMIT=100;" in editor and "if(result.size()>=LIBRARY_LIMIT)return;" in editor
 assert "requestRead(current->levelsManager.getAllInstalledLevels()" in editor
 assert "boolean submitEditorRead(long navigation,Runnable read)" in menu
+assert "LevelPackEditor.Snapshot snapshot;" in export and "draft.copy()" not in export
 print("Bounded editor read and library search contracts PASS")
 
 # Editor lists have bounded live rows, not just deferred unbounded creation.
