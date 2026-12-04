@@ -30,7 +30,7 @@ public class MapEditorView extends View {
 
     private final Track track;
     private final org.happysanta.gd.GamePalette palette;
-    private final java.util.function.IntUnaryOperator pointX;
+    private final java.util.function.IntUnaryOperator pointX,pointY;
     private boolean orderedX;
     private int mode = MODE_SELECT;
     private int selectedIndex = -1;
@@ -57,6 +57,7 @@ public class MapEditorView extends View {
         this.track = track;
         palette=context.palette();
         pointX=i->this.track.points.get(i).x;
+        pointY=i->this.track.points.get(i).y;
         checkOrder();
 
         gridPaint.setColor(palette.grid);
@@ -128,7 +129,23 @@ public class MapEditorView extends View {
         checkOrder();
         invalidate();
     }
-    private void record(int[] before) { history.record(before,snapshot()); }
+    private int stateValue(int i){
+        switch(i){
+            case 0:return track.startIndex;
+            case 1:return track.finishIndex;
+            case 2:return track.startX;
+            case 3:return track.startY;
+            case 4:return track.finishX;
+            case 5:return track.finishY;
+            case 6:return selectedIndex;
+            case 7:return anchor;
+            default:
+                int index=i-8;
+                Point p=track.points.get(index/2);
+                return (index&1)==0?p.x:p.y;
+        }
+    }
+    private void record(int[] before) { history.record(before,8+2*track.points.size(),this::stateValue); }
     private void finishDrag(boolean cancel) {
         if (dragBefore != null) {
             if (cancel) restore(dragBefore); else record(dragBefore);
@@ -176,16 +193,25 @@ public class MapEditorView extends View {
         return xy;
     }
     private void replaceGeometry(int[] xy) {
-        track.points.clear();
-        for(int i=0;i<xy.length;i+=2) track.points.add(new Point(xy[i],xy[i+1]));
+        int count=xy.length/2,common=Math.min(count,track.points.size());
+        for(int i=0;i<common;i++){
+            Point p=track.points.get(i);p.x=xy[2*i];p.y=xy[2*i+1];
+        }
+        while(track.points.size()>count)track.points.remove(track.points.size()-1);
+        track.points.ensureCapacity(count);
+        for(int i=common;i<count;i++)track.points.add(new Point(xy[2*i],xy[2*i+1]));
         checkOrder();updateMarkers();invalidate();
+    }
+    public EditorGeometry.Validation validateGeometry(){
+        return EditorGeometry.inspect(track.points.size(),pointX,pointY,
+                track.startIndex,track.finishIndex,track.startY,track.finishY);
     }
     private int lo(){return anchor<0?selectedIndex:Math.min(anchor,selectedIndex);}
     private int hi(){return anchor<0?selectedIndex:Math.max(anchor,selectedIndex);}
     private boolean range(){return selectedIndex>=0&&lo()>=0&&hi()<track.points.size();}
     public boolean markRange(){if(selectedIndex<0)return false;anchor=selectedIndex;invalidate();return true;}
     public void clearRange(){anchor=-1;invalidate();}
-    public boolean copyRange(){if(!range())return false;clipboard=EditorGeometry.copy(geometry(),lo(),hi());return clipboard!=null;}
+    public boolean copyRange(){if(!range())return false;clipboard=EditorGeometry.copy(track.points.size(),pointX,pointY,lo(),hi());return clipboard!=null;}
     public int[] getClipboard(){return clipboard==null?null:clipboard.clone();}
     public void setClipboard(int[] value){clipboard=value==null?null:value.clone();}
     public boolean pasteRange(){

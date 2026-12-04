@@ -383,13 +383,12 @@ public class MapEditorController {
         return EditorPackQueries.hasDuplicate(workingPack,track);
     }
     private void validateTrack(Track track,boolean test){
-        int[] xy=editorView.geometry();
-        if(!EditorGeometry.markers(xy,track.startIndex,track.finishIndex,track.startY,track.finishY)){
+        EditorGeometry.Validation validation=editorView.validateGeometry();
+        if(validation==EditorGeometry.Validation.INVALID){
             showAlert(getString(R.string.error),getString(R.string.editor_validation_failed),null);return;
         }
         String report=getString(R.string.editor_validation_ok);
-        boolean warning=EditorGeometry.warning(xy,track.startIndex,track.startY);
-        if(warning)report+="\n"+getString(R.string.editor_validation_warning);
+        if(validation==EditorGeometry.Validation.WARNING)report+="\n"+getString(R.string.editor_validation_warning);
         if(duplicateGeometry(track))report+="\n"+getString(R.string.editor_duplicate_warning);
         if(test){
             Track copy=track.copy();

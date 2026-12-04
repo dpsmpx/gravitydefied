@@ -282,3 +282,13 @@ assert "value<Short.MIN_VALUE||value>Short.MAX_VALUE" in history_source
 assert "compact=new short[source.length];" in history_source and "wide=source.clone();" in history_source
 assert "return undo.removeLast().unpack();" in history_source
 print("Editor compact history and point batching contracts PASS")
+
+# Direct owner-thread validation and comparison avoid full temporary arrays.
+assert 'EditorGeometry.inspect(track.points.size(),pointX,pointY,' in editor_view
+assert 'EditorGeometry.copy(track.points.size(),pointX,pointY,lo(),hi())' in editor_view
+assert 'history.record(before,8+2*track.points.size(),this::stateValue)' in editor_view
+assert 'history.record(before,snapshot())' not in editor_view
+assert 'editorView.validateGeometry()' in editor
+assert 'int[] xy=editorView.geometry();' not in editor
+replacement=editor_view.split('private void replaceGeometry(int[] xy)',1)[1].split('public EditorGeometry.Validation validateGeometry()',1)[0]
+assert 'track.points.clear()' not in replacement and 'track.points.ensureCapacity(count)' in replacement
