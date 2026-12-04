@@ -3,11 +3,16 @@ name: Android build
 on:
   push:
     branches:
-      - "**"
+      - master
   pull_request:
     branches:
       - master
   workflow_dispatch:
+
+# One current build per PR or branch; obsolete builds must not consume runners.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read

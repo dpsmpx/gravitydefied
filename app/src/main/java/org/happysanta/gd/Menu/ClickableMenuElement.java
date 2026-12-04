@@ -21,7 +21,7 @@ public class ClickableMenuElement
 
 	public static final int TEXT_SIZE = 20;
 	public static final int PADDING_TOP = 5;
-	protected final org.happysanta.gd.GDActivity elementOwner=getGDActivity();
+	protected final org.happysanta.gd.GDActivity elementOwner;
 	protected View textView;
 	protected String text;
 	protected View.OnTouchListener onTouchListener;
@@ -33,14 +33,26 @@ public class ClickableMenuElement
 	protected boolean disabled = false;
 
 	public ClickableMenuElement() {
+		this(getGDActivity());
+	}
+
+	public ClickableMenuElement(org.happysanta.gd.GDActivity owner) {
+		elementOwner=java.util.Objects.requireNonNull(owner);
 	}
 
 	public ClickableMenuElement(String text) {
+		this(getGDActivity(),text);
+	}
+
+	public ClickableMenuElement(org.happysanta.gd.GDActivity owner,String text) {
+		this(owner);
 		this.text = text;
 		originalThread = Thread.currentThread();
 
 		createAllViews();
 	}
+
+	protected final boolean actionOwnerLive(){return elementOwner.ownsLiveUi();}
 
 	protected boolean inViewBounds(View view, int x, int y) {
 		Rect rect = new Rect();

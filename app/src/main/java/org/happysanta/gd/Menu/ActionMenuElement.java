@@ -51,6 +51,11 @@ public class ActionMenuElement
 	protected int actionValue = -1;
 
 	public ActionMenuElement(String s, int value, MenuHandler handler) {
+		this(getGDActivity(),s,value,handler);
+	}
+
+	public ActionMenuElement(org.happysanta.gd.GDActivity owner,String s, int value, MenuHandler handler) {
+		super(owner);
 		actionValue = value;
 		this.handler = handler;
 
@@ -79,6 +84,10 @@ public class ActionMenuElement
 		this(s, -1, handler);
 	}
 
+	public ActionMenuElement(org.happysanta.gd.GDActivity owner,String s,MenuHandler handler){
+		this(owner,s,-1,handler);
+	}
+
 	public int getActionValue() {
 		return actionValue;
 	}
@@ -103,7 +112,7 @@ public class ActionMenuElement
 
 	@Override
 	public void performAction(int k) {
-		if (disabled || handler == null) return;
+		if (disabled || handler == null || !actionOwnerLive()) return;
 
 		if (k == MenuScreen.KEY_FIRE) {
 			handler.handleAction(this);

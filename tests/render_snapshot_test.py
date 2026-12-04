@@ -181,3 +181,28 @@ assert "new AlertDialog.Builder(listActivity)" in download and "isOnline(listAct
 assert "getGDActivity()" not in download
 assert "listActivity.menu.getCurrentMenu()!=DownloadLevelsMenuScreen.this" in download
 print("Text rows and pack list owner construction contracts PASS")
+
+# Interactive rows inherit a stable owner; editor dialog actions cannot retarget a replacement controller.
+clickable=(root.parent/"Menu/ClickableMenuElement.java").read_text()
+action=(root.parent/"Menu/ActionMenuElement.java").read_text()
+option=(root.parent/"Menu/OptionsMenuElement.java").read_text()
+simple=(root.parent/"Menu/SimpleMenuElementNew.java").read_text()
+level_row=(root.parent/"Menu/LevelMenuElement.java").read_text()
+editor_action=(root.parent/"Menu/EditorActionMenuElement.java").read_text()
+editor=(root.parent/"Menu/MapEditorController.java").read_text()
+assert "elementOwner=java.util.Objects.requireNonNull(owner);" in clickable
+assert "return elementOwner.ownsLiveUi();" in clickable
+assert "super(owner);" in action and "!actionOwnerLive()" in action
+assert "super(owner);" in option and "new MenuScreen(elementOwner,text,screen)" in option
+assert "new ActionMenuElement(elementOwner,options[k],this)" in option
+assert "protected volatile int selectedIndex;" in option
+assert "super(screen.ownerActivity);" in simple and "super(screen.ownerActivity);" in level_row
+assert "getGDActivity()" not in level_row and "getGameMenu()" not in level_row
+assert "super(owner,text);" in editor_action and "actionOwnerLive() && !disabled" in editor_action
+for element in ("ActionMenuElement","OptionsMenuElement","EditorActionMenuElement","BigTextMenuElement"):
+    assert not re.search(r"new "+element+r"\((?!activityOwner,)",menu)
+assert "this.ownerActivity = mainMenu.ownerActivity;" in editor
+assert "ownerActivity.menu.mapEditorController==this" in editor
+assert "Helpers.showConfirm(ownerActivity,this::ownerLive" in editor
+assert "if(ownerLive()&&view==editorView)" in editor
+print("Interactive menu element and editor owner contracts PASS")

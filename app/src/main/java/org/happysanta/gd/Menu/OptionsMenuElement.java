@@ -13,14 +13,13 @@ import org.happysanta.gd.R;
 
 import static org.happysanta.gd.Helpers.getDp;
 import static org.happysanta.gd.Helpers.getGDActivity;
-import static org.happysanta.gd.Helpers.getString;
 import static org.happysanta.gd.Helpers.logDebug;
 
 public class OptionsMenuElement
 		extends ClickableMenuElement
 		implements MenuElement, MenuHandler {
 
-	protected int selectedIndex;
+	protected volatile int selectedIndex;
 	protected String options[];
 	protected int unlockedCount;
 	protected MenuHandler handler;
@@ -35,6 +34,11 @@ public class OptionsMenuElement
 	protected MenuTextView optionTextView = null;
 
 	public OptionsMenuElement(String text, int selectedIndex, MenuHandler handler, String options[], boolean isOnOffToggle, MenuScreen screen) {
+		this(screen==null?getGDActivity():screen.ownerActivity,text,selectedIndex,handler,options,isOnOffToggle,screen);
+	}
+
+	public OptionsMenuElement(org.happysanta.gd.GDActivity owner,String text,int selectedIndex,MenuHandler handler,String[] options,boolean isOnOffToggle,MenuScreen screen){
+		super(owner);
 		this.text = text;
 		this.selectedIndex = selectedIndex;
 		this.handler = handler;
@@ -99,6 +103,8 @@ public class OptionsMenuElement
 		layout.addView(lockImage);
 		layout.addView(optionTextView);
 	}
+
+	private String getString(int resource){return elementOwner.getString(resource);}
 
 	private void updateSelectedOption() {
 		selectedOption = options[selectedIndex];
@@ -175,14 +181,14 @@ public class OptionsMenuElement
 			return;
 		}
 		builtOptions=options.clone();
-		optionsScreen = new MenuScreen(text, screen);
+		optionsScreen = new MenuScreen(elementOwner,text,screen);
 		optionsScreenItems = new ActionMenuElement[options.length];
 		for (int k = 0; k < optionsScreenItems.length; k++) {
 			if (k > unlockedCount) {
-				optionsScreenItems[k] = new ActionMenuElement(options[k], this);
+				optionsScreenItems[k] = new ActionMenuElement(elementOwner,options[k],this);
 				optionsScreenItems[k].setLock(true, true);
 			} else {
-				optionsScreenItems[k] = new ActionMenuElement(options[k], this);
+				optionsScreenItems[k] = new ActionMenuElement(elementOwner,options[k],this);
 			}
 			optionsScreen.addItem(optionsScreenItems[k]);
 		}
@@ -202,7 +208,7 @@ public class OptionsMenuElement
 
 	@Override
 	public void handleAction(MenuElement item) {
-		if(optionsScreenItems==null)return;
+		if(!actionOwnerLive()||optionsScreenItems==null)return;
 		for(int k=0;k<optionsScreenItems.length;k++){
 			if(item!=optionsScreenItems[k])continue;
 			selectedIndex=k;
@@ -233,6 +239,7 @@ public class OptionsMenuElement
 
 	@Override
 	public void performAction(int k) {
+		if(!actionOwnerLive()||disabled||handler==null)return;
 		// logDebug("OptionMenuElement performAction: k = " + k);
 		switch (k) {
 			case MenuScreen.KEY_FIRE:
