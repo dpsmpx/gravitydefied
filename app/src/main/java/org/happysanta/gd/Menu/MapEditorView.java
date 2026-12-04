@@ -25,6 +25,8 @@ public class MapEditorView extends View {
     private final Paint markerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint markerTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
+    // Reused bounded buffer; drawPoints uses round caps for circular handles.
+    private final float[] pointBatch=new float[512];
 
     private final Track track;
     private final org.happysanta.gd.GamePalette palette;
@@ -68,6 +70,10 @@ public class MapEditorView extends View {
 
         pointPaint.setColor(palette.dark() ? palette.text : 0xff555555);
         selectedPaint.setColor(0xffd32f2f);
+        pointPaint.setStrokeWidth(12f);
+        selectedPaint.setStrokeWidth(18f);
+        pointPaint.setStrokeCap(Paint.Cap.ROUND);
+        selectedPaint.setStrokeCap(Paint.Cap.ROUND);
         markerPaint.setColor(0xff2e7d32);
 
         markerTextPaint.setColor(0xffffffff);
@@ -450,18 +456,31 @@ public class MapEditorView extends View {
             canvas.drawPath(path,trackPaint);
         }
 
+        drawPointHandles(canvas,firstVisible,endVisible);
+
+        drawMarker(canvas, track.startIndex, "S");
+        drawMarker(canvas, track.finishIndex, "F");
+    }
+
+    private void drawPointHandles(Canvas canvas,int firstVisible,int endVisible){
         final boolean selectedRange=range();
         final int low=lo(),high=hi();
+        int used=0;
+        Paint batchPaint=null;
         for(int i=firstVisible;i<endVisible;i++){
             Point point=track.points.get(i);
             float x=screenX(point.x),y=screenY(point.y);
             if(x< -16f||x>getWidth()+16f||y< -16f||y>getHeight()+16f)continue;
-            boolean selected=selectedRange&&i>=low&&i<=high;
-            canvas.drawCircle(x,y,selected?9f:6f,selected?selectedPaint:pointPaint);
+            Paint paint=selectedRange&&i>=low&&i<=high?selectedPaint:pointPaint;
+            // Keep the original draw order, including at the selection boundaries.
+            if(used!=0&&(batchPaint!=paint||used==pointBatch.length)){
+                canvas.drawPoints(pointBatch,0,used,batchPaint);
+                used=0;
+            }
+            batchPaint=paint;
+            pointBatch[used++]=x;pointBatch[used++]=y;
         }
-
-        drawMarker(canvas, track.startIndex, "S");
-        drawMarker(canvas, track.finishIndex, "F");
+        if(used!=0)canvas.drawPoints(pointBatch,0,used,batchPaint);
     }
 
     private void drawMarker(Canvas canvas, int index, String label) {
