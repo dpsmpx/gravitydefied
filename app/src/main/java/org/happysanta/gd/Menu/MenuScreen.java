@@ -28,6 +28,8 @@ public class MenuScreen
 
 	protected final GDActivity ownerActivity;
 	private final java.util.concurrent.atomic.AtomicLong scrollRevision=new java.util.concurrent.atomic.AtomicLong();
+	private final java.util.concurrent.atomic.AtomicLong contentRevision=new java.util.concurrent.atomic.AtomicLong();
+	long contentRevision(){return contentRevision.get();}
 	private ViewTreeObserver scrollObserver;
 	private ViewTreeObserver.OnPreDrawListener scrollListener;
 	protected MenuScreen navTarget;
@@ -173,6 +175,7 @@ public class MenuScreen
 	}*/
 
 	public void clear() {
+		contentRevision.incrementAndGet();
 		cancelPendingScroll();
 		menuItems.removeAllElements();
 		layout.removeAllViews();

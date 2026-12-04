@@ -203,6 +203,19 @@ for element in ("ActionMenuElement","OptionsMenuElement","EditorActionMenuElemen
     assert not re.search(r"new "+element+r"\((?!activityOwner,)",menu)
 assert "this.ownerActivity = mainMenu.ownerActivity;" in editor
 assert "ownerActivity.menu.mapEditorController==this" in editor
-assert "Helpers.showConfirm(ownerActivity,this::ownerLive" in editor
-assert "if(ownerLive()&&view==editorView)" in editor
+assert "Helpers.showConfirm(ownerActivity,dialogGuard()" in editor
+assert "if(guard.isValid()&&view==editorView)" in editor
 print("Interactive menu element and editor owner contracts PASS")
+
+# A shared detail screen can represent several packs in succession; owner identity alone is insufficient.
+assert "volatile Object levelDetailToken;" in menu and "if(newMenu!=levelScreen)levelDetailToken=null;" in menu
+assert "final Object token=new Object();" in level_row and "menu.levelDetailToken=token;" in level_row
+assert "menu.levelDetailToken==token" in level_row and "token==detailToken" in level_row
+assert "!menu.levelScreen.menuItems.contains(item)" in level_row
+assert level_row.count("currentDetail(menu,manager,token)")>=8
+assert "matches=manager.findIdenticalPacks(id)" in level_row
+assert "contentRevision.incrementAndGet();" in screen
+assert "screen.contentRevision()==revision" in editor and "menu.replayNavigationGeneration()==navigation" in editor
+assert "workingPack==pack&&workingGroup==group&&workingTrack==track" in editor
+assert "if(guard.isValid())callback.onGroup(which);" in editor
+print("Pack detail instance and editor dialog context contracts PASS")

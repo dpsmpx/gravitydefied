@@ -71,8 +71,19 @@ public class MapEditorController {
     private void showAlert(String title,String message,Runnable listener){
         org.happysanta.gd.Helpers.showAlert(ownerActivity,this::ownerLive,title,message,listener);
     }
+    private org.happysanta.gd.Helpers.UiGuard dialogGuard(){
+        final Menu menu=ownerActivity.menu;
+        final MenuScreen screen=menu==null?null:menu.getCurrentMenu();
+        final long navigation=menu==null?-1:menu.replayNavigationGeneration();
+        final long revision=screen==null?-1:screen.contentRevision();
+        final Pack pack=workingPack;
+        final int group=workingGroup,track=workingTrack;
+        return ()->ownerLive()&&screen!=null&&ownerActivity.menu==menu&&menu.getCurrentMenu()==screen
+                &&menu.replayNavigationGeneration()==navigation&&screen.contentRevision()==revision
+                &&workingPack==pack&&workingGroup==group&&workingTrack==track;
+    }
     private void showConfirm(String title,String message,Runnable ok,Runnable cancel){
-        org.happysanta.gd.Helpers.showConfirm(ownerActivity,this::ownerLive,title,message,ok,cancel);
+        org.happysanta.gd.Helpers.showConfirm(ownerActivity,dialogGuard(),title,message,ok,cancel);
     }
 
     /** Preserve any in-memory draft model across a presentation-only rebuild. */
@@ -278,10 +289,11 @@ public class MapEditorController {
     private void chooseGrid(){
         GDActivity gd=getGDActivity();
         final MapEditorView view=editorView;
+        final org.happysanta.gd.Helpers.UiGuard guard=dialogGuard();
         gd.runOnUiThread(() -> {
-            if(!ownerLive()||view!=editorView)return;
+            if(!guard.isValid()||view!=editorView)return;
             new AlertDialog.Builder(gd).setTitle(R.string.editor_grid)
-                .setItems(new String[]{"0","1","5","10","20"},(d,i)->{if(ownerLive()&&view==editorView)view.setGrid(new int[]{0,1,5,10,20}[i]);})
+                .setItems(new String[]{"0","1","5","10","20"},(d,i)->{if(guard.isValid()&&view==editorView)view.setGrid(new int[]{0,1,5,10,20}[i]);})
                 .setNegativeButton(android.R.string.cancel,null).show();
         });
     }
@@ -630,8 +642,9 @@ public class MapEditorController {
 
     private void askText(String title, String value, final TextCallback callback) {
         GDActivity activity = getGDActivity();
+        final org.happysanta.gd.Helpers.UiGuard guard=dialogGuard();
         activity.runOnUiThread(() -> {
-            if(!ownerLive())return;
+            if(!guard.isValid())return;
             final EditText input = new EditText(activity);
             input.setSingleLine(true);
             input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
@@ -642,7 +655,7 @@ public class MapEditorController {
                     .setTitle(title)
                     .setView(input)
                     .setPositiveButton(getString(R.string.ok), (dialog, which) -> {
-                        if(!ownerLive())return;
+                        if(!guard.isValid())return;
                         String text = input.getText().toString().trim();
                         if (text.isEmpty()) {
                             text = getString(R.string.editor_new_track);
@@ -657,13 +670,14 @@ public class MapEditorController {
     }
 
     private void chooseGroup(final GroupCallback callback) {
-        if(!ownerLive())return;
+        final org.happysanta.gd.Helpers.UiGuard guard=dialogGuard();
+        if(!guard.isValid())return;
         final String[] groups = getStringArray(R.array.difficulty);
         new AlertDialog.Builder(getGDActivity())
                 .setTitle(getString(R.string.editor_choose_difficulty))
                 .setSingleChoiceItems(groups, -1, (dialog, which) -> {
                     dialog.dismiss();
-                    if(ownerLive())callback.onGroup(which);
+                    if(guard.isValid())callback.onGroup(which);
                 })
                 .setNegativeButton(getString(R.string.cancel), null)
                 .show();
