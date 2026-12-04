@@ -571,4 +571,7 @@
     <string name="finish_progress_failed">Не удалось сохранить прогресс. Подтвердите повторную попытку или выйдите: прогресс может остаться несохранённым.</string>
     <string name="finish_transaction_failed">Не удалось сохранить результат заезда. Повторите попытку или выйдите без сохранения результата.</string>
     <string name="finish_read_failed">Не удалось загрузить рекорды заезда. Повторите попытку или выйдите без сохранения результата.</string>
+    <string name="editor_page">Страница %1$d/%2$d</string>
+    <string name="editor_previous_page">Предыдущая страница</string>
+    <string name="editor_next_page">Следующая страница</string>
 </resources>

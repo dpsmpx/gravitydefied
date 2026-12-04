@@ -107,6 +107,8 @@ jobs:
           mkdir -p /tmp/gd-tests
           javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Levels/EditorHistory.java tests/EditorHistoryTest.java
           java -cp /tmp/gd-tests EditorHistoryTest
+          javac -d /tmp/gd-tests app/src/main/java/org/happysanta/gd/Menu/EditorPage.java tests/EditorPageTest.java
+          java -cp /tmp/gd-tests EditorPageTest
 
       - name: Test editor geometry
         run: |

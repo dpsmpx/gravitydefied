@@ -45,6 +45,7 @@ public class MapEditorController {
     private int[] rangeClipboard;
     private String lastSearch = "";
     private static final int LIBRARY_LIMIT=100;
+    private int packPage;
     private final java.util.concurrent.atomic.AtomicLong readGeneration=new java.util.concurrent.atomic.AtomicLong();
 
     public MapEditorController(MenuScreen mainMenu) {
@@ -97,6 +98,7 @@ public class MapEditorController {
         workingTrack=previous.workingTrack;
         rangeClipboard=previous.rangeClipboard;
         lastSearch=previous.lastSearch;
+        packPage=previous.packPage;
     }
 
     private void buildHome() {
@@ -153,13 +155,22 @@ public class MapEditorController {
                 installed->renderPackList(installed,0),()->renderPackList(null,R.string.error));
     }
 
-    private void renderPackList(Level[] installed,int status) {
+    private void renderPackList(Level[] installed,int status){
+        renderPackList(installed,status,0);
+    }
+
+    private void renderPackList(Level[] installed,int status,int requestedPage) {
         packListScreen.clear();
         packListScreen.setTitle(getString(R.string.editor_packs));
         if(status!=0)packListScreen.addItem(new TextMenuElement(ownerActivity,getString(status)));
-        if(installed!=null)for (final Level level : installed) {
+        if(installed!=null){
+            EditorPage page=new EditorPage(installed.length,requestedPage);
+            addPageControls(packListScreen,page,index->renderPackList(installed,status,index));
+            for(int i=page.start;i<page.end;i++){
+            final Level level=installed[i];
             String text = level.getName() + "  [" + counts(level) + "]";
             packListScreen.addItem(new EditorActionMenuElement(ownerActivity,text, () -> editPack(level)));
+            }
         }
         if(status==R.string.error)packListScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_packs),this::showPackList));
         packListScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_new_pack), this::newPack));
@@ -192,6 +203,7 @@ public class MapEditorController {
         },loaded->{
             workingPack=loaded;
             workingLevelId=id;
+            packPage=0;
             showPack();
         },()->showAlert(getString(R.string.error),getString(R.string.editor_no_pack),null));
     }
@@ -199,6 +211,7 @@ public class MapEditorController {
     private void newPack() {
         workingPack = LevelPackEditor.createDefaultEditablePack();
         workingLevelId = 0;
+        packPage=0;
         showPack();
     }
 
@@ -208,9 +221,26 @@ public class MapEditorController {
             return;
         }
 
+        renderPackPage();
+        show(packScreen);
+    }
+
+    private void addPageControls(MenuScreen screen,EditorPage page,java.util.function.IntConsumer select){
+        if(page.pages<=1)return;
+        final long revision=screen.contentRevision();
+        screen.addItem(new TextMenuElement(ownerActivity,ownerActivity.getString(R.string.editor_page,page.index+1,page.pages)));
+        if(page.index>0)screen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_previous_page),()->{
+            if(ownerLive()&&getGameMenu().getCurrentMenu()==screen&&screen.contentRevision()==revision)select.accept(page.index-1);
+        }));
+        if(page.index+1<page.pages)screen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_next_page),()->{
+            if(ownerLive()&&getGameMenu().getCurrentMenu()==screen&&screen.contentRevision()==revision)select.accept(page.index+1);
+        }));
+    }
+
+    private void renderPackPage(){
         packScreen.clear();
         packScreen.setTitle(safe(workingPack.name));
-        packScreen.addItem(new BigTextMenuElement(
+        packScreen.addItem(new BigTextMenuElement(ownerActivity,
                 getString(R.string.editor_pack_info) + ": " + safe(workingPack.name) + "\n" +
                 getString(R.string.editor_author) + ": " + safe(workingPack.author) + "\n" +
                 getString(R.string.editor_tracks) + ": " + counts(workingPack)
@@ -220,17 +250,24 @@ public class MapEditorController {
         packScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_add_track), this::addTrack));
 
         String[] groups = getStringArray(R.array.difficulty);
-        for (int group = 0; group < LevelPackEditor.GROUPS; group++) {
-            packScreen.addItem(new TextMenuElement(ownerActivity,groups[group]));
-            final int groupIndex = group;
-            for (int i = 0; i < workingPack.groups[group].size(); i++) {
-                final int trackIndex = i;
-                Track track = workingPack.groups[group].get(i);
-                packScreen.addItem(new EditorActionMenuElement(ownerActivity,
-                        (trackIndex + 1) + ". " + safe(track.name),
-                        () -> showTrack(groupIndex, trackIndex)
-                ));
+        EditorPage page=new EditorPage(workingPack.totalTracks(),packPage);
+        packPage=page.index;
+        addPageControls(packScreen,page,index->{packPage=index;renderPackPage();packScreen.highlightElement();});
+        int offset=0;
+        for(int group=0;group<LevelPackEditor.GROUPS;group++){
+            int size=workingPack.groups[group].size();
+            int first=Math.max(0,page.start-offset),last=Math.min(size,page.end-offset);
+            if(first<last){
+                packScreen.addItem(new TextMenuElement(ownerActivity,groups[group]));
+                final int groupIndex=group;
+                for(int i=first;i<last;i++){
+                    final int trackIndex=i;
+                    Track track=workingPack.groups[group].get(i);
+                    packScreen.addItem(new EditorActionMenuElement(ownerActivity,
+                            (trackIndex+1)+". "+safe(track.name),()->showTrack(groupIndex,trackIndex)));
+                }
             }
+            offset+=size;
         }
 
         packScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_track_library), this::openLibrary));
@@ -239,7 +276,6 @@ public class MapEditorController {
         if(workingLevelId>0)packScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_overwrite), this::confirmOverwrite));
         packScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_use_pack), this::usePack));
         packScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.back), () -> show(home)));
-        show(packScreen);
     }
 
     private void showTrack(int group, int trackIndex) {
@@ -252,11 +288,17 @@ public class MapEditorController {
 
         workingGroup = group;
         workingTrack = trackIndex;
+        int ordinal=trackIndex;
+        for(int g=0;g<group;g++)ordinal+=workingPack.groups[g].size();
+        packPage=EditorPage.forItem(ordinal);
+        // Keep the bounded parent page current for both touch and hardware Back,
+        // including additions, renames, moves and duplicates.
+        renderPackPage();
         Track track = workingPack.groups[group].get(trackIndex);
 
         trackScreen.clear();
         trackScreen.setTitle(safe(track.name));
-        trackScreen.addItem(new BigTextMenuElement(
+        trackScreen.addItem(new BigTextMenuElement(ownerActivity,
                 getString(R.string.editor_track_points) + ": " + track.points.size() + "\n" +
                 getString(R.string.editor_start_finish) + ": " +
                 (track.startIndex + 1) + " / " + (track.finishIndex + 1)
@@ -531,7 +573,11 @@ public class MapEditorController {
                 rows->renderLibraryRows(rows,0),()->renderLibraryRows(null,R.string.error));
     }
 
-    private void renderLibraryRows(ArrayList<TrackRef> results,int status) {
+    private void renderLibraryRows(ArrayList<TrackRef> results,int status){
+        renderLibraryRows(results,status,0);
+    }
+
+    private void renderLibraryRows(ArrayList<TrackRef> results,int status,int requestedPage) {
         libraryScreen.clear();
         libraryScreen.setTitle(getString(R.string.editor_track_library));
         libraryScreen.addItem(new BigTextMenuElement(ownerActivity,
@@ -541,10 +587,15 @@ public class MapEditorController {
         if(status!=0)libraryScreen.addItem(new TextMenuElement(ownerActivity,getString(status)));
         if(results!=null){
             if(results.isEmpty())libraryScreen.addItem(new TextMenuElement(ownerActivity,getString(R.string.editor_no_tracks_found)));
-            else for(final TrackRef result:results){
-                libraryScreen.addItem(new EditorActionMenuElement(ownerActivity,
-                        result.packName+" / "+result.difficulty+" / "+result.track.name,
-                        ()->addLibraryTrack(result)));
+            else{
+                EditorPage page=new EditorPage(results.size(),requestedPage);
+                addPageControls(libraryScreen,page,index->renderLibraryRows(results,status,index));
+                for(int i=page.start;i<page.end;i++){
+                    final TrackRef result=results.get(i);
+                    libraryScreen.addItem(new EditorActionMenuElement(ownerActivity,
+                            result.packName+" / "+result.difficulty+" / "+result.track.name,
+                            ()->addLibraryTrack(result)));
+                }
             }
         }
         libraryScreen.addItem(new EditorActionMenuElement(ownerActivity,getString(R.string.editor_new_search), this::searchTracks));
