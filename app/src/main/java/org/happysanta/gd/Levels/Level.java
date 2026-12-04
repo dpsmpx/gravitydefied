@@ -152,22 +152,27 @@ public class Level {
 		addPoint((x << 16) >> 3, (y << 16) >> 3);
 	}
 
+	/** Preserve existing row objects; allocate only the newly added capacity. */
+	private void reservePoints(int capacity) {
+		int oldCapacity=points==null?0:points.length;
+		if(capacity<=oldCapacity)return;
+		int[][] expanded=new int[capacity][];
+		if(oldCapacity>0)System.arraycopy(points,0,expanded,0,oldCapacity);
+		for(int i=oldCapacity;i<capacity;i++)expanded[i]=new int[2];
+		points=expanded;
+	}
+
 	public void addPoint(int x, int y) {
-		if (points == null || points.length <= pointsCount) {
-			int i1 = 100;
-			if (points != null)
-				i1 = i1 >= points.length + 30 ? i1 : points.length + 30;
-			int ai[][] = new int[i1][2];
-			if (points != null)
-				System.arraycopy(points, 0, ai, 0, points.length);
-			points = ai;
+		// Filter non-increasing X exactly as before, but without unnecessary growth.
+		if(pointsCount!=0&&points[pointsCount-1][0]>=x)return;
+		if(points==null||points.length<=pointsCount){
+			int oldCapacity=points==null?0:points.length;
+			reservePoints(Math.max(pointsCount+1,Math.max(100,oldCapacity+oldCapacity/2)));
 		}
-		if (pointsCount == 0 || points[pointsCount - 1][0] < x) {
-			points[pointsCount][0] = x;
-			points[pointsCount][1] = y;
-			pointsCount++;
-			replayGeometry=null;
-		}
+		points[pointsCount][0]=x;
+		points[pointsCount][1]=y;
+		pointsCount++;
+		replayGeometry=null;
 	}
 
 	public synchronized void readTrackData(DataInputStream in) throws java.io.IOException {
@@ -184,6 +189,9 @@ public class Level {
 			finishY = in.readInt();
 			short pointsCount = in.readShort();
 			if(pointsCount<2)throw new java.io.IOException("Invalid track point count");
+			// A validated signed-short count is a bounded upper limit. Allocate once
+			// instead of rebuilding the row table every 30 accepted points.
+			reservePoints(pointsCount);
 			int firstPointX = in.readInt();
 			int firstPointY = in.readInt();
 			int k1 = firstPointX;

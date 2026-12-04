@@ -1,6 +1,7 @@
 import org.happysanta.gd.Levels.LevelPackEditor;
 import org.happysanta.gd.Levels.LevelPackEditor.*;
 import org.happysanta.gd.Levels.MrgValidator;
+import org.happysanta.gd.Levels.Level;
 import java.io.*;
 import java.util.Arrays;
 
@@ -35,7 +36,44 @@ public class EditorMrgWriteTest {
         }
         out.flush();return bytes.toByteArray();
     }
+    static void denseGeometry()throws Exception{
+        int count=32767;
+        ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+        DataOutputStream out=new DataOutputStream(bytes);
+        out.writeByte(0x33);out.writeInt(0);out.writeInt(15*8192);
+        out.writeInt((count-1)*8192);out.writeInt(0);out.writeShort(count);
+        out.writeInt(0);out.writeInt(0);
+        for(int i=1;i<count;i++){out.writeByte(1);out.writeByte((i&1)==0?-1:1);}
+        out.flush();
+        Level level=new Level();
+        level.readTrackData(new DataInputStream(new ByteArrayInputStream(bytes.toByteArray())));
+        yes(level.pointsCount==count&&level.points.length==count);
+        for(int i=0;i<count;i++){
+            yes(level.points[i][0]==i*8192&&level.points[i][1]==((i&1)==0?0:8192));
+        }
+        yes(level.getSourceGeometry().equals(MrgValidator.loadedGeometryHash(
+                level.startX,level.startY,level.finishX,level.finishY,level.points,count)));
+        int[][] original=level.points;int[] first=original[0],last=original[count-1];
+        level.addPoint((count-1)*8192,123);
+        yes(level.points==original&&level.pointsCount==count);
+        level.addPoint(count*8192,0);
+        yes(level.pointsCount==count+1&&level.points[0]==first&&level.points[count-1]==last);
+        yes(level.points.length>=count+1);
+        // Growth from an initially empty synthetic level is geometric, not linear.
+        Level generated=new Level();int growths=0;int[][] previous=null;
+        for(int i=0;i<count;i++){
+            generated.addPoint(i*8192,0);
+            if(generated.points!=previous){growths++;previous=generated.points;}
+        }
+        yes(growths<20&&generated.pointsCount==count);
+        // Re-decoding a smaller valid track can reuse the existing capacity.
+        int[][] grown=level.points;
+        byte[] small=expected();
+        level.readTrackData(new DataInputStream(new ByteArrayInputStream(small,34,49)));
+        yes(level.points==grown&&level.pointsCount==5&&level.points[4][0]==257*8192);
+    }
     public static void main(String[] args)throws Exception{
+        denseGeometry();
         Pack pack=new Pack();
         for(int i=0;i<3;i++)pack.groups[i].add(fixture(String.valueOf((char)('A'+i))));
         Sink sink=new Sink();
