@@ -36,6 +36,7 @@ public class SimpleMenuElementNew extends ClickableMenuElement
 	} */
 
 	public SimpleMenuElementNew(String text, MenuScreen screen, MenuHandler handler) {
+		super(screen.ownerActivity);
 		this.text = text + ">";
 		this.screen = screen;
 		this.handler = handler;
@@ -58,6 +59,7 @@ public class SimpleMenuElementNew extends ClickableMenuElement
 
 	// @Override
 	public void performAction(int k) {
+		if(!actionOwnerLive()||disabled||handler==null)return;
 		logDebug("SimpleMenuElementNew performAction k = " + k);
 
 		switch (k) {
