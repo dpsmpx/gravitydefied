@@ -144,6 +144,8 @@ This roadmap concerns the independent dpsmpx Android fork. Preserve the classic 
 - [ ] Verify device installation/update compatibility with existing user data and signing certificate; manage versionCode/versionName before distribution.
 
 ## Acceptance criteria
+CI resource policy: prepare all related code, tests and documentation before publishing; use a single atomic Git tree/commit and one branch ref update per development batch (no file-by-file pushes). Android build runs on PRs targeting master and pushes to master, or manual dispatch when explicitly needed. Cancel obsolete runs for the same PR/ref; do not rerun successful or active checks. Merge only the verified head SHA. Signed release and catalog/audit workflows retain their separate triggers. Target: one PR check and one post-merge check per successful batch, plus necessary retries for genuine failures.
+
 Each change should preserve normal-mode behavior unless explicitly specified, handle pause/restart/track changes, be localized (EN/RU), persist versioned data safely, build in CI, and have targeted regression checks. Device testing is required for input, rendering and physics behavior. Do not copy third-party proprietary assets or services without permission.
 
 ## Community input

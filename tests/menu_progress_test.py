@@ -14,7 +14,7 @@ assert "if(!isOnOffToggle)update();" in opt
 assert "optionsScreen.setSelected(selectedIndex);" in opt
 assert "int first=Math.max(0,Math.min(previous,unlockedCount)+1);" in opt
 assert "int last=Math.min(optionsScreenItems.length-1,Math.max(previous,unlockedCount));" in opt
-assert "if(optionsScreenItems==null)return;" in opt
+assert "if(!actionOwnerLive()||optionsScreenItems==null)return;" in opt
 assert "optionsScreen.setNavTarget(screen);" in opt
 assert "trackSelector.update();" not in (root/"Menu/Menu.java").read_text().replace("// trackSelector.update();","")
 # Validate changed lock range against complete recomputation.
