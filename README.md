@@ -27,9 +27,16 @@ This repository is based on the Android port created and maintained by Gregory K
 
 * **Track browser:** browse the active pack with search, difficulty and completion filters, favorites, recent history, sorting and random unlocked track selection.
 
-* **Advanced ghosts:** off, best recorded finish or previous attempt; new replays are isolated by league, actual track geometry and physics rules. Legacy recordings are retained but not selected automatically.
+* **Advanced ghosts:** off, best recorded attempt (furthest progress before the first finish, then fastest finish), previous or imported replay; new replays are isolated by league, actual track geometry and physics rules. Legacy recordings are retained but not selected automatically.
 
 * **Replay library:** watch best, previous and imported recordings in an isolated 2D viewer with seeking and playback speed; import/export v2 files via Android's document picker.
+
+### Community mod library
+
+* The verified catalog contains **850 unique MRG packs / 44,410 tracks**, deduplicated from 2,426 verified source entries. Its raw unique MRG payload is 8,907,480 bytes.
+* Standard builds contain the catalog metadata and retain verified on-demand downloads.
+* The opt-in full offline build includes all catalog geometries as individually compressed APK assets. The game opens and verifies only a selected pack, installs it locally if needed, reuses existing progress, and switches without restarting the Activity. No startup extraction of the entire collection.
+* See [MOD_PACKS.md](MOD_PACKS.md) for generation, verification, actual APK size measurement, source attribution and distribution conditions. Full offline assets are generated locally, not committed or automatically published.
 
 ### Android and user interface
 * **Russian localization:** added a complete Russian translation alongside English, with an in-game language selector and persistent language preference.
@@ -91,6 +98,16 @@ The original port's README states:
 Accordingly, the presence of the original game's name, branding, graphics, or level data in this repository should not be interpreted as a statement that **dpsmpx owns those materials or has received a separate trademark/copyright license for them**.
 
 For distribution outside the GPL-covered source-code rights, third-party intellectual-property rights must be considered separately.
+
+## Community-created MRG packs
+
+The catalog identifies each pack's original credited author, source aliases, source IDs, SHA-256 and geometry identity. The sources are:
+
+* [GDTR.net — Mods](https://gdtr.net/levels/), the original Android port community catalog.
+* [Wheelie! by MihailPreis](https://github.com/MihailPreis/Wheelie), a GPL-2.0 web port and pinned mirror of the GDTR community collection; see [pinned mirror](https://github.com/MihailPreis/Wheelie/tree/a11ab72e4e83fcd97031145a4bcb4a8985af9e24/mods-src).
+* [GDmod.ru — Levels collection](https://gdmod.ru/tracks/), community-created packs and online editor.
+
+All credits and source references remain in the [catalog](app/src/main/assets/mrg-catalog-v1.tsv). The GPL-2.0 license of the application or Wheelie software is not an assertion that every individual community pack is licensed under GPL or that the maintainers own it. Availability for download and attribution alone do not establish redistribution permission. The [community content notice](MOD_PACKS.md#rights-and-attribution) describes the unresolved rights status and opt-in build procedure. Do not distribute an offline APK containing third-party packs without authorization for that distribution.
 
 ## GPL notice for this fork
 

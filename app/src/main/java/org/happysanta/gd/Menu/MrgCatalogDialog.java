@@ -10,6 +10,8 @@ import org.happysanta.gd.GDActivity;
 import org.happysanta.gd.R;
 import org.happysanta.gd.API.MrgCatalog;
 import java.io.InputStream;
+import java.io.ByteArrayInputStream;
+import org.happysanta.gd.Levels.MrgValidator;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -18,16 +20,25 @@ public final class MrgCatalogDialog {
     private final GDActivity gd;
     private final MrgCatalog catalog;
     private List<MrgCatalog.Pack> rows=new ArrayList<>();
-    private MrgCatalogDialog(GDActivity gd,MrgCatalog catalog){this.gd=gd;this.catalog=catalog;}
+    private AlertDialog window;
+    private final boolean bundled;
+    private MrgCatalogDialog(GDActivity gd,MrgCatalog catalog,boolean bundled){
+        this.gd=gd;this.catalog=catalog;this.bundled=bundled;
+    }
     public static void open(GDActivity gd,Runnable fallback){
         gd.runOnUiThread(()->{
             if(gd.isFinishing()||gd.isDestroyed())return;
             ProgressDialog loading=ProgressDialog.show(gd,gd.getString(R.string.download_mods),gd.getString(R.string.mrg_catalog_loading),true,false);
             new Thread(()->{
-                MrgCatalog loaded=null;
-                try(InputStream input=gd.getAssets().open(MrgCatalog.ASSET)){loaded=MrgCatalog.read(input);}
-                catch(Exception ignored){}
-                final MrgCatalog data=loaded;
+                MrgCatalog loaded=null;boolean complete=false;
+                try(InputStream input=gd.getAssets().open(MrgCatalog.ASSET)){
+                    byte[] bytes=MrgValidator.readBounded(input);
+                    loaded=MrgCatalog.read(new ByteArrayInputStream(bytes));
+                    try(InputStream marker=gd.getAssets().open(MrgCatalog.BUNDLE_MARKER)){
+                        complete=MrgCatalog.completeBundle(bytes,marker);
+                    }catch(java.io.IOException ignored){}
+                }catch(Exception ignored){}
+                final MrgCatalog data=loaded;final boolean offline=complete;
                 gd.runOnUiThread(()->{
                     if(gd.isFinishing()||gd.isDestroyed())return;
                     loading.dismiss();
@@ -35,7 +46,7 @@ public final class MrgCatalogDialog {
                         new AlertDialog.Builder(gd).setMessage(R.string.mrg_catalog_unavailable)
                             .setPositiveButton(R.string.mrg_catalog_legacy,(d,w)->fallback.run())
                             .setNegativeButton(android.R.string.cancel,null).show();
-                    }else new MrgCatalogDialog(gd,data).show();
+                    }else new MrgCatalogDialog(gd,data,offline).show();
                 });
             },"ReadMrgCatalog").start();
         });
@@ -73,9 +84,16 @@ public final class MrgCatalogDialog {
             public void onItemSelected(AdapterView<?> p,View v,int position,long id){refresh.run();}
             public void onNothingSelected(AdapterView<?> p){}
         });
-        list.setOnItemClickListener((p,v,position,id)->{if(position>=0&&position<rows.size())chooseSource(rows.get(position));});
+        list.setOnItemClickListener((p,v,position,id)->{if(position>=0&&position<rows.size()){
+            MrgCatalog.Pack pack=rows.get(position);
+            if(bundled){
+                // Close the catalog before switching through the normal guarded menu path.
+                if(window!=null)window.dismiss();
+                gd.levelsManager.openBundledCatalog(pack);
+            }else chooseSource(pack);
+        }});
         refresh.run();
-        AlertDialog window=new AlertDialog.Builder(gd).setTitle(R.string.download_mods).setView(layout)
+        window=new AlertDialog.Builder(gd).setTitle(bundled?R.string.mrg_bundle_title:R.string.download_mods).setView(layout)
             .setNegativeButton(android.R.string.cancel,null).create();
         window.show();
         if(window.getWindow()!=null)window.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);

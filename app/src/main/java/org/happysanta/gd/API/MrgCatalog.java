@@ -9,6 +9,8 @@ import java.util.*;
 /** Verified, versioned offline catalog. One pack per geometry identity, with source aliases. */
 public final class MrgCatalog {
     public static final String ASSET="mrg-catalog-v1.tsv";
+    public static final String BUNDLE_DIR="bundled-mrg/";
+    public static final String BUNDLE_MARKER=BUNDLE_DIR+"complete.tsv";
     public static final String HEADER="# GD-MRG-CATALOG-v1";
     public enum Source {
         GDTR("GDTR.net"), WHEELIE("Wheelie / GitHub"), GDMOD("GDmod.ru");
@@ -52,6 +54,15 @@ public final class MrgCatalog {
             geometry=first.geometry;name=first.name;author=first.author;
             files=Collections.unmodifiableList(new ArrayList<>(refs));
         }
+        public String bundledAsset(){return BUNDLE_DIR+geometry+".mrg";}
+        /** Check exact catalog bytes and geometry. Aliases may have different encodings. */
+        public FileRef verifyBundled(byte[] bytes)throws IOException{
+            String hash=MrgValidator.sha256Hex(bytes);
+            for(FileRef f:files)if(f.size==bytes.length&&f.sha256.equals(hash)){
+                f.verify(bytes);return f;
+            }
+            throw new IOException("Bundled MRG does not match catalog");
+        }
         public boolean has(Source source){
             for(FileRef f:files)if(f.source==source)return true;
             return false;
@@ -79,6 +90,14 @@ public final class MrgCatalog {
     private final List<Pack> packs;
     private MrgCatalog(List<Pack> packs){this.packs=Collections.unmodifiableList(packs);}
     public int size(){return packs.size();}
+    /** Generated only after every geometry was verified; match the exact current catalog. */
+    public static boolean completeBundle(byte[] catalogBytes,InputStream marker)throws IOException{
+        if(marker==null)return false;
+        try(BufferedReader in=new BufferedReader(new InputStreamReader(marker,StandardCharsets.US_ASCII))){
+            String line=in.readLine();
+            return ("GD-MRG-BUNDLE-v1\t"+MrgValidator.sha256Hex(catalogBytes)).equals(line)&&in.readLine()==null;
+        }
+    }
     public List<Pack> search(String query,Source source){
         String normalized=normalize(query);List<Pack> out=new ArrayList<>();
         for(Pack p:packs)if((source==null||p.has(source))&&p.matches(normalized))out.add(p);

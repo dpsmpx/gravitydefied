@@ -465,6 +465,7 @@
     <string name="mrg_mirror_retry">Попробовать зеркало</string>
     <string name="mrg_manual_source">Архив GDmod</string>
     <string name="mrg_manual_hint">Скачайте MRG из архива и импортируйте через меню модификаций.</string>
+    <string name="mrg_bundle_title">Офлайн-библиотека модов</string>
     <string name="mrg_catalog_loading">Загрузка проверенного каталога</string>
     <string name="mrg_catalog_unavailable">Проверенный индекс каталога отсутствует в этой сборке. Можно открыть исходный сетевой каталог.</string>
     <string name="mrg_catalog_legacy">Исходный каталог</string>

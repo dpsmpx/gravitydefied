@@ -461,6 +461,7 @@
     <string name="mrg_mirror_retry">Try verified mirror</string>
     <string name="mrg_manual_source">Browse GDmod archive</string>
     <string name="mrg_manual_hint">Download an MRG file from the archive and import it in Mods.</string>
+    <string name="mrg_bundle_title">Offline mod library</string>
     <string name="mrg_catalog_loading">Loading verified catalog</string>
     <string name="mrg_catalog_unavailable">The verified catalog index is not available in this build. You can open the original online catalog.</string>
     <string name="mrg_catalog_legacy">Original catalog</string>

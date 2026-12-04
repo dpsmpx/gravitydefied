@@ -200,6 +200,10 @@ assert "downloadFile.setOwnerCancelled(()->!ownerLive());" in legacy
 assert "installFileAsync(outputFile," in legacy and "},true);" in legacy
 verified=owned.split("public void downloadVerifiedCatalog(",1)[1].split("public void downloadLevel(",1)[0]
 assert "()->cancelled.get()||!ownerLive()" in verified and "finally{if(temp!=null)temp.delete();}" in verified
+assert "if(bundled){" in verified and "storageContext.getAssets().open(pack.bundledAsset())" in verified
+assert "verified=pack.verifyBundled(bytes);" in verified
+assert "}else bytes=MrgDownload.fetchVerified(" in verified
+assert "switchPackAsync(gd,id,null,ok->" in verified
 download_file=(root.parent/"API/DownloadFile.java").read_text()
 assert "()->isCancelled()||ownerCancelled.getAsBoolean()" in download_file
 assert "if(isCancelled()||ownerCancelled.getAsBoolean())" in download_file

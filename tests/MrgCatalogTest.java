@@ -22,6 +22,14 @@ public class MrgCatalogTest{
         yes(p.files.size()==2&&p.originalApiId()==1);
         MrgCatalog.FileRef original=p.files.get(0);
         original.verify(a);try{original.verify(c);throw new AssertionError();}catch(IOException expected){}
+        yes(p.bundledAsset().equals(MrgCatalog.BUNDLE_DIR+p.geometry+".mrg"));
+        yes(p.verifyBundled(a)==original);
+        yes(p.verifyBundled(b).source==MrgCatalog.Source.WHEELIE);
+        try{p.verifyBundled(c);throw new AssertionError();}catch(IOException expected){}
+        byte[] catalogBytes=s.getBytes(StandardCharsets.UTF_8);
+        byte[] marker=("GD-MRG-BUNDLE-v1\t"+MrgValidator.sha256Hex(catalogBytes)+"\n").getBytes(StandardCharsets.US_ASCII);
+        yes(MrgCatalog.completeBundle(catalogBytes,new ByteArrayInputStream(marker)));
+        yes(!MrgCatalog.completeBundle(new byte[]{1},new ByteArrayInputStream(marker)));
         List<String> urls=new ArrayList<>();
         byte[] got=MrgDownload.fetchVerified(original,u->{
             urls.add(u.toExternalForm());
