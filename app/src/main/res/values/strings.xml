@@ -182,6 +182,14 @@
 		Lets you clear the highscores. Here you can also do a "Full Reset" which will reset the game to original state (clear settings, highscores, unlocked levels and leagues).
 	]]></string>
 	<string name="about_text"><![CDATA[
+		<b>Unofficial Android mod:</b> dpsmpx<br/>
+		https://github.com/dpsmpx/gravitydefied<br/><br/>
+		<b>All GD Levels collection (4PDA)</b><br/>
+		neon5916 — original collection:<br/>
+		https://4pda.to/forum/index.php?showtopic=579989&amp;view=findpost&amp;p=142393820<br/>
+		Hollow Shell — combined, deduplicated and sorted archive:<br/>
+		https://4pda.to/forum/index.php?showtopic=579989&amp;view=findpost&amp;p=142398139<br/>
+		Individual tracks remain the work of their respective creators.<br/><br/>
 		<b>Gravity Defied Classic</b> ported to Android by Gregory Klyushnikov and Eugene Zinoviev<br/>
 		Кузница винрара<br/>
 		Happy Santa LLC<br/>

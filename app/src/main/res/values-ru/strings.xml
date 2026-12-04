@@ -186,6 +186,14 @@
 		Позволяет удалить рекорды. Здесь же можно выполнить «Полный сброс», который вернёт игру в исходное состояние: очистит настройки, рекорды, открытые трассы и лиги.
 	]]></string>
 	<string name="about_text"><![CDATA[
+		<b>Автор неофициальной модификации:</b> dpsmpx<br/>
+		https://github.com/dpsmpx/gravitydefied<br/><br/>
+		<b>Коллекция All GD Levels (4PDA)</b><br/>
+		neon5916 — исходная коллекция:<br/>
+		https://4pda.to/forum/index.php?showtopic=579989&amp;view=findpost&amp;p=142393820<br/>
+		Hollow Shell — объединение, удаление дублей и сортировка архива:<br/>
+		https://4pda.to/forum/index.php?showtopic=579989&amp;view=findpost&amp;p=142398139<br/>
+		Авторство отдельных трасс принадлежит их создателям.<br/><br/>
 		<b>Gravity Defied Classic</b> — портирована на Android Gregory Klyushnikov и Eugene Zinoviev<br/>
 		Кузница винрара<br/>
 		Happy Santa LLC<br/>

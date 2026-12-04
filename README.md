@@ -75,7 +75,7 @@ Source code for the fork is available in this repository.
 
 ### Signed builds
 
-Ordinary Android CI uploads a debug APK as an Actions artifact, not a public release. The **Signed Android release** workflow runs only on `master`. It builds an unsigned release, aligns and signs it with repository secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`, verifies the signature and alignment, and uploads the signed APK, SHA-256 checksum and verified bundle size report. Signing credentials are confined to the signing step and the temporary keystore is removed on exit. Run the workflow manually on `master` with `publish` enabled to publish a signed prerelease; otherwise it only produces an artifact. The one-time final v1.2.0 stable release is gated on successful Android CI for the exact current master commit and an unused version tag. It starts only after Android CI completes. Subsequent automatic checks skip signing once the tag exists; manual signed builds remain available. Both debug and signed APKs are checked for the exact complete mod bundle; the artifacts include actual compressed payload and APK size reports.
+Ordinary Android CI uploads a debug APK as an Actions artifact, not a public release. The **Signed Android release** workflow runs only on `master`. It builds an unsigned release, aligns and signs it with repository secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`, verifies the signature and alignment, and uploads the signed APK, SHA-256 checksum and verified bundle size report. Signing credentials are confined to the signing step and the temporary keystore is removed on exit. Run the workflow manually on `master` with `publish` enabled to publish a signed prerelease; otherwise it only produces an artifact. The one-time stable v1.3.0 archive expansion is gated on successful Android CI for the exact current master commit and an unused version tag. It starts only after Android CI completes, and independently verifies the signature, complete bundle and all 69,230 new track selections before publication. Subsequent automatic checks skip signing once the tag exists; manual signed builds remain available. Both debug and signed APKs are checked for the exact complete mod bundle; the artifacts include actual compressed payload and APK size reports.
 
 Android updates require the same application ID and signing certificate as the installed APK. Debug or upstream installations signed with a different certificate cannot be upgraded in place. Back up user data before any uninstall; versionCode is maintained separately in `app/build.gradle`.
 
@@ -113,7 +113,7 @@ The catalog identifies each pack's original credited author, source aliases, sou
 * [Wheelie! by MihailPreis](https://github.com/MihailPreis/Wheelie), a GPL-2.0 web port and pinned mirror of the GDTR community collection; see [pinned mirror](https://github.com/MihailPreis/Wheelie/tree/a11ab72e4e83fcd97031145a4bcb4a8985af9e24/mods-src).
 * [GDmod.ru — Levels collection](https://gdmod.ru/tracks/), community-created packs and online editor.
 
-All credits and source references remain in the [catalog](app/src/main/assets/mrg-catalog-v1.tsv). The GPL-2.0 license of the application or Wheelie software is not an assertion that every individual community pack is licensed under GPL or that the maintainers own it. Availability for download and attribution alone do not establish redistribution permission. The [community content notice](MOD_PACKS.md#rights-and-attribution) describes the unresolved rights status and opt-in build procedure. Do not distribute an offline APK containing third-party packs without authorization for that distribution.
+The original catalog credits and source references remain in the [catalog](app/src/main/assets/mrg-catalog-v1.tsv). The expansion's archive-level provenance and credits are recorded in [community-import/README.md](community-import/README.md), including the two original 4PDA posts. Individual archive track authors are unknown where no reliable metadata is present. The GPL-2.0 license of the application or Wheelie software is not an assertion that every individual community pack is licensed under GPL or that the maintainers own it. Availability for download and attribution alone do not establish redistribution permission. The [community content notice](MOD_PACKS.md#rights-and-attribution) describes the unresolved rights status and opt-in build procedure. Do not distribute an offline APK containing third-party packs without authorization for that distribution.
 
 ## GPL notice for this fork
 
@@ -131,6 +131,13 @@ GPL-covered source code from this fork is intended to remain available under the
 
 * **[Gregory Klushnikov](https://vk.com/grishka)** — idea and the original J2ME to Android port.
 * **[Evgeny Zinoviev](https://vk.com/ez)** — porting/levels manager/levels API/graphics/everything else development, graphics.
+
+### All GD Levels community collection compilers
+
+- **[neon5916](https://4pda.to/forum/index.php?showtopic=579989&view=findpost&p=142393820)** — original large collection of community MRG packs, including material from GDmod.ru and the now-closed gdmods.alibom.net.
+- **[Hollow Shell](https://4pda.to/forum/index.php?showtopic=579989&view=findpost&p=142398139)** — merged collections, removed duplicate files, renumbered and sorted the 3,299-pack archive `All_GD_Levels.zip` (330 folders), published on 4PDA on 12 March 2026.
+
+These are credits for compiling and publishing the archive, not assertions of authorship of every individual track or a blanket license for redistribution. **dpsmpx** is the author of this unofficial Android modification and the archive adaptation. Original per-track authorship remains with the respective creators. Both source posts and the mod author's name are also included in the Russian and English in-game About screen.
 
 ### Codebrew GDTR Authors
 

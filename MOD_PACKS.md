@@ -45,3 +45,10 @@ The offline selection path performs one fresh, serialized duplicate scan before 
 ## Additional maintainer-supplied archive (1.3.0)
 
 The staged archive expansion is documented in [community-import/README.md](community-import/README.md). The original 850 packs retain their exact catalog and geometry identities; the generated expanded offline catalog adds 1,811 local-only packs and 69,230 previously absent track geometries. The default 31-track pack was included in deduplication. No archive-source network URL exists. Full builds require the exact verified ZIP (SHA-256 pinned in the builder), and APK validation independently recomputes per-track fingerprints and rejects any newly introduced duplicate. The metadata-only base build does not expose local archive entries. The original alias/rejection tables remain in the source ZIP, not the APK. Existing historical duplicate references are preserved for progress compatibility.
+
+### All GD Levels attribution
+
+- **[neon5916](https://4pda.to/forum/index.php?showtopic=579989&view=findpost&p=142393820)** — original large collection of community MRG packs, including material from GDmod.ru and the now-closed gdmods.alibom.net.
+- **[Hollow Shell](https://4pda.to/forum/index.php?showtopic=579989&view=findpost&p=142398139)** — merged collections, removed duplicate files, renumbered and sorted the 3,299-pack archive `All_GD_Levels.zip` (330 folders), published on 4PDA on 12 March 2026.
+
+These are credits for compiling and publishing the archive, not assertions of authorship of every individual track or a blanket license for redistribution. **dpsmpx** is the author of this unofficial Android modification and the archive adaptation. Original per-track authorship remains with the respective creators. Both source posts and the mod author's name are also included in the Russian and English in-game About screen.
