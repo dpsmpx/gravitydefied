@@ -11,9 +11,14 @@ public class EditorActionMenuElement extends ClickableMenuElement {
         this.action = action;
     }
 
+    public EditorActionMenuElement(org.happysanta.gd.GDActivity owner,String text,Runnable action){
+        super(owner,text);
+        this.action=action;
+    }
+
     @Override
     public void performAction(int k) {
-        if ((k == MenuScreen.KEY_FIRE || k == MenuScreen.KEY_RIGHT) && action != null) {
+        if (actionOwnerLive() && !disabled && (k == MenuScreen.KEY_FIRE || k == MenuScreen.KEY_RIGHT) && action != null) {
             action.run();
         }
     }
