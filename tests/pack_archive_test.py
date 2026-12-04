@@ -132,10 +132,18 @@ assert "requestPackTransition(gd,manager.getCurrentId(),null,reset,completion)" 
 assert "restartApp(" not in switch and "for(int step=1;step<=4;step++)load(step)" in switch
 assert "packRecoveryRequired=!success&&(packRecoveryRequired||activated||level!=manager.getCurrentLevel())" in switch
 assert "catch(RuntimeException ex)" in switch and "if(packRecoveryRequired)" in switch
-assert "return packSwitchInFlight||packRecoveryRequired||scoreClearInFlight||finishReadInFlight||finishProgressInFlight;" in menu_source
+assert "return packSwitchInFlight||packRecoveryRequired||scoreClearInFlight||finishReadInFlight||finishProgressInFlight||editorSaveInFlight;" in menu_source
 assert "level!=manager.getCurrentLevel()" in menu_source.split("private synchronized void saveProgressOrThrow(",1)[1].split("public boolean isPackSwitchInFlight",1)[0]
 editor=(menu/"MapEditorController.java").read_text().split("private void savePack(",1)[1].split("private void usePack(",1)[0]
-assert "switchPackAsync(gd,savedId,null" in editor and "restartApp(" not in editor
+assert "requestEditorSave(this,dialogGuard(),workingPack" in editor and "saveEditedPack(" not in editor and "restartApp(" not in editor
+save=menu_source.split("void requestEditorSave(",1)[1].split("/** Confirmed transition:",1)[0]
+assert save.index("!guard.isValid()")<save.index("editorSaveInFlight=true")<save.index("snapshot=draft.copy()")<save.index("menuLoop.submitRequired(")<save.index("manager.saveEditedPack(target,snapshot)")
+assert save.index("manager.saveEditedPack(target,snapshot)")<save.index("final long savedId=saved;")<save.index("gd.runOnUiThread(",save.index("final long savedId=saved;"))
+assert save.index("if(overwriteActive)packRecoveryRequired=true")<save.index("editorSaveInFlight=false;",save.index("if(overwriteActive)packRecoveryRequired=true"))<save.index("manager.switchPackAsync(gd,reloadId,null")
+assert "if(!accepted){editorSaveInFlight=false;progress.dismiss();wakeLoop();" in save
+assert "if(overwriteActive||savedId>0&&thenLoad)" in save
+assert "manager==null||editorSaveInFlight||packSwitchInFlight" in menu_source
+assert "currentMenu==null||editorSaveInFlight||packSwitchInFlight" in menu_source
 reset=manager.split("public synchronized void completeFullReset()",1)[1].split("public synchronized PreparedPack prepareResetPack()",1)[0]
 assert reset.index("Settings.setFullResetPending(true)")<reset.index("edited.delete()")<reset.index("ReplayStore.deleteForLevelChecked(1)")<reset.index("dataSource.resetClassicProgress()")<reset.index("Settings.finishFullReset()")
 assert "ReplayStore.deleteAll()" not in reset

@@ -197,7 +197,7 @@ public class Menu
 	// private AlertDialog alertDialog = null;
 	private Paint bgPaint;
 	private boolean rebuildingPresentation;
-	private volatile boolean packSwitchInFlight,packRecoveryRequired,scoreClearInFlight,finishReadInFlight,finishProgressInFlight;
+	private volatile boolean packSwitchInFlight,packRecoveryRequired,scoreClearInFlight,finishReadInFlight,finishProgressInFlight,editorSaveInFlight;
 	private boolean installingPackPresentation;
 	public MenuScreen managerScreen;
 	public InstalledLevelsMenuScreen managerInstalledScreen;
@@ -1722,7 +1722,7 @@ public class Menu
 
 	/** Called only after the old game thread has terminated. No global Activity lookup. */
 	public void saveShutdownProgress(GDActivity owner,LevelsManager manager){
-		if(GDActivity.shared!=owner||manager==null||packSwitchInFlight||packRecoveryRequired||
+		if(GDActivity.shared!=owner||manager==null||editorSaveInFlight||packSwitchInFlight||packRecoveryRequired||
 				finishReadInFlight||finishProgressInFlight||owner.isEditorTest()||owner.isArcadeMode()||
 				level==null||level!=manager.getCurrentLevel()||leagueSelector==null||levelSelector==null||
 				trackSelector==null||nameChars==null)return;
@@ -1738,7 +1738,7 @@ public class Menu
 	}
 
 	public synchronized void saveAll() {
-		if(packSwitchInFlight||packRecoveryRequired||finishProgressInFlight||getGDActivity().isEditorTest()||getGDActivity().isArcadeMode())return;
+		if(editorSaveInFlight||packSwitchInFlight||packRecoveryRequired||finishProgressInFlight||getGDActivity().isEditorTest()||getGDActivity().isArcadeMode())return;
 		try{saveProgressOrThrow();}
 		catch(Exception e){logDebug("saveAll exception: "+e);}
 	}
@@ -1757,7 +1757,65 @@ public class Menu
 		finally{reportFinishStage(progressWriteProbe,"progress write",progressBegin);}
 	}
 
-	public boolean isPackSwitchInFlight(){return packSwitchInFlight||packRecoveryRequired||scoreClearInFlight||finishReadInFlight||finishProgressInFlight;}
+	public boolean isPackSwitchInFlight(){return packSwitchInFlight||packRecoveryRequired||scoreClearInFlight||finishReadInFlight||finishProgressInFlight||editorSaveInFlight;}
+	/** Save a private draft snapshot on the mandatory menu worker. Keep the game and
+	 * other pack operations gated until an active overwrite is reloaded. */
+	void requestEditorSave(MapEditorController editor,Helpers.UiGuard guard,
+			org.happysanta.gd.Levels.LevelPackEditor.Pack draft,long target,boolean thenLoad){
+		final GDActivity gd=activityOwner;
+		gd.runOnUiThread(()->{
+			if(!gd.ownsLiveUi()||gd.menu!=this||mapEditorController!=editor||!gd.isMenuShown()
+					||isPackSwitchInFlight()||rebuildingPresentation||!guard.isValid()||draft==null)return;
+			final LevelsManager manager=gd.levelsManager;
+			final long activeId=manager.getCurrentId();
+			final boolean overwriteActive=target>0&&target==activeId;
+			editorSaveInFlight=true;
+			cancelTrackStart();invalidateMenuReads();
+			// A private model copy is necessary before crossing threads. It must not be
+			// obtained from the live draft on the storage worker.
+			final org.happysanta.gd.Levels.LevelPackEditor.Pack snapshot;
+			try{snapshot=draft.copy();}
+			catch(RuntimeException ex){editorSaveInFlight=false;wakeLoop();showAlert(getString(R.string.error),getString(R.string.editor_reload_failed),null);return;}
+			final ProgressDialog progress=ProgressDialog.show(gd,getString(R.string.map_editor),getString(R.string.please_wait),true,false);
+			boolean accepted=menuLoop.submitRequired(()->{
+				long saved=0;
+				Exception failure=null;
+				try{
+					if(!gd.ownsLiveUi()||gd.menu!=this||gd.levelsManager!=manager)return;
+					saved=manager.saveEditedPack(target,snapshot);
+				}catch(Exception ex){failure=ex;}
+				finally{
+					final long savedId=saved;
+					final Exception error=failure;
+					gd.runOnUiThread(()->{
+						if(!gd.ownsLiveUi()||gd.menu!=this||gd.levelsManager!=manager){
+							editorSaveInFlight=false;wakeLoop();return;
+						}
+						progress.dismiss();
+						// Even a failed active overwrite may have replaced its file before
+						// the metadata write failed. Do not resume against an old loader.
+						if(overwriteActive)packRecoveryRequired=true;
+						editorSaveInFlight=false;
+						if(savedId>0&&mapEditorController==editor)editor.onPackSaved(draft,savedId);
+						if(overwriteActive||savedId>0&&thenLoad){
+							final long reloadId=overwriteActive?activeId:savedId;
+							manager.switchPackAsync(gd,reloadId,null,success->{
+								if(!success||error!=null||savedId<=0)showAlert(getString(R.string.error),getString(R.string.editor_reload_failed),null);
+								else if(!thenLoad)showAlert(getString(R.string.editor_saved),getString(R.string.editor_saved_text),null);
+							});
+						}else if(savedId<=0||error!=null){
+							showAlert(getString(R.string.error),error==null?getString(R.string.editor_reload_failed):editor.message(error),null);
+						}else if(mapEditorController==editor){
+							editor.showSavedPack(draft);
+						}
+						wakeLoop();
+					});
+				}
+			});
+			if(!accepted){editorSaveInFlight=false;progress.dismiss();wakeLoop();showAlert(getString(R.string.error),getString(R.string.editor_reload_failed),null);}
+		});
+	}
+
 	/** Confirmed transition: menu worker prepares, UI publishes, game worker waits.
 	 * No Activity recreation and no UI wait on a worker Future. */
 	public void requestPackSwitch(GDActivity gd,long id,org.happysanta.gd.Game.TrackCatalog.Entry entry,
@@ -1768,7 +1826,7 @@ public class Menu
 			boolean reset,java.util.function.Consumer<Boolean> completion){
 		final LevelsManager manager=gd.levelsManager;
 		if(!gd.alive||gd.isFinishing()||gd.isDestroyed()||gd.menu!=this||!gd.isMenuShown()||
-				currentMenu==null||packSwitchInFlight||scoreClearInFlight||finishReadInFlight||finishProgressInFlight||rebuildingPresentation||gd.isEditorTest()||
+				currentMenu==null||editorSaveInFlight||packSwitchInFlight||scoreClearInFlight||finishReadInFlight||finishProgressInFlight||rebuildingPresentation||gd.isEditorTest()||
 				gd.isArcadeMode()||gd.isTrainingMode()||gd.isSpeedrunMode()){
 			completion.accept(false);return;
 		}

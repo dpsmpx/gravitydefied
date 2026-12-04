@@ -10,7 +10,7 @@ assert loop.index("pending.run();")<loop.index("if(isPackSwitchInFlight())")<loo
 assert "if(menu!=null&&menu.isPackSwitchInFlight())return;" in activity
 assert "nextTick=now+50_000_000L;" in loop
 assert "menuLoop.clear();" in loop
-assert "editorRequest" not in menu and menu.count("menuLoop.submit(")==10 and menu.count("menuLoop.submitRequired(")==4 and menu.count("menuReads.submit(")==4
+assert "editorRequest" not in menu and menu.count("menuLoop.submit(")==10 and menu.count("menuLoop.submitRequired(")==5 and menu.count("menuReads.submit(")==4
 assert "return menuReads.submit(navigation,read);" in menu
 assert "menuLoop.close();" in menu
 valid=menu.split("private boolean validModeStart(",1)[1].split("private boolean validTrackStart(",1)[0]
