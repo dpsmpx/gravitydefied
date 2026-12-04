@@ -1,8 +1,8 @@
 # All GD Levels archive expansion
 
-Status: prepared locally and structurally verified; binary upload and full CI pending.
+Status: audited archive committed as 16 binary parts; full APK CI pending.
 
-Upload the exact audited file named **All_GD_Levels_new_packs.zip** into this directory, on the `feature/extended-community-archive` branch. Do not upload the raw 34 MB source archive or unpack the audited ZIP into Git. Its exact byte length is 22,940,643; SHA-256:
+The exact audited **All_GD_Levels_new_packs.zip** is stored in `parts/part-00.bin` through `parts/part-15.bin` (15 × 1,500,000 bytes + 440,643 bytes). The builder reconstructs it in `.mrg-bundle/import/` and verifies the complete size and SHA-256 before parsing. No external download or manual upload is needed. Its exact byte length is 22,940,643; SHA-256:
 
 `83428c4c4ebf76d20d9471e253eca47111ce010d2f1fb9c65d6b096b5872f146`
 
@@ -24,6 +24,6 @@ These are credits for compiling and publishing the archive, not assertions of au
 
 ## Bundle
 
-The ZIP includes catalog.tsv, canonical MRGs under packs/, audit.json, membership.tsv, aliases.tsv, source-tracks.tsv, rejected.tsv and loader-rejected.tsv. The builder reads only catalog and MRG payloads into the generated APK, preserving the old catalog unchanged for online fallback. The generated expanded catalog is marker-bound and exposed only with a complete verified offline bundle. CI fails on missing/altered assets, duplicate new tracks, changed base identity, or a rejected Loader selection.
+For manual inspection, concatenate the binary parts in numeric order (e.g. `cat community-import/parts/part-*.bin > All_GD_Levels_new_packs.zip` in a POSIX shell) and verify the checksum above. The ZIP includes catalog.tsv, canonical MRGs under packs/, audit.json, membership.tsv, aliases.tsv, source-tracks.tsv, rejected.tsv and loader-rejected.tsv. The builder reads only catalog and MRG payloads into the generated APK, preserving the old catalog unchanged for online fallback. The generated expanded catalog is marker-bound and exposed only with a complete verified offline bundle. CI fails on missing/altered assets, duplicate new tracks, changed base identity, or a rejected Loader selection.
 
 Original individual track authors and redistribution permissions have not been independently established; the source archive and attribution do not grant blanket licensing. Preserve all known credit and confirm redistribution authorization before publishing.

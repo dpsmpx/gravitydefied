@@ -11,6 +11,7 @@ import json
 import pathlib
 import re
 import time
+import tempfile
 import zipfile
 import zlib
 from mrg_source_audit import PIN, fetch, geometry
@@ -19,7 +20,10 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 CATALOG = ROOT / "app/src/main/assets/mrg-catalog-v1.tsv"
 OUT = ROOT / ".mrg-bundle/assets/bundled-mrg"
 CACHE = ROOT / ".mrg-bundle/cache"
-ARCHIVE = ROOT / "community-import/All_GD_Levels_new_packs.zip"
+ARCHIVE = ROOT / ".mrg-bundle/import/All_GD_Levels_new_packs.zip"
+ARCHIVE_PARTS = ROOT / "community-import/parts"
+ARCHIVE_PART_SIZES = (1500000,) * 15 + (440643,)
+ARCHIVE_SIZE = sum(ARCHIVE_PART_SIZES)
 ARCHIVE_SHA256 = "83428c4c4ebf76d20d9471e253eca47111ce010d2f1fb9c65d6b096b5872f146"
 BASE_CATALOG_SHA256 = "05f505fafc49fe5410810f7197536096f912376b261ae0f118f1507b7dcbb3ad"
 DEFAULT_SHA256 = "57c1fe3b295f7b63a915c6eea1a50ba0d0db2d5b5e3ac1767ac08ee48ff94ffe"
@@ -31,6 +35,36 @@ HEX = re.compile(r"[0-9a-f]{64}")
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
+
+def assemble_archive(parts_dir, target, sizes, expected_sha):
+    """Reassemble the exact audited ZIP from committed binary parts; fail closed."""
+    names = [f"part-{i:02d}.bin" for i in range(len(sizes))]
+    if not parts_dir.is_dir() or {p.name for p in parts_dir.iterdir()} != set(names):
+        raise ValueError("Missing or unexpected archive parts")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    sha = hashlib.sha256()
+    temp = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=target.parent, prefix=".archive-", delete=False) as out:
+            temp = pathlib.Path(out.name)
+            for name, size in zip(names, sizes):
+                path = parts_dir / name
+                if not path.is_file() or path.stat().st_size != size:
+                    raise ValueError("Incorrect archive part size: " + name)
+                with path.open("rb") as src:
+                    data = src.read(size + 1)
+                if len(data) != size:
+                    raise ValueError("Archive part changed: " + name)
+                sha.update(data)
+                out.write(data)
+        if sha.hexdigest() != expected_sha or temp.stat().st_size != sum(sizes):
+            raise ValueError("Reassembled archive checksum mismatch")
+        temp.replace(target)
+        print(f"Verified reassembled archive: {sum(sizes)} bytes, SHA-256 {expected_sha}")
+        return target
+    finally:
+        if temp is not None:
+            temp.unlink(missing_ok=True)
 
 def read_catalog(path):
     return parse_catalog(path.read_bytes())
@@ -130,8 +164,8 @@ def is_archive(refs):
 def expanded_catalog(base_raw, path):
     # The binary collection was independently validated against the signed v1.2.0 APK.
     if not path.is_file():
-        raise ValueError("Missing pinned community-import/All_GD_Levels_new_packs.zip")
-    if path.stat().st_size != 22940643 or digest(path.read_bytes()) != ARCHIVE_SHA256:
+        raise ValueError("Missing reassembled pinned archive")
+    if path.stat().st_size != ARCHIVE_SIZE or digest(path.read_bytes()) != ARCHIVE_SHA256:
         raise ValueError("Archive import SHA-256 mismatch")
     if digest(base_raw) != BASE_CATALOG_SHA256:
         raise ValueError("Base catalog changed: re-audit archive overlap before packaging")
@@ -289,6 +323,8 @@ def main():
     raw, groups = read_catalog(CATALOG)
     if args.report and not args.apk:
         parser.error("--report requires --apk")
+    if args.apk or args.verify_only or args.acknowledge_rights:
+        assemble_archive(ARCHIVE_PARTS, ARCHIVE, ARCHIVE_PART_SIZES, ARCHIVE_SHA256)
     if args.apk:
         expanded, full_groups = expanded_catalog(raw, ARCHIVE)
         report = inspect_apk(args.apk, full_groups, expanded, raw)
