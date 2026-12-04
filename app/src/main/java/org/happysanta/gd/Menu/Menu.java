@@ -796,8 +796,8 @@ public class Menu
 						scores.getLevel()!=group||scores.getTrack()!=index){
 					new AlertDialog.Builder(gd).setTitle(R.string.error).setMessage(R.string.finish_read_failed)
 						.setCancelable(false)
-						.setPositiveButton(R.string.ok,(d,w)->requestClassicFinishScores(gd,manager,expected,packId,group,index,league,time))
-						.setNegativeButton(R.string.exit,(d,w)->{gd.exiting=true;gd.destroyApp(false);}).show();
+						.setPositiveButton(R.string.ok,(d,w)->{if(gd.ownsLiveUi()&&currentFinishRead(gd,manager))requestClassicFinishScores(gd,manager,expected,packId,group,index,league,time);})
+						.setNegativeButton(R.string.exit,(d,w)->{if(currentFinishRead(gd,manager)&&gd.ownsLiveUi()){gd.exiting=true;gd.destroyApp(false);}}).show();
 					return;
 				}
 				currentScores=scores;
@@ -1036,8 +1036,8 @@ public class Menu
 				if(result==null){
 					new AlertDialog.Builder(gd).setTitle(R.string.error).setMessage(R.string.finish_transaction_failed)
 						.setCancelable(false)
-						.setPositiveButton(R.string.ok,(d,w)->persistClassicFinish(gd,manager,expected,snapshot,displayed,scoreLeague,scoreName,scoreTime,playerName,unlockedLeague,resultItems))
-						.setNegativeButton(R.string.exit,(d,w)->{gd.exiting=true;gd.destroyApp(false);}).show();
+						.setPositiveButton(R.string.ok,(d,w)->{if(gd.ownsLiveUi()&&gd.menu==this&&gd.levelsManager==manager&&currentMenu==finishedMenu&&finishProgressInFlight)persistClassicFinish(gd,manager,expected,snapshot,displayed,scoreLeague,scoreName,scoreTime,playerName,unlockedLeague,resultItems);})
+						.setNegativeButton(R.string.exit,(d,w)->{if(gd.ownsLiveUi()&&gd.menu==this&&gd.levelsManager==manager&&currentMenu==finishedMenu&&finishProgressInFlight){gd.exiting=true;gd.destroyApp(false);}}).show();
 					return;
 				}
 				currentScores=result;
@@ -1826,8 +1826,8 @@ public class Menu
 				if(packRecoveryRequired){
 					new AlertDialog.Builder(gd).setMessage(reset?R.string.reset_failed:R.string.editor_reload_failed)
 						.setCancelable(false)
-						.setPositiveButton(R.string.ok,(d,w)->requestPackTransition(gd,manager.getCurrentId(),null,reset,completion))
-						.setNegativeButton(R.string.exit,(d,w)->{gd.exiting=true;gd.destroyApp(false);}).show();
+						.setPositiveButton(R.string.ok,(d,w)->{if(gd.ownsLiveUi()&&gd.menu==this&&gd.levelsManager==manager&&packRecoveryRequired&&!packSwitchInFlight)requestPackTransition(gd,manager.getCurrentId(),null,reset,completion);})
+						.setNegativeButton(R.string.exit,(d,w)->{if(gd.ownsLiveUi()&&gd.menu==this&&gd.levelsManager==manager&&packRecoveryRequired&&!packSwitchInFlight){gd.exiting=true;gd.destroyApp(false);}}).show();
 					return;
 				}
 				completion.accept(success);
@@ -1914,7 +1914,7 @@ public class Menu
 		}
 		if (item == replayLibraryAction) {
 			final int group = getSelectedLevel(), track = getSelectedTrack(), league = leagueSelector.getSelectedOption();
-			gd.runOnUiThread(() -> { if (currentMenu == playMenu) gd.showReplayLibrary(group, track, league); });
+			gd.runOnUiThread(() -> { if (gd.ownsLiveUi() && gd.menu==this && currentMenu == playMenu) gd.showReplayLibrary(group, track, league); });
 			return;
 		}
 		if (item == ghostModeAction) {
