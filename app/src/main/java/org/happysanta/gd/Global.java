@@ -13,8 +13,8 @@ public class Global {
 	public static Typeface robotoCondensedTypeface;
 
 	static {
-		density = Helpers.getGDActivity().getResources().getDisplayMetrics().density;
-		robotoCondensedTypeface = Typeface.createFromAsset(Helpers.getGDActivity().getAssets(), "RobotoCondensed-Regular.ttf");
+		density = GDApplication.resourcesContext().getResources().getDisplayMetrics().density;
+		robotoCondensedTypeface = Typeface.createFromAsset(GDApplication.resourcesContext().getAssets(), "RobotoCondensed-Regular.ttf");
 	}
 
 }

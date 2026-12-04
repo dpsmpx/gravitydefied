@@ -1,6 +1,8 @@
 package org.happysanta.gd.Menu.Views;
 
 import android.content.Context;
+import android.content.ContextWrapper;
+import org.happysanta.gd.GDActivity;
 import android.graphics.Canvas;
 import android.graphics.Rect;
 import android.graphics.RectF;
@@ -22,28 +24,37 @@ public class MenuHelmetView extends View {
 	protected static final int PADDING_RIGHT = 5;
 	protected static final int PADDING_BOTTOM = 0;*/
 
-	protected static int angle = 0;
-	protected static long angleLastMs = 0;
+	private int angle = 0;
+	private long angleLastMs = 0;
 	protected static final int angleInterval = 50;
 	protected static final int angleDelta = 10;
 
-	protected boolean show = false;
+	protected volatile boolean show = false;
 	protected boolean _setMeasuredHeight = false;
-	protected Bitmap helmet = Bitmap.get(Bitmap.HELMET);
-	protected static MenuHelmetView lastActive = null;
+	protected final Bitmap helmet = Bitmap.get(Bitmap.HELMET);
+	private final Rect helmetSource=new Rect(0,0,helmet.getWidth(),helmet.getHeight());
+	private final RectF helmetDestination=new RectF();
+	private final HelmetSelection<MenuHelmetView> selection;
 
-	public static void clearStaticFields() {
-		lastActive = null;
-		angle = 0;
-		angleLastMs = 0;
+	private static HelmetSelection<MenuHelmetView> selectionFor(Context context){
+		while(context!=null){
+			if(context instanceof GDActivity)return ((GDActivity)context).getHelmetSelection();
+			if(!(context instanceof ContextWrapper))break;
+			Context base=((ContextWrapper)context).getBaseContext();
+			if(base==context)break;
+			context=base;
+		}
+		return new HelmetSelection<>();
 	}
 
 	public MenuHelmetView(Context context) {
 		super(context);
+		selection=selectionFor(context);
 	}
 
 	public MenuHelmetView(Context context, AttributeSet attributeSet) {
 		super(context, attributeSet);
+		selection=selectionFor(context);
 	}
 
 	@Override
@@ -54,12 +65,23 @@ public class MenuHelmetView extends View {
 		drawHelmet(canvas);
 
 		canvas.restore();
-		invalidate();
+		if(show&&isAttachedToWindow()&&isShown()&&getWindowVisibility()==VISIBLE)
+			postInvalidateDelayed(angleInterval);
+	}
+
+	@Override protected void onAttachedToWindow(){
+		super.onAttachedToWindow();
+		if(show)invalidate();
+	}
+
+	@Override protected void onWindowVisibilityChanged(int visibility){
+		super.onWindowVisibilityChanged(visibility);
+		if(visibility==VISIBLE&&show)invalidate();
 	}
 
 	protected void drawHelmet(Canvas canvas) {
 		if (show) {
-			long ms = System.currentTimeMillis();
+			long ms = android.os.SystemClock.elapsedRealtime();
 			if (angleLastMs == 0 || ms - angleLastMs >= angleInterval) {
 				angle += angleDelta;
 				if (angle >= 360) angle -= 360;
@@ -70,7 +92,8 @@ public class MenuHelmetView extends View {
 
 			canvas.save();
 			canvas.rotate(angle, helmet.getWidthDp() / 2, y + helmet.getHeightDp() / 2);
-			canvas.drawBitmap(helmet.bitmap, new Rect(0, 0, helmet.getWidth(), helmet.getHeight()), new RectF(0, y, helmet.getWidthDp(), y + helmet.getHeightDp()), null);
+			helmetDestination.set(0,y,helmet.getWidthDp(),y+helmet.getHeightDp());
+			canvas.drawBitmap(helmet.bitmap,helmetSource,helmetDestination,null);
 			canvas.restore();
 		}
 	}
@@ -93,11 +116,14 @@ public class MenuHelmetView extends View {
 	}
 
 	public void setShow(boolean show, boolean checkLast) {
-		if (checkLast && lastActive != null) {
-			lastActive.setShow(false, false);
-		}
-		this.show = show;
-		lastActive = this;
+		selection.set(this,show,checkLast,MenuHelmetView::setHelmetVisible);
+	}
+
+	private void setHelmetVisible(boolean visible){
+		if(show==visible)return;
+		show=visible;
+		// Selection may be published by the game/menu worker.
+		postInvalidate();
 	}
 
 	protected int getScaledHeight() {

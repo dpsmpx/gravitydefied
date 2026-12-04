@@ -19,11 +19,13 @@ with tempfile.TemporaryDirectory() as tmp:
     sources += [str(root/"Levels"/(name+".java")) for name in ("Loader","Level","Reader","LevelHeader","MrgValidator","InvalidTrackException","PerspectiveProjection")]
     sources.append(str(root/"Storage/ReplayIdentity.java"))
     sources.append(str(root/"Storage/Replay.java"))
+    sources.append(str(root/"Menu/Views/HelmetSelection.java"))
     sources += [str(root/"Game"/(name+".java")) for name in ("Physics","FPMath","k","RaceTelemetry")]
     sources.append(str(root/"Storage/SpeedrunRecords.java"))
     sources += [str(root/"Game"/(name+".java")) for name in ("SpeedrunSession","SpeedrunPrefetch")]
-    subprocess.run(["javac","-d",str(t),*sources,"tests/TrackLoadTest.java","tests/SpeedrunPrefetchTest.java","tests/SpeedrunRecordsTest.java"],check=True)
+    subprocess.run(["javac","-d",str(t),*sources,"tests/TrackLoadTest.java","tests/SpeedrunPrefetchTest.java","tests/SpeedrunRecordsTest.java","tests/HelmetSelectionTest.java"],check=True)
     subprocess.run(["java","-cp",str(t),"TrackLoadTest"],check=True,timeout=45)
+    subprocess.run(["java","-cp",str(t),"HelmetSelectionTest"],check=True,timeout=10)
     subprocess.run(["java","-cp",str(t),"SpeedrunPrefetchTest"],check=True)
     subprocess.run(["java","-cp",str(t),"SpeedrunRecordsTest"],check=True)
 menu=(root/"Menu/Menu.java").read_text()

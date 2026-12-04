@@ -27,6 +27,7 @@ import org.happysanta.gd.Game.*;
 import org.happysanta.gd.Levels.Loader;
 import org.happysanta.gd.Menu.ReplayViewerDialog;
 import org.happysanta.gd.Menu.Views.MenuHelmetView;
+import org.happysanta.gd.Menu.Views.HelmetSelection;
 import org.happysanta.gd.Menu.Views.MenuImageView;
 import org.happysanta.gd.Menu.Views.MenuLinearLayout;
 import org.happysanta.gd.Menu.Views.MenuTextView;
@@ -54,6 +55,8 @@ import static org.happysanta.gd.Helpers.logDebug;
 public class GDActivity extends Activity implements Runnable {
 
 	public static volatile GDActivity shared = null;
+	private final HelmetSelection<MenuHelmetView> helmetSelection=new HelmetSelection<>();
+	public HelmetSelection<MenuHelmetView> getHelmetSelection(){return helmetSelection;}
 	private volatile GamePalette palette = GamePalette.of(GamePalette.CLASSIC);
 	private static final String[] BUTTON_RESOURCES={"btn_br","btn_br","btn_b","btn_br","btn_br","btn_b","btn_r","btn_r","btn_n"};
 	public GamePalette palette() { return palette; }
@@ -758,8 +761,6 @@ public class GDActivity extends Activity implements Runnable {
 						Thread.sleep(100);
 					} catch (Exception x) {}
 				}*/
-
-				MenuHelmetView.clearStaticFields();
 
 				levelsManager = new LevelsManager(this);
 				if(!alive||shared!=this)return;
