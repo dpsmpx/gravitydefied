@@ -88,4 +88,22 @@ assert "postInvalidateDelayed(angleInterval)" in helmet and "helmetDestination.s
 assert "selection.set(this,show,checkLast,MenuHelmetView::setHelmetVisible)" in helmet
 selection=(root.parent/"Menu/Views/HelmetSelection.java").read_text()
 assert "WeakReference<T> active" in selection and "public synchronized void set(" in selection
+menu_ui=(root.parent/"Menu/Views/MenuUi.java").read_text()
+assert "owner(view.getContext())" in menu_ui and "owner.canPublishUi()" in menu_ui
+assert "Looper.myLooper()==Looper.getMainLooper()" in menu_ui
+for name in ("MenuTextView","MenuImageView","MenuLinearLayout","MenuRelativeLayout"):
+    source=(root.parent/("Menu/Views/"+name+".java")).read_text()
+    assert "MenuUi.dispatch(this," in source and "Helpers.runOnUiThread" not in source
+screen=(root.parent/"Menu/MenuScreen.java").read_text()
+assert "protected final GDActivity ownerActivity;" in screen
+assert "ownerActivity.menu.getCurrentMenu()==this" in screen
+assert "if(!isCurrentScreen())return;" in screen
+assert "cancelPendingScroll();" in screen and "scrollRevision.incrementAndGet()" in screen
+assert "lastHighlighted==expected" in screen and "removeOnPreDrawListener(scrollListener)" in screen
+assert "new org.happysanta.gd.Menu.Menu(this)" in activity
+assert "private GDActivity getGDActivity(){return activityOwner;}" in menu
+assert "private Loader getLevelLoader(){return activityOwner.levelLoader;}" in menu
+assert "menu.getCurrentMenu().getLayout()!=layout" in activity
+assert "if(parent!=scrollView)return;" in activity
+assert "if(!ownsLiveUi()||menuShown)return;" in activity
 print("Render snapshot, owner isolation and live settings presentation contracts PASS")

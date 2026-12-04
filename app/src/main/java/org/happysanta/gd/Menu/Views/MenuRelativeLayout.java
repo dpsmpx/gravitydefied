@@ -4,7 +4,6 @@ import android.content.Context;
 import android.view.View;
 import android.widget.RelativeLayout;
 
-import static org.happysanta.gd.Helpers.runOnUiThread;
 
 public class MenuRelativeLayout extends RelativeLayout {
 
@@ -14,7 +13,7 @@ public class MenuRelativeLayout extends RelativeLayout {
 
 	@Override
 	public void removeAllViews() {
-		runOnUiThread(new Runnable() {
+		MenuUi.dispatch(this,new Runnable() {
 			@Override
 			public void run() {
 				MenuRelativeLayout.super.removeAllViews();
@@ -24,7 +23,7 @@ public class MenuRelativeLayout extends RelativeLayout {
 
 	@Override
 	public void setVisibility(final int visibility) {
-		runOnUiThread(new Runnable() {
+		MenuUi.dispatch(this,new Runnable() {
 			@Override
 			public void run() {
 				MenuRelativeLayout.super.setVisibility(visibility);
@@ -34,7 +33,7 @@ public class MenuRelativeLayout extends RelativeLayout {
 
 	@Override
 	public void addView(final View view) {
-		runOnUiThread(new Runnable() {
+		MenuUi.dispatch(this,new Runnable() {
 			@Override
 			public void run() {
 				MenuRelativeLayout.super.addView(view);
@@ -44,7 +43,7 @@ public class MenuRelativeLayout extends RelativeLayout {
 
 	@Override
 	public void setPadding(final int left, final int top, final int right, final int bottom) {
-		runOnUiThread(new Runnable() {
+		MenuUi.dispatch(this,new Runnable() {
 			@Override
 			public void run() {
 				MenuRelativeLayout.super.setPadding(left, top, right, bottom);

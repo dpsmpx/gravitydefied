@@ -26,21 +26,30 @@ public class MenuScreen
 	protected static final int LAYOUT_TOP_PADDING = 0;
 	protected static final int LAYOUT_BOTTOM_PADDING = 15;
 
+	protected final GDActivity ownerActivity;
+	private final java.util.concurrent.atomic.AtomicLong scrollRevision=new java.util.concurrent.atomic.AtomicLong();
+	private ViewTreeObserver scrollObserver;
+	private ViewTreeObserver.OnPreDrawListener scrollListener;
 	protected MenuScreen navTarget;
 	protected String title;
 	protected int selectedIndex;
 	protected Vector menuItems;
 	protected MenuLinearLayout layout;
-	protected ClickableMenuElement lastHighlighted;
+	protected volatile ClickableMenuElement lastHighlighted;
 	protected boolean isTextScreen = false;
 
 	public MenuScreen(String title, MenuScreen navTarget) {
+		this(navTarget==null?getGDActivity():navTarget.ownerActivity,title,navTarget);
+	}
+
+	public MenuScreen(GDActivity owner,String title,MenuScreen navTarget){
+		ownerActivity=java.util.Objects.requireNonNull(owner);
 		this.title = title;
 		selectedIndex = -1;
 		menuItems = new Vector();
 		this.navTarget = navTarget;
 
-		Context context = getGDActivity();
+		Context context = ownerActivity;
 
 		layout = new MenuLinearLayout(context);
 		layout.setOrientation(LinearLayout.VERTICAL);
@@ -64,7 +73,7 @@ public class MenuScreen
 		// logDebug("scrollTo: y = " + y);
 
 		// getGameMenu().scrollTo(y);
-		getGDActivity().scrollToView(item.getView());
+		if(item!=null&&isCurrentScreen())ownerActivity.scrollToView(item.getView());
 	}
 
 	public void performAction(int k) {
@@ -86,7 +95,7 @@ public class MenuScreen
 
 			case KEY_UP:
 				if (isTextScreen) {
-					getGDActivity().scrollTextMenuUp();
+					if(isCurrentScreen())ownerActivity.scrollTextMenuUp();
 					return;
 				}
 
@@ -111,7 +120,7 @@ public class MenuScreen
 
 			case KEY_DOWN:
 				if (isTextScreen) {
-					getGDActivity().scrollTextMenuDown();
+					if(isCurrentScreen())ownerActivity.scrollTextMenuDown();
 					return;
 				}
 
@@ -164,6 +173,7 @@ public class MenuScreen
 	}*/
 
 	public void clear() {
+		cancelPendingScroll();
 		menuItems.removeAllElements();
 		layout.removeAllViews();
 
@@ -179,11 +189,14 @@ public class MenuScreen
 		title = s;
 	}
 
+	private boolean isCurrentScreen(){return ownerActivity.canPublishUi()&&ownerActivity.menu!=null&&ownerActivity.menu.getCurrentMenu()==this;}
+
 	protected void updateTitle() {
-		final GDActivity gd = getGDActivity();
+		final GDActivity gd = ownerActivity;
 		gd.runOnUiThread(new Runnable() {
 			@Override
 			public void run() {
+				if(!isCurrentScreen())return;
 				gd.menuTitleTextView.setText(title);
 				// activity.menuTitleTextView.invalidate();
 				gd.titleLayout.invalidate();
@@ -192,6 +205,33 @@ public class MenuScreen
 	}
 
 	public void onHide(MenuScreen newMenu) {
+		cancelPendingScroll();
+	}
+
+	private void removeScrollListener(){
+		if(scrollObserver!=null&&scrollObserver.isAlive()&&scrollListener!=null)
+			scrollObserver.removeOnPreDrawListener(scrollListener);
+		scrollObserver=null;scrollListener=null;
+	}
+	private void cancelPendingScroll(){
+		long revision=scrollRevision.incrementAndGet();
+		ownerActivity.runOnUiThread(()->{if(scrollRevision.get()==revision)removeScrollListener();});
+	}
+	private void scrollAfterLayout(ClickableMenuElement expected){
+		long revision=scrollRevision.incrementAndGet();
+		ownerActivity.runOnUiThread(()->{
+			if(scrollRevision.get()!=revision)return;
+			removeScrollListener();
+			if(!isCurrentScreen()||lastHighlighted!=expected)return;
+			scrollObserver=layout.getViewTreeObserver();
+			if(!scrollObserver.isAlive()){scrollObserver=null;return;}
+			scrollListener=()->{
+				removeScrollListener();
+				if(scrollRevision.get()==revision&&isCurrentScreen()&&lastHighlighted==expected)scrollToItem(expected);
+				return true;
+			};
+			scrollObserver.addOnPreDrawListener(scrollListener);
+		});
 	}
 
 	public void onShow() {
@@ -200,25 +240,14 @@ public class MenuScreen
 	}
 
 	public void resetHighlighted() {
+		cancelPendingScroll();
 		lastHighlighted = null;
 	}
 
 	public void highlightElement() {
 		if (lastHighlighted != null) {
 			lastHighlighted.showHelmet();
-			final ViewTreeObserver obs = layout.getViewTreeObserver();
-			obs.addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
-				@Override
-				public boolean onPreDraw() {
-					try {
-						obs.removeOnPreDrawListener(this);
-						scrollToItem(lastHighlighted);
-					} catch (Exception e) {
-					}
-
-					return true;
-				}
-			});
+			scrollAfterLayout(lastHighlighted);
 		} else {
 			for (int i = 0; i < menuItems.size(); i++) {
 				if (menuItems.elementAt(i) instanceof ClickableMenuElement) {
@@ -226,7 +255,7 @@ public class MenuScreen
 					if (item.isDisabled()) continue;
 
 					highlightElement(item);
-					scrollToItem(lastHighlighted);
+					scrollAfterLayout(lastHighlighted);
 					selectedIndex = i;
 
 					break;

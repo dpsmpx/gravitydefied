@@ -816,7 +816,7 @@ public class GDActivity extends Activity implements Runnable {
 					Thread.currentThread().notify();
 				} */
 				if(!alive||shared!=this)return;
-				menu = new org.happysanta.gd.Menu.Menu();
+				menu = new org.happysanta.gd.Menu.Menu(this);
 				// menu = null;
 				// menu.hideKeyboard();
 				for (int i = 1; i <= 4; i++) {
@@ -1295,6 +1295,8 @@ public class GDActivity extends Activity implements Runnable {
 		runOnUiThread(new Runnable() {
 			@Override
 			public void run() {
+				if(!canPublishUi()||menu==null||menu.getCurrentMenu()==null||menu.getCurrentMenu().getLayout()!=layout)return;
+				if(layout.getParent()==scrollView)return;
 				scrollView.removeAllViews();
 				if (layout.getParent() != null) {
 					((ViewManager) layout.getParent()).removeView(layout);
@@ -1425,6 +1427,8 @@ public class GDActivity extends Activity implements Runnable {
 
 	/** Publication guard for callbacks owned by this Activity. */
 	public boolean ownsLiveUi(){return shared==this&&alive&&!destroyRequested.get()&&!isFinishing()&&!isDestroyed();}
+	/** Also permits initial UI construction before the game worker starts. */
+	public boolean canPublishUi(){return shared==this&&!destroyRequested.get()&&!isFinishing()&&!isDestroyed();}
 
 	public void destroyApp(final boolean restart) {
 		if(!destroyRequested.compareAndSet(false,true))return;
@@ -1894,6 +1898,7 @@ public class GDActivity extends Activity implements Runnable {
 		runOnUiThread(new Runnable() {
 			@Override
 			public void run() {
+				if(!ownsLiveUi()||!menuShown)return;
 				if(tiltInput!=null)tiltInput.stop();
 				if (keyboardController != null) keyboardLayout.post(keyboardController::releaseAll);
 				menuBtn.setVisibility(android.view.View.GONE);
@@ -1931,7 +1936,8 @@ public class GDActivity extends Activity implements Runnable {
 		runOnUiThread(new Runnable() {
 			@Override
 			public void run() {
-				if (keyboardController != null) keyboardLayout.post(()->{keyboardController.releaseAll();if(tiltInput!=null)tiltInput.stop();syncTilt();});
+				if(!ownsLiveUi()||menuShown)return;
+				if (keyboardController != null) keyboardLayout.post(()->{if(!ownsLiveUi()||menuShown)return;keyboardController.releaseAll();if(tiltInput!=null)tiltInput.stop();syncTilt();});
 				menuBtn.setVisibility(android.view.View.VISIBLE);
 				menuTitleTextView.setVisibility(android.view.View.GONE);
 				scrollView.setVisibility(android.view.View.GONE);
@@ -1947,6 +1953,7 @@ public class GDActivity extends Activity implements Runnable {
 		runOnUiThread(new Runnable() {
 			@Override
 			public void run() {
+				if(!ownsLiveUi()||!menuShown)return;
 				int y = scrollView.getScrollY();
 				scrollView.scrollTo(0, y - Helpers.getDp(20));
 			}
@@ -1957,6 +1964,7 @@ public class GDActivity extends Activity implements Runnable {
 		runOnUiThread(new Runnable() {
 			@Override
 			public void run() {
+				if(!ownsLiveUi()||!menuShown)return;
 				int y = scrollView.getScrollY();
 				scrollView.scrollTo(0, y + Helpers.getDp(20));
 			}
@@ -1964,12 +1972,15 @@ public class GDActivity extends Activity implements Runnable {
 	}
 
 	public void scrollToView(final View view) {
-		final GDActivity gd = Helpers.getGDActivity();
-		final ObservableScrollView scrollView = gd.scrollView;
+		final ObservableScrollView scrollView = this.scrollView;
 
 		runOnUiThread(new Runnable() {
 			@Override
 			public void run() {
+				if(!canPublishUi()||view==null||scrollView==null||!view.isAttachedToWindow())return;
+				android.view.ViewParent parent=view.getParent();
+				while(parent!=null&&parent!=scrollView)parent=parent.getParent();
+				if(parent!=scrollView)return;
 				Rect scrollBounds = new Rect();
 				scrollView.getHitRect(scrollBounds);
 

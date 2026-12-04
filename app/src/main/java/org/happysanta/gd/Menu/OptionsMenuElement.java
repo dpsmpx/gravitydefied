@@ -61,7 +61,7 @@ public class OptionsMenuElement
 
 	@Override
 	protected void createAllViews() {
-		Context context = getGDActivity();
+		Context context = elementOwner;
 
 		super.createAllViews();
 

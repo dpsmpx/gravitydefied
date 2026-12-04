@@ -63,7 +63,7 @@ public class ActionMenuElement
 	protected void createAllViews() {
 		super.createAllViews();
 
-		Context context = getGDActivity();
+		Context context = elementOwner;
 		lockImage = new MenuImageView(context);
 		lockImage.setScaleType(ImageView.ScaleType.CENTER);
 		lockImage.setVisibility(View.GONE);
